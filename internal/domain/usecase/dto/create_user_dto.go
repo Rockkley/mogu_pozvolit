@@ -6,35 +6,32 @@ import (
 	"unicode/utf8"
 )
 
-const ErrFirstNameTooShort = "length of the first name must be greater than 1"
-const ErrSecondNameTooShort = "length of the second name must be greater than 1"
-const ErrInvalidEmail = "email seems to be of an incorrect format"
+const (
+	ErrFirstNameTooShort  = "first name must be at least 1 character"
+	ErrSecondNameTooShort = "second name must be at least 1 character"
+	ErrInvalidEmail       = "email format is invalid"
+	ErrPasswordTooShort   = "password must be at least 8 characters"
+)
 
 type CreateUserDTO struct {
-	FirstName    string `json:"firstName"`
-	SecondName   string `json:"secondName"`
-	PasswordHash string `json:"passwordHash"`
-	Email        string `json:"email"`
+	FirstName  string `json:"firstName"`
+	SecondName string `json:"secondName"`
+	Email      string `json:"email"`
+	Password   string `json:"password"`
 }
 
 func (dto *CreateUserDTO) Validate() error {
-
 	if utf8.RuneCountInString(dto.FirstName) < 1 {
-
 		return errors.New(ErrFirstNameTooShort)
 	}
-
 	if utf8.RuneCountInString(dto.SecondName) < 1 {
-
 		return errors.New(ErrSecondNameTooShort)
 	}
-
-	_, err := mail.ParseAddress(dto.Email)
-
-	if err != nil {
-
+	if _, err := mail.ParseAddress(dto.Email); err != nil {
 		return errors.New(ErrInvalidEmail)
 	}
-
+	if utf8.RuneCountInString(dto.Password) < 8 {
+		return errors.New(ErrPasswordTooShort)
+	}
 	return nil
 }

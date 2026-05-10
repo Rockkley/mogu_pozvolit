@@ -1,14 +1,24 @@
 package entity
 
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
 type ItemType int
 
 const (
-	RegularItem ItemType = iota
-	OnceItem
+	Wish ItemType = iota
+	Expense
 )
 
 type Item struct {
-	Title string
-	Price int64
-	Type  ItemType
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Title     string
+	Price     float64
+	Currency  string
+	CreatedAt time.Time
+	Type      ItemType
 }

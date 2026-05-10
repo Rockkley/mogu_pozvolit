@@ -2,6 +2,10 @@ package user
 
 import (
 	"context"
+	"fmt"
+
+	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
 	"mogu_pozvolit/internal/domain/entity"
 	"mogu_pozvolit/internal/domain/usecase/dto"
 	"mogu_pozvolit/internal/repository"
@@ -11,25 +15,28 @@ type UserUsecase struct {
 	repo repository.UserRepository
 }
 
-func (u *UserUsecase) CreateUser(ctx context.Context, dto dto.CreateUserDTO) error {
-	if err := dto.Validate(); err != nil {
+func NewUserUsecase(repo repository.UserRepository) *UserUsecase {
+	return &UserUsecase{repo: repo}
+}
 
-		return err
+func (u *UserUsecase) CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid.UUID, error) {
+	if err := d.Validate(); err != nil {
+		return uuid.Nil, err
 	}
-
-	user := &entity.User{
-		FirstName:    dto.FirstName,
-		SecondName:   dto.SecondName,
-		Email:        dto.Email,
-		PasswordHash: dto.PasswordHash,
-		Targets:      make([]entity.Item, 0),
-		Items:        make([]entity.Item, 0),
+	hash, err := bcrypt.GenerateFromPassword([]byte(d.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("hash password: %w", err)
 	}
-
-	if err := u.repo.CreateUser(ctx, *user); err != nil {
-
-		return err
+	id := uuid.New()
+	user := entity.User{
+		ID:           id,
+		FirstName:    d.FirstName,
+		SecondName:   d.SecondName,
+		Email:        d.Email,
+		PasswordHash: string(hash),
 	}
-
-	return nil
+	if err = u.repo.CreateUser(ctx, user); err != nil {
+		return uuid.Nil, err
+	}
+	return id, nil
 }
