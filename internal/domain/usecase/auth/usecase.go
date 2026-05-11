@@ -18,11 +18,11 @@ import (
 const sessionTTL = 24 * time.Hour
 
 type AuthUsecase struct {
-	users    repository.UserRepository
-	sessions repository.SessionRepository
+	users    repository.UserRepositoryInterface
+	sessions repository.SessionRepositoryInterface
 }
 
-func NewAuthUsecase(users repository.UserRepository, sessions repository.SessionRepository) *AuthUsecase {
+func NewAuthUsecase(users repository.UserRepositoryInterface, sessions repository.SessionRepositoryInterface) *AuthUsecase {
 	return &AuthUsecase{users: users, sessions: sessions}
 }
 

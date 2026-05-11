@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"fmt"
+	"mogu_pozvolit/internal/domain/apperrors"
 
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
@@ -44,4 +45,18 @@ func (u *UserUsecase) CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid
 	}
 
 	return id, nil
+}
+
+func (u *UserUsecase) DeleteUser(ctx context.Context, userID uuid.UUID) error {
+	exists, err := u.repo.UserExists(ctx, userID)
+
+	if err != nil {
+		return fmt.Errorf("check user exists: %w", err)
+	}
+
+	if !exists {
+		return apperrors.ErrUserNotFound
+	}
+
+	return u.repo.DeleteUser(ctx, userID)
 }

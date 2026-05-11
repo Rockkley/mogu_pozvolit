@@ -48,41 +48,53 @@ func (u *UserRepository) GetByEmail(ctx context.Context, email string) (entity.U
 	if errors.Is(err, sql.ErrNoRows) {
 		return entity.User{}, apperrors.ErrUserNotFound
 	}
+
 	if err != nil {
 		return entity.User{}, fmt.Errorf("get user by email: %w", err)
 	}
 
 	user.ID, err = uuid.Parse(idStr)
+
 	if err != nil {
 		return entity.User{}, fmt.Errorf("parse user id: %w", err)
 	}
+
 	return user, nil
 }
 
 func (u *UserRepository) DeleteUser(ctx context.Context, id uuid.UUID) error {
 	res, err := u.db.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id.String())
+
 	if err != nil {
 		return fmt.Errorf("delete user: %w", err)
 	}
+
 	n, err := res.RowsAffected()
+
 	if err != nil {
 		return err
 	}
+
 	if n == 0 {
 		return apperrors.ErrUserNotFound
 	}
+
 	return nil
 }
 
 func (u *UserRepository) UserExists(ctx context.Context, id uuid.UUID) (bool, error) {
 	var dummy string
+
 	err := u.db.QueryRowContext(ctx, `SELECT id FROM users WHERE id = ?`, id.String()).Scan(&dummy)
+
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
+
 	if err != nil {
 		return false, err
 	}
+
 	return true, nil
 }
 
