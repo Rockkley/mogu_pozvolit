@@ -6,11 +6,11 @@ import (
 	"github.com/google/uuid"
 )
 
-type ItemType int
+type ItemType string
 
 const (
-	Wish ItemType = iota
-	Expense
+	Wish    ItemType = "wish"
+	Expense ItemType = "expense"
 )
 
 type Item struct {

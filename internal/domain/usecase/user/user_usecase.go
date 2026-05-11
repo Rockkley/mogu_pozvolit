@@ -12,10 +12,10 @@ import (
 )
 
 type UserUsecase struct {
-	repo repository.UserRepository
+	repo repository.UserRepositoryInterface
 }
 
-func NewUserUsecase(repo repository.UserRepository) *UserUsecase {
+func NewUserUsecase(repo repository.UserRepositoryInterface) *UserUsecase {
 	return &UserUsecase{repo: repo}
 }
 
@@ -23,10 +23,13 @@ func (u *UserUsecase) CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid
 	if err := d.Validate(); err != nil {
 		return uuid.Nil, err
 	}
+
 	hash, err := bcrypt.GenerateFromPassword([]byte(d.Password), bcrypt.DefaultCost)
+
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("hash password: %w", err)
 	}
+
 	id := uuid.New()
 	user := entity.User{
 		ID:           id,

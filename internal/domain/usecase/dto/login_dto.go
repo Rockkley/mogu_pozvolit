@@ -1,6 +1,10 @@
 package dto
 
-import "mogu_pozvolit/internal/domain/apperrors"
+import (
+	"mogu_pozvolit/internal/domain/apperrors"
+	"net/mail"
+	"unicode/utf8"
+)
 
 type LoginDTO struct {
 	Email    string `json:"email"`
@@ -8,12 +12,13 @@ type LoginDTO struct {
 }
 
 func (d LoginDTO) Validate() error {
-	if d.Email == "" {
-		return &apperrors.ValidationError{Msg: "email is required"}
+	if _, err := mail.ParseAddress(d.Email); err != nil {
+		return apperrors.NewValidation(ErrInvalidEmail)
 	}
 
-	if d.Password == "" {
-		return &apperrors.ValidationError{Msg: "password is required"}
+	if utf8.RuneCountInString(d.Password) < 8 {
+		return apperrors.NewValidation(ErrPasswordTooShort)
 	}
+
 	return nil
 }

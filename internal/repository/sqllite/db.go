@@ -8,81 +8,209 @@ import (
 	_ "modernc.org/sqlite"
 )
 
+// Open initialises the SQLite database with the correct connection settings,
+// enables WAL mode and foreign keys, then runs schema migrations.
 func Open(dsn string) (*sql.DB, error) {
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
 	}
-	if err := db.Ping(); err != nil {
+
+	// Limit to one writer connection BEFORE any other operations.
+	// SQLite is not safe for concurrent writes; a second open connection
+	// would not inherit the PRAGMAs set below.
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
+	db.SetConnMaxLifetime(0)
+
+	if err = db.Ping(); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
-	if _, err := db.Exec(`PRAGMA foreign_keys = ON`); err != nil {
+
+	// WAL mode: allows concurrent reads while a write is in progress.
+	if _, err = db.Exec(`PRAGMA journal_mode=WAL`); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("pragma journal_mode: %w", err)
+	}
+
+	// PRAGMA foreign_keys is a per-connection setting.
+	// With MaxOpenConns(1) there is exactly one connection, so this is safe.
+	if _, err = db.Exec(`PRAGMA foreign_keys=ON`); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("pragma foreign_keys: %w", err)
 	}
-	if err := migrate(db); err != nil {
+
+	if err = migrate(db); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
-	db.SetMaxOpenConns(1)
+
 	return db, nil
 }
 
 func migrate(db *sql.DB) error {
+	// ── Users table ──────────────────────────────────────────────────────────
 	if _, err := db.Exec(`
 		CREATE TABLE IF NOT EXISTS users (
-			id TEXT PRIMARY KEY NOT NULL,
-			first_name TEXT NOT NULL,
-			second_name TEXT NOT NULL,
-			email TEXT NOT NULL UNIQUE,
+			id            TEXT PRIMARY KEY NOT NULL,
+			first_name    TEXT NOT NULL,
+			second_name   TEXT NOT NULL,
+			email         TEXT NOT NULL UNIQUE,
 			password_hash TEXT NOT NULL
 		)
 	`); err != nil {
-		return err
+		return fmt.Errorf("create users table: %w", err)
 	}
 
+	// ── Sessions table ───────────────────────────────────────────────────────
+	if _, err := db.Exec(`
+		CREATE TABLE IF NOT EXISTS sessions (
+			token_hash TEXT PRIMARY KEY NOT NULL,
+			user_id    TEXT NOT NULL,
+			expires_at INTEGER NOT NULL,
+			FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+		)
+	`); err != nil {
+		return fmt.Errorf("create sessions table: %w", err)
+	}
+	if _, err := db.Exec(`
+		CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id)
+	`); err != nil {
+		return fmt.Errorf("index sessions_user_id: %w", err)
+	}
+
+	// ── Items table ──────────────────────────────────────────────────────────
 	itemsExists, err := tableExists(db, "items")
 	if err != nil {
 		return err
 	}
-
-	// If items table is missing, create it with the latest schema.
 	if !itemsExists {
-		if err := createItemsTable(db, true); err != nil {
-			return err
-		}
-		return nil
+		return createItemsTable(db)
 	}
 
-	// Otherwise, check whether migration is required (currency/created_at/price type).
 	cols, err := tableColumns(db, "items")
 	if err != nil {
 		return err
 	}
+
 	needCurrency := !hasColumn(cols, "currency")
 	needCreatedAt := !hasColumn(cols, "created_at")
-	needRealPrice := !isRealAffinity(cols, "price")
+	needRealPrice := !isAffinity(cols, "price", "real")
+	// item_type must be TEXT (was INTEGER in earlier versions).
+	needItemTypeText := !isAffinity(cols, "item_type", "text")
 
-	if !needCurrency && !needCreatedAt && !needRealPrice {
+	if !needCurrency && !needCreatedAt && !needRealPrice && !needItemTypeText {
 		_, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_items_user_type ON items(user_id, item_type)`)
 		return err
 	}
 
-	currencyExists := hasColumn(cols, "currency")
-	createdAtExists := hasColumn(cols, "created_at")
+	return migrateItemsRebuild(db,
+		hasColumn(cols, "currency"),
+		hasColumn(cols, "created_at"),
+	)
+}
 
-	// Rebuild items table to ensure `price` supports decimals (REAL affinity)
-	// and to add missing columns.
-	if err := migrateItemsRebuild(db, currencyExists, createdAtExists); err != nil {
+// createItemsTable creates the items table with the current canonical schema.
+func createItemsTable(db *sql.DB) error {
+	if _, err := db.Exec(`
+		CREATE TABLE IF NOT EXISTS items (
+			id         TEXT    PRIMARY KEY NOT NULL,
+			user_id    TEXT    NOT NULL,
+			title      TEXT    NOT NULL,
+			price      REAL    NOT NULL,
+			currency   TEXT    NOT NULL DEFAULT 'RUB',
+			created_at INTEGER NOT NULL,
+			item_type  TEXT    NOT NULL,
+			FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+		)
+	`); err != nil {
+		return fmt.Errorf("create items table: %w", err)
+	}
+	_, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_items_user_type ON items(user_id, item_type)`)
+	return err
+}
+
+// migrateItemsRebuild rebuilds the items table to fix schema issues:
+//   - price column: INTEGER → REAL
+//   - currency column: missing → added
+//   - created_at column: missing → added
+//   - item_type column: INTEGER (0/1) → TEXT ('wish'/'expense')
+func migrateItemsRebuild(db *sql.DB, currencyExists, createdAtExists bool) error {
+	tx, err := db.Begin()
+	if err != nil {
 		return err
 	}
-	return nil
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.Exec(`ALTER TABLE items RENAME TO items_old`); err != nil {
+		return fmt.Errorf("rename items: %w", err)
+	}
+
+	// Create with new canonical schema (item_type TEXT).
+	if _, err := tx.Exec(`
+		CREATE TABLE items (
+			id         TEXT    PRIMARY KEY NOT NULL,
+			user_id    TEXT    NOT NULL,
+			title      TEXT    NOT NULL,
+			price      REAL    NOT NULL,
+			currency   TEXT    NOT NULL DEFAULT 'RUB',
+			created_at INTEGER NOT NULL,
+			item_type  TEXT    NOT NULL,
+			FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+		)
+	`); err != nil {
+		return fmt.Errorf("create new items table: %w", err)
+	}
+
+	currencyExpr := "'RUB'"
+	if currencyExists {
+		currencyExpr = "COALESCE(NULLIF(currency,''), 'RUB')"
+	}
+	createdAtExpr := "strftime('%s','now')"
+	if createdAtExists {
+		createdAtExpr = "COALESCE(created_at, strftime('%s','now'))"
+	}
+
+	// Convert item_type: old rows stored 0 (wish) or 1 (expense) as INTEGER.
+	// New rows already stored as text — pass through unchanged.
+	itemTypeExpr := `
+		CASE
+			WHEN TYPEOF(item_type) = 'integer' AND CAST(item_type AS INTEGER) = 0 THEN 'wish'
+			WHEN TYPEOF(item_type) = 'integer' AND CAST(item_type AS INTEGER) = 1 THEN 'expense'
+			ELSE CAST(item_type AS TEXT)
+		END`
+
+	query := fmt.Sprintf(`
+		INSERT INTO items (id, user_id, title, price, currency, created_at, item_type)
+		SELECT
+			id, user_id, title, CAST(price AS REAL),
+			%s,
+			%s,
+			%s
+		FROM items_old
+	`, currencyExpr, createdAtExpr, itemTypeExpr)
+
+	if _, err := tx.Exec(query); err != nil {
+		return fmt.Errorf("copy items: %w", err)
+	}
+	if _, err := tx.Exec(`DROP TABLE items_old`); err != nil {
+		return fmt.Errorf("drop items_old: %w", err)
+	}
+	if _, err := tx.Exec(`CREATE INDEX IF NOT EXISTS idx_items_user_type ON items(user_id, item_type)`); err != nil {
+		return fmt.Errorf("index items: %w", err)
+	}
+
+	return tx.Commit()
 }
+
+// ── Schema introspection helpers ──────────────────────────────────────────────
 
 func tableExists(db *sql.DB, name string) (bool, error) {
 	var cnt int
-	if err := db.QueryRow(`SELECT COUNT(1) FROM sqlite_master WHERE type='table' AND name=?`, name).Scan(&cnt); err != nil {
+	if err := db.QueryRow(
+		`SELECT COUNT(1) FROM sqlite_master WHERE type='table' AND name=?`, name,
+	).Scan(&cnt); err != nil {
 		return false, err
 	}
 	return cnt > 0, nil
@@ -99,13 +227,12 @@ func tableColumns(db *sql.DB, table string) (map[string]string, error) {
 	for rows.Next() {
 		var (
 			cid       int
-			name      string
-			typ       string
+			name, typ string
 			notnull   int
-			dfltValue sql.NullString
+			dflt      sql.NullString
 			pk        int
 		)
-		if err := rows.Scan(&cid, &name, &typ, &notnull, &dfltValue, &pk); err != nil {
+		if err := rows.Scan(&cid, &name, &typ, &notnull, &dflt, &pk); err != nil {
 			return nil, err
 		}
 		cols[strings.ToLower(name)] = strings.ToLower(typ)
@@ -118,93 +245,12 @@ func hasColumn(cols map[string]string, col string) bool {
 	return ok
 }
 
-func isRealAffinity(cols map[string]string, col string) bool {
+// isAffinity reports whether col has a type declaration containing affinity.
+// e.g. isAffinity(cols, "price", "real") — true if declared as REAL.
+func isAffinity(cols map[string]string, col, affinity string) bool {
 	typ, ok := cols[strings.ToLower(col)]
 	if !ok {
 		return false
 	}
-	return strings.Contains(typ, "real")
-}
-
-// sqlExec matches *sql.DB and *sql.Tx for migrations.
-type sqlExec interface {
-	Exec(query string, args ...any) (sql.Result, error)
-}
-
-func createItemsTable(ex sqlExec, includeDefaults bool) error {
-	_, err := ex.Exec(`
-		CREATE TABLE IF NOT EXISTS items (
-			id TEXT PRIMARY KEY NOT NULL,
-			user_id TEXT NOT NULL,
-			title TEXT NOT NULL,
-			price REAL NOT NULL,
-			currency TEXT NOT NULL,
-			created_at INTEGER NOT NULL,
-			item_type INTEGER NOT NULL,
-			FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-		)
-	`)
-	if err != nil {
-		return err
-	}
-
-	if includeDefaults {
-		if _, err := ex.Exec(`UPDATE items SET currency='RUB' WHERE currency IS NULL OR currency = ''`); err != nil {
-			return err
-		}
-		if _, err := ex.Exec(`UPDATE items SET created_at=strftime('%s','now') WHERE created_at IS NULL`); err != nil {
-			return err
-		}
-	}
-
-	_, err = ex.Exec(`CREATE INDEX IF NOT EXISTS idx_items_user_type ON items(user_id, item_type)`)
-	return err
-}
-
-func migrateItemsRebuild(db *sql.DB, currencyExists bool, createdAtExists bool) error {
-	tx, err := db.Begin()
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	if _, err := tx.Exec(`ALTER TABLE items RENAME TO items_old`); err != nil {
-		return err
-	}
-
-	// Create with new schema.
-	if err := createItemsTable(tx, false); err != nil {
-		return err
-	}
-
-	currencyExpr := "'RUB'"
-	if currencyExists {
-		// If column exists, still normalize NULL/empty.
-		currencyExpr = "COALESCE(NULLIF(currency,''), 'RUB')"
-	}
-	createdAtExpr := "strftime('%s','now')"
-	if createdAtExists {
-		createdAtExpr = "COALESCE(created_at, strftime('%s','now'))"
-	}
-
-	// Copy data from old table, filling missing columns where needed.
-	query := fmt.Sprintf(`
-		INSERT INTO items (id, user_id, title, price, currency, created_at, item_type)
-		SELECT
-			id, user_id, title, price,
-			%s,
-			%s,
-			item_type
-		FROM items_old
-	`, currencyExpr, createdAtExpr)
-
-	if _, err := tx.Exec(query); err != nil {
-		return err
-	}
-
-	if _, err := tx.Exec(`DROP TABLE items_old`); err != nil {
-		return err
-	}
-
-	return tx.Commit()
+	return strings.Contains(typ, strings.ToLower(affinity))
 }

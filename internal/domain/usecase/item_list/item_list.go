@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"mogu_pozvolit/internal/domain/port"
 	"sort"
 	"time"
 
@@ -16,14 +17,16 @@ import (
 )
 
 type ItemListUsecase struct {
-	items repository.ItemRepository
-	users repository.UserRepository
-	fx    *fx.Service
+	items repository.ItemRepositoryInterface
+	users repository.UserRepositoryInterface
+	fx    port.RateProvider
 }
 
-func NewItemListUsecase(items repository.ItemRepository, users repository.UserRepository, fxSvc *fx.Service) *ItemListUsecase {
+func NewItemListUsecase(items repository.ItemRepositoryInterface, users repository.UserRepositoryInterface, fxSvc *fx.Service) *ItemListUsecase {
 	return &ItemListUsecase{items: items, users: users, fx: fxSvc}
 }
+
+// Add
 
 func (u *ItemListUsecase) AddWish(ctx context.Context, userID uuid.UUID, d dto.AddItemDTO) (uuid.UUID, error) {
 	return u.addItem(ctx, userID, d, entity.Wish)
@@ -37,14 +40,19 @@ func (u *ItemListUsecase) addItem(ctx context.Context, userID uuid.UUID, d dto.A
 	if err := d.Validate(); err != nil {
 		return uuid.Nil, err
 	}
+
 	ok, err := u.users.UserExists(ctx, userID)
+
 	if err != nil {
 		return uuid.Nil, err
 	}
+
 	if !ok {
 		return uuid.Nil, errUserNotFound
 	}
+
 	id := uuid.New()
+
 	item := entity.Item{
 		ID:        id,
 		UserID:    userID,

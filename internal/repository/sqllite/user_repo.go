@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
+	"mogu_pozvolit/internal/domain/apperrors"
 	"mogu_pozvolit/internal/domain/entity"
 )
 
@@ -24,22 +26,50 @@ func (u *UserRepository) CreateUser(ctx context.Context, user entity.User) error
 		user.ID.String(), user.FirstName, user.SecondName, user.Email, user.PasswordHash,
 	)
 	if err != nil {
+		if isUniqueConstraint(err) {
+			return apperrors.ErrEmailTaken
+		}
+
 		return fmt.Errorf("insert user: %w", err)
 	}
+
 	return nil
+}
+
+func (u *UserRepository) GetByEmail(ctx context.Context, email string) (entity.User, error) {
+	var user entity.User
+	var idStr string
+
+	err := u.db.QueryRowContext(ctx,
+		`SELECT id, first_name, second_name, email, password_hash FROM users WHERE email = ?`,
+		email,
+	).Scan(&idStr, &user.FirstName, &user.SecondName, &user.Email, &user.PasswordHash)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return entity.User{}, apperrors.ErrUserNotFound
+	}
+	if err != nil {
+		return entity.User{}, fmt.Errorf("get user by email: %w", err)
+	}
+
+	user.ID, err = uuid.Parse(idStr)
+	if err != nil {
+		return entity.User{}, fmt.Errorf("parse user id: %w", err)
+	}
+	return user, nil
 }
 
 func (u *UserRepository) DeleteUser(ctx context.Context, id uuid.UUID) error {
 	res, err := u.db.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id.String())
 	if err != nil {
-		return err
+		return fmt.Errorf("delete user: %w", err)
 	}
 	n, err := res.RowsAffected()
 	if err != nil {
 		return err
 	}
 	if n == 0 {
-		return sql.ErrNoRows
+		return apperrors.ErrUserNotFound
 	}
 	return nil
 }
@@ -56,22 +86,6 @@ func (u *UserRepository) UserExists(ctx context.Context, id uuid.UUID) (bool, er
 	return true, nil
 }
 
-func (u *UserRepository) GetByEmail(ctx context.Context, email string) (entity.User, error) {
-	var user entity.User
-
-	err := u.db.QueryRowContext(ctx,
-		`SELECT id, first_name, second_name, email, password_hash FROM users WHERE email = ?`,
-		email,
-	).Scan(&user.ID, &user.FirstName, &user.SecondName, &user.Email, &user.PasswordHash)
-
-	if errors.Is(err, sql.ErrNoRows) {
-		return entity.User{}, sql.ErrNoRows
-	}
-
-	if err != nil {
-
-		return entity.User{}, err
-	}
-
-	return user, nil
+func isUniqueConstraint(err error) bool {
+	return strings.Contains(err.Error(), "UNIQUE constraint failed")
 }

@@ -6,7 +6,7 @@ import (
 )
 
 type Session struct {
-	Token     string
+	TokenHash string
 	UserID    uuid.UUID
 	ExpiresAt time.Time
 }
