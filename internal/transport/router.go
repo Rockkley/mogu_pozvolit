@@ -1,10 +1,10 @@
 package transport
 
 import (
+	"github.com/go-chi/chi/v5"
 	"log/slog"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
 

@@ -31,9 +31,11 @@ func NewHandlers(log *slog.Logger, users *user.UserUsecase, items *item_list.Ite
 
 func (h *Handlers) Register(w http.ResponseWriter, r *http.Request) {
 	var body dto.CreateUserDTO
+
 	if !h.readJSON(w, r, &body) {
 		return
 	}
+
 	id, err := h.users.CreateUser(r.Context(), body)
 	if err != nil {
 		if isValidation(err) {
@@ -280,10 +282,13 @@ func (h *Handlers) readJSON(w http.ResponseWriter, r *http.Request, v any) bool 
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
+
 	if err := dec.Decode(v); err != nil {
 		h.jsonError(w, http.StatusBadRequest, "invalid json")
+
 		return false
 	}
+
 	return true
 }
 
@@ -302,6 +307,8 @@ func isValidation(err error) bool {
 		return false
 	}
 	s := err.Error()
+
+	//if errors.As(err, &ValidationError{})
 	switch s {
 	case dto.ErrFirstNameTooShort, dto.ErrSecondNameTooShort, dto.ErrInvalidEmail, dto.ErrPasswordTooShort,
 		"title is required", "price must be positive", "currency is required":

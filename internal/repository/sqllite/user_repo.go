@@ -55,3 +55,23 @@ func (u *UserRepository) UserExists(ctx context.Context, id uuid.UUID) (bool, er
 	}
 	return true, nil
 }
+
+func (u *UserRepository) GetByEmail(ctx context.Context, email string) (entity.User, error) {
+	var user entity.User
+
+	err := u.db.QueryRowContext(ctx,
+		`SELECT id, first_name, second_name, email, password_hash FROM users WHERE email = ?`,
+		email,
+	).Scan(&user.ID, &user.FirstName, &user.SecondName, &user.Email, &user.PasswordHash)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return entity.User{}, sql.ErrNoRows
+	}
+
+	if err != nil {
+
+		return entity.User{}, err
+	}
+
+	return user, nil
+}

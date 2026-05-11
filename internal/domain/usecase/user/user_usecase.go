@@ -35,8 +35,10 @@ func (u *UserUsecase) CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid
 		Email:        d.Email,
 		PasswordHash: string(hash),
 	}
+
 	if err = u.repo.CreateUser(ctx, user); err != nil {
 		return uuid.Nil, err
 	}
+
 	return id, nil
 }

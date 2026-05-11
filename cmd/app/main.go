@@ -1,9 +1,14 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"mogu_pozvolit/internal/config"
 	"mogu_pozvolit/internal/domain/usecase/item_list"
@@ -29,18 +34,39 @@ func main() {
 
 	userRepo := sqllite.NewUserRepository(db)
 	itemRepo := sqllite.NewItemRepository(db)
-
 	userUC := user.NewUserUsecase(userRepo)
 	fxSvc := fx.NewService()
 	itemUC := item_list.NewItemListUsecase(itemRepo, userRepo, fxSvc)
 
-	h := transport.NewHandlers(log, userUC, itemUC, fxSvc)
-	r := transport.NewRouter(log, h)
+	handler := transport.NewHandlers(log, userUC, itemUC, fxSvc)
+	router := transport.NewRouter(log, handler)
 
-	log.Info("listening", "addr", cfg.HTTPAddr)
+	srv := &http.Server{
+		Addr:         cfg.HTTPAddr,
+		Handler:      router,
+		ReadTimeout:  10 * time.Second,
+		WriteTimeout: 30 * time.Second,
+		IdleTimeout:  120 * time.Second,
+	}
 
-	if err = http.ListenAndServe(cfg.HTTPAddr, r); err != nil {
-		log.Error("server", "err", err)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	go func() {
+		err = srv.ListenAndServe()
+		if err != nil && !errors.Is(http.ErrServerClosed, err) {
+			log.Error("start server", "err", err)
+			os.Exit(1)
+		}
+	}()
+
+	<-ctx.Done()
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	if err = srv.Shutdown(shutdownCtx); err != nil {
+		log.Error("shutdown server", "err", err)
 		os.Exit(1)
 	}
 }
