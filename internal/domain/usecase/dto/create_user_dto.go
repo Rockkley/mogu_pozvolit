@@ -1,9 +1,10 @@
 package dto
 
 import (
-	"errors"
 	"net/mail"
 	"unicode/utf8"
+
+	"mogu_pozvolit/internal/domain/apperrors"
 )
 
 const (
@@ -20,18 +21,18 @@ type CreateUserDTO struct {
 	Password   string `json:"password"`
 }
 
-func (dto *CreateUserDTO) Validate() error {
-	if utf8.RuneCountInString(dto.FirstName) < 1 {
-		return errors.New(ErrFirstNameTooShort)
+func (d *CreateUserDTO) Validate() error {
+	if utf8.RuneCountInString(d.FirstName) < 1 {
+		return apperrors.NewValidation(ErrFirstNameTooShort)
 	}
-	if utf8.RuneCountInString(dto.SecondName) < 1 {
-		return errors.New(ErrSecondNameTooShort)
+	if utf8.RuneCountInString(d.SecondName) < 1 {
+		return apperrors.NewValidation(ErrSecondNameTooShort)
 	}
-	if _, err := mail.ParseAddress(dto.Email); err != nil {
-		return errors.New(ErrInvalidEmail)
+	if _, err := mail.ParseAddress(d.Email); err != nil {
+		return apperrors.NewValidation(ErrInvalidEmail)
 	}
-	if utf8.RuneCountInString(dto.Password) < 8 {
-		return errors.New(ErrPasswordTooShort)
+	if utf8.RuneCountInString(d.Password) < 8 {
+		return apperrors.NewValidation(ErrPasswordTooShort)
 	}
 	return nil
 }

@@ -3,7 +3,6 @@ package user
 import (
 	"context"
 	"fmt"
-	"mogu_pozvolit/internal/domain/apperrors"
 
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
@@ -12,11 +11,13 @@ import (
 	"mogu_pozvolit/internal/repository"
 )
 
+// UserUsecase manages user accounts (creation, profile).
+// Authentication (login, token) lives in auth.AuthUsecase — different change reasons.
 type UserUsecase struct {
 	repo repository.UserRepositoryInterface
 }
 
-func NewUserUsecase(repo repository.UserRepositoryInterface) *UserUsecase {
+func New(repo repository.UserRepositoryInterface) *UserUsecase {
 	return &UserUsecase{repo: repo}
 }
 
@@ -26,13 +27,12 @@ func (u *UserUsecase) CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid
 	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(d.Password), bcrypt.DefaultCost)
-
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("hash password: %w", err)
 	}
 
 	id := uuid.New()
-	user := entity.User{
+	usr := entity.User{
 		ID:           id,
 		FirstName:    d.FirstName,
 		SecondName:   d.SecondName,
@@ -40,23 +40,8 @@ func (u *UserUsecase) CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid
 		PasswordHash: string(hash),
 	}
 
-	if err = u.repo.CreateUser(ctx, user); err != nil {
+	if err = u.repo.CreateUser(ctx, usr); err != nil {
 		return uuid.Nil, err
 	}
-
 	return id, nil
-}
-
-func (u *UserUsecase) DeleteUser(ctx context.Context, userID uuid.UUID) error {
-	exists, err := u.repo.UserExists(ctx, userID)
-
-	if err != nil {
-		return fmt.Errorf("check user exists: %w", err)
-	}
-
-	if !exists {
-		return apperrors.ErrUserNotFound
-	}
-
-	return u.repo.DeleteUser(ctx, userID)
 }

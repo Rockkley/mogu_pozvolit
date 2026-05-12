@@ -11,10 +11,11 @@ import (
 	"time"
 
 	"mogu_pozvolit/internal/config"
-	"mogu_pozvolit/internal/domain/usecase/item_list"
-	"mogu_pozvolit/internal/domain/usecase/user"
+	authUC "mogu_pozvolit/internal/domain/usecase/auth"
+	itemlistUC "mogu_pozvolit/internal/domain/usecase/item_list"
+	userUC "mogu_pozvolit/internal/domain/usecase/user"
 	"mogu_pozvolit/internal/fx"
-	sqllite "mogu_pozvolit/internal/repository/sqllite"
+	"mogu_pozvolit/internal/repository/sqllite"
 	"mogu_pozvolit/internal/transport"
 )
 
@@ -24,49 +25,75 @@ func main() {
 	cfg := config.Load()
 
 	db, err := sqllite.Open(cfg.DBPath)
-
 	if err != nil {
 		log.Error("open db", "err", err)
 		os.Exit(1)
 	}
-
 	defer db.Close()
 
+	// ── Repositories ──────────────────────────────────────────────────────────
 	userRepo := sqllite.NewUserRepository(db)
 	itemRepo := sqllite.NewItemRepository(db)
-	userUC := user.NewUserUsecase(userRepo)
-	fxSvc := fx.NewService()
-	itemUC := item_list.NewItemListUsecase(itemRepo, userRepo, fxSvc)
+	sessionRepo := sqllite.NewSessionRepository(db)
 
-	handler := transport.NewHandlers(log, userUC, itemUC, fxSvc)
-	router := transport.NewRouter(log, handler)
+	// ── Usecases ──────────────────────────────────────────────────────────────
+	fxSvc := fx.NewService()
+	users := userUC.New(userRepo)
+	auth := authUC.New(userRepo, sessionRepo)
+	items := itemlistUC.New(itemRepo, userRepo, fxSvc)
+
+	// ── Transport ─────────────────────────────────────────────────────────────
+	handlers := transport.NewHandlers(log, users, auth, items)
+	router := transport.NewRouter(log, handlers, auth)
 
 	srv := &http.Server{
 		Addr:         cfg.HTTPAddr,
 		Handler:      router,
-		ReadTimeout:  10 * time.Second,
-		WriteTimeout: 30 * time.Second,
-		IdleTimeout:  120 * time.Second,
+		ReadTimeout:  cfg.ReadTimeout,
+		WriteTimeout: cfg.WriteTimeout,
+		IdleTimeout:  cfg.IdleTimeout,
 	}
 
+	// ── Background: expired session cleanup ───────────────────────────────────
+	// Runs every hour so the sessions table doesn't grow unbounded.
+	// Stopped when the main context is cancelled.
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
 	go func() {
-		err = srv.ListenAndServe()
-		if err != nil && !errors.Is(http.ErrServerClosed, err) {
-			log.Error("start server", "err", err)
+		ticker := time.NewTicker(time.Hour)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if err := sessionRepo.DeleteExpiredSessions(context.Background()); err != nil {
+					log.Error("cleanup expired sessions", "err", err)
+				}
+			}
+		}
+	}()
+
+	// ── Server ────────────────────────────────────────────────────────────────
+	go func() {
+		log.Info("server starting", "addr", cfg.HTTPAddr)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Error("server error", "err", err)
 			os.Exit(1)
 		}
 	}()
 
 	<-ctx.Done()
+	log.Info("shutdown signal received")
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	if err = srv.Shutdown(shutdownCtx); err != nil {
-		log.Error("shutdown server", "err", err)
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Error("shutdown error", "err", err)
 		os.Exit(1)
 	}
+
+	log.Info("server stopped")
 }

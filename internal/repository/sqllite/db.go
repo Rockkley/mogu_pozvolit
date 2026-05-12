@@ -23,25 +23,25 @@ func Open(dsn string) (*sql.DB, error) {
 	db.SetMaxIdleConns(1)
 	db.SetConnMaxLifetime(0)
 
-	if err = db.Ping(); err != nil {
+	if err := db.Ping(); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
 
 	// WAL mode: allows concurrent reads while a write is in progress.
-	if _, err = db.Exec(`PRAGMA journal_mode=WAL`); err != nil {
+	if _, err := db.Exec(`PRAGMA journal_mode=WAL`); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("pragma journal_mode: %w", err)
 	}
 
 	// PRAGMA foreign_keys is a per-connection setting.
 	// With MaxOpenConns(1) there is exactly one connection, so this is safe.
-	if _, err = db.Exec(`PRAGMA foreign_keys=ON`); err != nil {
+	if _, err := db.Exec(`PRAGMA foreign_keys=ON`); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("pragma foreign_keys: %w", err)
 	}
 
-	if err = migrate(db); err != nil {
+	if err := migrate(db); err != nil {
 		_ = db.Close()
 		return nil, err
 	}

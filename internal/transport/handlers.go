@@ -11,27 +11,52 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"mogu_pozvolit/internal/domain/entity"
+	"mogu_pozvolit/internal/domain/apperrors"
 	"mogu_pozvolit/internal/domain/usecase/dto"
 	"mogu_pozvolit/internal/domain/usecase/item_list"
-	"mogu_pozvolit/internal/domain/usecase/user"
-	"mogu_pozvolit/internal/fx"
 )
+
+// ── Usecase interfaces ────────────────────────────────────────────────────────
+// Handlers depend on these narrow interfaces, not on concrete usecase structs.
+// This makes handlers fully testable with simple mocks.
+
+type userRegistrar interface {
+	CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid.UUID, error)
+}
+
+type userAuthenticator interface {
+	Login(ctx context.Context, d dto.LoginDTO) (string, error)
+	Logout(ctx context.Context, token string) error
+}
+
+type itemManager interface {
+	AddWish(ctx context.Context, userID uuid.UUID, d dto.AddItemDTO) (uuid.UUID, error)
+	AddExpense(ctx context.Context, userID uuid.UUID, d dto.AddItemDTO) (uuid.UUID, error)
+	ListWishes(ctx context.Context, userID uuid.UUID, q item_list.ListQuery) (item_list.ListResult, error)
+	ListExpenses(ctx context.Context, userID uuid.UUID, q item_list.ListQuery) (item_list.ListResult, error)
+	DeleteWish(ctx context.Context, userID uuid.UUID, itemID uuid.UUID) error
+	DeleteExpense(ctx context.Context, userID uuid.UUID, itemID uuid.UUID) error
+	Calculate(ctx context.Context, userID uuid.UUID, q item_list.ListQuery) (*item_list.CalculateResult, error)
+	SupportedCurrencies(ctx context.Context, base string) ([]string, error)
+}
+
+// ── Handlers ──────────────────────────────────────────────────────────────────
 
 type Handlers struct {
 	log   *slog.Logger
-	users *user.UserUsecase
-	items *item_list.ItemListUsecase
-	fx    *fx.Service
+	users userRegistrar
+	auth  userAuthenticator
+	items itemManager
 }
 
-func NewHandlers(log *slog.Logger, users *user.UserUsecase, items *item_list.ItemListUsecase, fxSvc *fx.Service) *Handlers {
-	return &Handlers{log: log, users: users, items: items, fx: fxSvc}
+func NewHandlers(log *slog.Logger, users userRegistrar, auth userAuthenticator, items itemManager) *Handlers {
+	return &Handlers{log: log, users: users, auth: auth, items: items}
 }
+
+// ── Auth endpoints ────────────────────────────────────────────────────────────
 
 func (h *Handlers) Register(w http.ResponseWriter, r *http.Request) {
 	var body dto.CreateUserDTO
-
 	if !h.readJSON(w, r, &body) {
 		return
 	}
@@ -42,7 +67,7 @@ func (h *Handlers) Register(w http.ResponseWriter, r *http.Request) {
 			h.jsonError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		if strings.Contains(err.Error(), "UNIQUE") {
+		if errors.Is(err, apperrors.ErrEmailTaken) {
 			h.jsonError(w, http.StatusConflict, "email already registered")
 			return
 		}
@@ -50,57 +75,48 @@ func (h *Handlers) Register(w http.ResponseWriter, r *http.Request) {
 		h.jsonError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
+
 	h.json(w, http.StatusCreated, map[string]string{"id": id.String()})
 }
 
-type itemOut struct {
-	ID        string  `json:"id"`
-	Title     string  `json:"title"`
-	Price     float64 `json:"price"`
-	Currency  string  `json:"currency"`
-	CreatedAt int64   `json:"created_at"`
-	PriceBase float64 `json:"price_base"`
-}
-
-type listItemsResponse struct {
-	Items    []itemOut `json:"items"`
-	Page     int       `json:"page"`
-	PageSize int       `json:"page_size"`
-	Total    int       `json:"total"`
-	HasNext  bool      `json:"has_next"`
-}
-
-func itemsToOut(items []entity.Item) []itemOut {
-	out := make([]itemOut, 0, len(items))
-	for _, it := range items {
-		out = append(out, itemOut{
-			ID:        it.ID.String(),
-			Title:     it.Title,
-			Price:     it.Price,
-			Currency:  it.Currency,
-			CreatedAt: it.CreatedAt.Unix(),
-		})
+func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) {
+	var body dto.LoginDTO
+	if !h.readJSON(w, r, &body) {
+		return
 	}
-	return out
-}
 
-func (h *Handlers) enrichItemsBase(ctx context.Context, base string, items []entity.Item, outs []itemOut) error {
-	if len(items) == 0 {
-		return nil
-	}
-	rates, _, err := h.fx.GetRates(ctx, base)
+	token, err := h.auth.Login(r.Context(), body)
 	if err != nil {
-		return err
-	}
-	for i := range items {
-		b, err := fx.ConvertToBase(items[i].Price, items[i].Currency, base, rates)
-		if err != nil {
-			return err
+		if isValidation(err) {
+			h.jsonError(w, http.StatusBadRequest, err.Error())
+			return
 		}
-		outs[i].PriceBase = b
+		if errors.Is(err, apperrors.ErrInvalidCredentials) {
+			h.jsonError(w, http.StatusUnauthorized, "invalid email or password")
+			return
+		}
+		h.log.Error("login", "err", err)
+		h.jsonError(w, http.StatusInternalServerError, "internal error")
+		return
 	}
-	return nil
+
+	h.json(w, http.StatusOK, map[string]string{"token": token})
 }
+
+func (h *Handlers) Logout(w http.ResponseWriter, r *http.Request) {
+	token := extractBearer(r)
+	if token == "" {
+		h.jsonError(w, http.StatusUnauthorized, "missing or malformed token")
+		return
+	}
+	// Logout is idempotent — we don't surface "token not found" errors.
+	if err := h.auth.Logout(r.Context(), token); err != nil {
+		h.log.Error("logout", "err", err)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ── Item endpoints ────────────────────────────────────────────────────────────
 
 func (h *Handlers) AddWish(w http.ResponseWriter, r *http.Request) {
 	h.addItem(w, r, h.items.AddWish)
@@ -110,8 +126,12 @@ func (h *Handlers) AddExpense(w http.ResponseWriter, r *http.Request) {
 	h.addItem(w, r, h.items.AddExpense)
 }
 
-func (h *Handlers) addItem(w http.ResponseWriter, r *http.Request, fn func(context.Context, uuid.UUID, dto.AddItemDTO) (uuid.UUID, error)) {
-	userID, ok := h.parseUserID(w, r)
+func (h *Handlers) addItem(
+	w http.ResponseWriter,
+	r *http.Request,
+	fn func(context.Context, uuid.UUID, dto.AddItemDTO) (uuid.UUID, error),
+) {
+	userID, ok := h.ownerID(w, r)
 	if !ok {
 		return
 	}
@@ -121,12 +141,12 @@ func (h *Handlers) addItem(w http.ResponseWriter, r *http.Request, fn func(conte
 	}
 	id, err := fn(r.Context(), userID, body)
 	if err != nil {
-		if item_list.IsUserNotFound(err) {
-			h.jsonError(w, http.StatusNotFound, "user not found")
-			return
-		}
 		if isValidation(err) {
 			h.jsonError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if errors.Is(err, apperrors.ErrUserNotFound) {
+			h.jsonError(w, http.StatusNotFound, "user not found")
 			return
 		}
 		h.log.Error("add item", "err", err)
@@ -149,47 +169,176 @@ func (h *Handlers) listItems(
 	r *http.Request,
 	fn func(context.Context, uuid.UUID, item_list.ListQuery) (item_list.ListResult, error),
 ) {
-	userID, ok := h.parseUserID(w, r)
+	userID, ok := h.ownerID(w, r)
 	if !ok {
 		return
 	}
-	q := h.parseListQuery(r)
+	q := parseListQuery(r)
 	res, err := fn(r.Context(), userID, q)
 	if err != nil {
-		if item_list.IsUserNotFound(err) {
-			h.jsonError(w, http.StatusNotFound, "user not found")
-			return
-		}
-		if errors.Is(err, fx.ErrUnsupportedCurrency) {
-			h.jsonError(w, http.StatusBadRequest, "unsupported currency")
-			return
-		}
-		h.log.Error("list items", "err", err)
-		h.jsonError(w, http.StatusInternalServerError, "internal error")
-		return
-	}
-	outs := itemsToOut(res.Items)
-	if err := h.enrichItemsBase(r.Context(), q.BaseCurrency, res.Items, outs); err != nil {
-		if errors.Is(err, fx.ErrUnsupportedCurrency) {
-			h.jsonError(w, http.StatusBadRequest, "unsupported currency")
-			return
-		}
-		h.log.Error("list items base", "err", err)
-		h.jsonError(w, http.StatusInternalServerError, "internal error")
+		h.handleItemError(w, r, err, "list items")
 		return
 	}
 
-	hasNext := q.Page*q.PageSize < res.Total
-	h.json(w, http.StatusOK, listItemsResponse{
+	type itemOut struct {
+		ID        string  `json:"id"`
+		Title     string  `json:"title"`
+		Price     float64 `json:"price"`
+		Currency  string  `json:"currency"`
+		CreatedAt int64   `json:"created_at"`
+		PriceBase float64 `json:"price_base"`
+	}
+	type listResponse struct {
+		Items    []itemOut `json:"items"`
+		Page     int       `json:"page"`
+		PageSize int       `json:"page_size"`
+		Total    int       `json:"total"`
+		HasNext  bool      `json:"has_next"`
+	}
+
+	outs := make([]itemOut, len(res.Items))
+	for i, r := range res.Items {
+		outs[i] = itemOut{
+			ID:        r.Item.ID.String(),
+			Title:     r.Item.Title,
+			Price:     r.Item.Price,
+			Currency:  r.Item.Currency,
+			CreatedAt: r.Item.CreatedAt.Unix(),
+			PriceBase: r.PriceBase, // already converted by usecase
+		}
+	}
+
+	h.json(w, http.StatusOK, listResponse{
 		Items:    outs,
 		Page:     q.Page,
 		PageSize: q.PageSize,
 		Total:    res.Total,
-		HasNext:  hasNext,
+		HasNext:  q.Page*q.PageSize < res.Total,
 	})
 }
 
-func (h *Handlers) parseListQuery(r *http.Request) item_list.ListQuery {
+func (h *Handlers) DeleteWish(w http.ResponseWriter, r *http.Request) {
+	h.deleteItem(w, r, h.items.DeleteWish)
+}
+
+func (h *Handlers) DeleteExpense(w http.ResponseWriter, r *http.Request) {
+	h.deleteItem(w, r, h.items.DeleteExpense)
+}
+
+func (h *Handlers) deleteItem(
+	w http.ResponseWriter,
+	r *http.Request,
+	fn func(context.Context, uuid.UUID, uuid.UUID) error,
+) {
+	userID, ok := h.ownerID(w, r)
+	if !ok {
+		return
+	}
+	itemIDStr := chi.URLParam(r, "itemID")
+	itemID, err := uuid.Parse(itemIDStr)
+	if err != nil {
+		h.jsonError(w, http.StatusBadRequest, "invalid item id")
+		return
+	}
+	if err := fn(r.Context(), userID, itemID); err != nil {
+		if errors.Is(err, apperrors.ErrItemNotFound) {
+			h.jsonError(w, http.StatusNotFound, "item not found")
+			return
+		}
+		if errors.Is(err, apperrors.ErrUserNotFound) {
+			h.jsonError(w, http.StatusNotFound, "user not found")
+			return
+		}
+		h.log.Error("delete item", "err", err)
+		h.jsonError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handlers) Calculate(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.ownerID(w, r)
+	if !ok {
+		return
+	}
+	q := parseListQuery(r)
+	res, err := h.items.Calculate(r.Context(), userID, q)
+	if err != nil {
+		h.handleItemError(w, r, err, "calculate")
+		return
+	}
+	h.json(w, http.StatusOK, res)
+}
+
+func (h *Handlers) Currencies(w http.ResponseWriter, r *http.Request) {
+	base := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("base")))
+	if base == "" {
+		base = "RUB"
+	}
+	codes, err := h.items.SupportedCurrencies(r.Context(), base)
+	if err != nil {
+		h.log.Error("currencies", "err", err)
+		h.jsonError(w, http.StatusBadGateway, "could not load currencies")
+		return
+	}
+	h.json(w, http.StatusOK, map[string]any{"currencies": codes, "base": base})
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+// ownerID returns the userID set by AuthMiddleware (already validated by OwnershipMiddleware).
+// Returns false and writes an error response if not present.
+func (h *Handlers) ownerID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+	id, ok := userIDFromCtx(r)
+	if !ok {
+		h.jsonError(w, http.StatusUnauthorized, "unauthenticated")
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+func (h *Handlers) handleItemError(w http.ResponseWriter, r *http.Request, err error, op string) {
+	if errors.Is(err, apperrors.ErrUserNotFound) {
+		h.jsonError(w, http.StatusNotFound, "user not found")
+		return
+	}
+	if errors.Is(err, apperrors.ErrUnsupportedCurrency) {
+		h.jsonError(w, http.StatusBadRequest, "unsupported currency")
+		return
+	}
+	h.log.Error(op, "err", err, "path", r.URL.Path)
+	h.jsonError(w, http.StatusInternalServerError, "internal error")
+}
+
+func (h *Handlers) readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20) // 1 MB limit
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		h.jsonError(w, http.StatusBadRequest, "invalid json")
+		return false
+	}
+	return true
+}
+
+func (h *Handlers) json(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func (h *Handlers) jsonError(w http.ResponseWriter, status int, msg string) {
+	h.json(w, status, map[string]string{"error": msg})
+}
+
+// isValidation returns true if err is a *apperrors.ValidationError.
+// Uses errors.As — works correctly through fmt.Errorf wrapping.
+func isValidation(err error) bool {
+	var ve *apperrors.ValidationError
+	return errors.As(err, &ve)
+}
+
+func parseListQuery(r *http.Request) item_list.ListQuery {
 	q := item_list.ListQuery{
 		Page:         1,
 		PageSize:     5,
@@ -215,7 +364,7 @@ func (h *Handlers) parseListQuery(r *http.Request) item_list.ListQuery {
 			q.Sort = item_list.SortCost
 		case string(item_list.SortDate):
 			q.Sort = item_list.SortDate
-		case string(item_list.SortName):
+		default:
 			q.Sort = item_list.SortName
 		}
 	}
@@ -227,93 +376,12 @@ func (h *Handlers) parseListQuery(r *http.Request) item_list.ListQuery {
 	if v := qs.Get("base"); v != "" {
 		q.BaseCurrency = strings.ToUpper(strings.TrimSpace(v))
 	}
-
 	return q
 }
 
-func (h *Handlers) Calculate(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.parseUserID(w, r)
-	if !ok {
-		return
-	}
-	q := h.parseListQuery(r)
-	res, err := h.items.Calculate(r.Context(), userID, q)
-	if err != nil {
-		if item_list.IsUserNotFound(err) {
-			h.jsonError(w, http.StatusNotFound, "user not found")
-			return
-		}
-		if errors.Is(err, fx.ErrUnsupportedCurrency) {
-			h.jsonError(w, http.StatusBadRequest, "unsupported currency")
-			return
-		}
-		h.log.Error("calculate", "err", err)
-		h.jsonError(w, http.StatusInternalServerError, "internal error")
-		return
-	}
-	h.json(w, http.StatusOK, res)
-}
-
-func (h *Handlers) Currencies(w http.ResponseWriter, r *http.Request) {
-	base := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("base")))
-	if base == "" {
-		base = "RUB"
-	}
-	codes, err := h.items.SupportedCurrencies(r.Context(), base)
-	if err != nil {
-		h.log.Error("currencies", "err", err)
-		h.jsonError(w, http.StatusBadGateway, "could not load currencies")
-		return
-	}
-	h.json(w, http.StatusOK, map[string]any{"currencies": codes, "base": base})
-}
-
-func (h *Handlers) parseUserID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
-	s := chi.URLParam(r, "userID")
-	id, err := uuid.Parse(s)
-	if err != nil {
-		h.jsonError(w, http.StatusBadRequest, "invalid user id")
-		return uuid.Nil, false
-	}
-	return id, true
-}
-
-func (h *Handlers) readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-	dec := json.NewDecoder(r.Body)
-	dec.DisallowUnknownFields()
-
-	if err := dec.Decode(v); err != nil {
-		h.jsonError(w, http.StatusBadRequest, "invalid json")
-
-		return false
-	}
-
-	return true
-}
-
-func (h *Handlers) json(w http.ResponseWriter, status int, v any) {
+// jsonError is a package-level helper used by middleware before Handlers is available.
+func jsonError(w http.ResponseWriter, status int, msg string) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
-}
-
-func (h *Handlers) jsonError(w http.ResponseWriter, status int, msg string) {
-	h.json(w, status, map[string]string{"error": msg})
-}
-
-func isValidation(err error) bool {
-	if err == nil {
-		return false
-	}
-	s := err.Error()
-
-	//if errors.As(err, &ValidationError{})
-	switch s {
-	case dto.ErrFirstNameTooShort, dto.ErrSecondNameTooShort, dto.ErrInvalidEmail, dto.ErrPasswordTooShort,
-		"title is required", "price must be positive", "currency is required":
-		return true
-	default:
-		return false
-	}
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
 }
