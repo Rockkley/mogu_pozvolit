@@ -21,11 +21,11 @@ const sessionTTL = 24 * time.Hour
 // AuthUsecase handles authentication and session lifecycle.
 // Separated from UserUsecase: user management and auth change for different reasons.
 type AuthUsecase struct {
-	users    repository.UserRepository
-	sessions repository.SessionRepository
+	users    repository.UserRepositoryInterface
+	sessions repository.SessionRepositoryInterface
 }
 
-func New(users repository.UserRepository, sessions repository.SessionRepository) *AuthUsecase {
+func New(users repository.UserRepositoryInterface, sessions repository.SessionRepositoryInterface) *AuthUsecase {
 	return &AuthUsecase{users: users, sessions: sessions}
 }
 

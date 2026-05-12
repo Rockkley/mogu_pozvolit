@@ -1,5 +1,3 @@
-// Package currency provides pure domain helpers for currency conversion.
-// It depends only on apperrors — no infrastructure packages.
 package currency
 
 import (

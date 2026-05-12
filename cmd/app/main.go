@@ -25,24 +25,26 @@ func main() {
 	cfg := config.Load()
 
 	db, err := sqllite.Open(cfg.DBPath)
+
 	if err != nil {
 		log.Error("open db", "err", err)
 		os.Exit(1)
 	}
+
 	defer db.Close()
 
-	// ── Repositories ──────────────────────────────────────────────────────────
+	// Repositories
 	userRepo := sqllite.NewUserRepository(db)
 	itemRepo := sqllite.NewItemRepository(db)
 	sessionRepo := sqllite.NewSessionRepository(db)
 
-	// ── Usecases ──────────────────────────────────────────────────────────────
+	// Usecases
 	fxSvc := fx.NewService()
 	users := userUC.New(userRepo)
 	auth := authUC.New(userRepo, sessionRepo)
 	items := itemlistUC.New(itemRepo, userRepo, fxSvc)
 
-	// ── Transport ─────────────────────────────────────────────────────────────
+	// Transport
 	handlers := transport.NewHandlers(log, users, auth, items)
 	router := transport.NewRouter(log, handlers, auth)
 
@@ -54,9 +56,8 @@ func main() {
 		IdleTimeout:  cfg.IdleTimeout,
 	}
 
-	// ── Background: expired session cleanup ───────────────────────────────────
-	// Runs every hour so the sessions table doesn't grow unbounded.
-	// Stopped when the main context is cancelled.
+	// expired session cleanup
+
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -68,7 +69,7 @@ func main() {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				if err := sessionRepo.DeleteExpiredSessions(context.Background()); err != nil {
+				if err = sessionRepo.DeleteExpiredSessions(context.Background()); err != nil {
 					log.Error("cleanup expired sessions", "err", err)
 				}
 			}
