@@ -1,14 +1,15 @@
 package transport
 
 import (
-	"log/slog"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
 
-func NewRouter(log *slog.Logger, h *Handlers, auth TokenValidator) *chi.Mux {
+// NewRouter wires all routes and middleware.
+// auth is injected so AuthMiddleware depends on an interface, not a concrete type.
+func NewRouter(h *Handlers, auth TokenValidator) *chi.Mux {
 	r := chi.NewRouter()
 
 	r.Use(middleware.RequestID)
@@ -31,10 +32,11 @@ func NewRouter(log *slog.Logger, h *Handlers, auth TokenValidator) *chi.Mux {
 		r.Group(func(r chi.Router) {
 			r.Use(AuthMiddleware(auth))
 
-			// Logout: token is in the header, no URL param needed.
+			// Logout: token comes from Authorization header, no URL param needed.
 			r.Post("/logout", h.Logout)
 
-			// User-scoped resources: ownership is enforced by OwnershipMiddleware.
+			// User-scoped resources: OwnershipMiddleware compares
+			// the token's userID against the {userID} URL parameter.
 			r.Route("/users/{userID}", func(r chi.Router) {
 				r.Use(OwnershipMiddleware)
 

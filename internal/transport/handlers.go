@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -57,6 +58,7 @@ func NewHandlers(log *slog.Logger, users userRegistrar, auth userAuthenticator, 
 
 func (h *Handlers) Register(w http.ResponseWriter, r *http.Request) {
 	var body dto.CreateUserDTO
+	fmt.Println("register body:", r.Body)
 	if !h.readJSON(w, r, &body) {
 		return
 	}
@@ -65,8 +67,10 @@ func (h *Handlers) Register(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if isValidation(err) {
 			h.jsonError(w, http.StatusBadRequest, err.Error())
+
 			return
 		}
+
 		if errors.Is(err, apperrors.ErrEmailTaken) {
 			h.jsonError(w, http.StatusConflict, "email already registered")
 			return

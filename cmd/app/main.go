@@ -25,28 +25,28 @@ func main() {
 	cfg := config.Load()
 
 	db, err := sqllite.Open(cfg.DBPath)
-
 	if err != nil {
 		log.Error("open db", "err", err)
 		os.Exit(1)
 	}
-
 	defer db.Close()
 
-	// Repositories
+	// ── Repositories ──────────────────────────────────────────────────────────
 	userRepo := sqllite.NewUserRepository(db)
 	itemRepo := sqllite.NewItemRepository(db)
 	sessionRepo := sqllite.NewSessionRepository(db)
 
-	// Usecases
+	// ── Usecases ──────────────────────────────────────────────────────────────
+	// fxSvc implements port.RateProvider — ItemListUsecase depends on the
+	// interface, not on *fx.Service directly (DIP).
 	fxSvc := fx.NewService()
 	users := userUC.New(userRepo)
 	auth := authUC.New(userRepo, sessionRepo)
 	items := itemlistUC.New(itemRepo, userRepo, fxSvc)
 
-	// Transport
+	// ── Transport ─────────────────────────────────────────────────────────────
 	handlers := transport.NewHandlers(log, users, auth, items)
-	router := transport.NewRouter(log, handlers, auth)
+	router := transport.NewRouter(handlers, auth)
 
 	srv := &http.Server{
 		Addr:         cfg.HTTPAddr,
@@ -56,11 +56,13 @@ func main() {
 		IdleTimeout:  cfg.IdleTimeout,
 	}
 
-	// expired session cleanup
-
+	// ── Graceful shutdown ─────────────────────────────────────────────────────
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	// Background worker: remove expired sessions hourly so the sessions
+	// table doesn't grow unbounded. Uses a separate context so it keeps
+	// running until the signal arrives, not until the server closes.
 	go func() {
 		ticker := time.NewTicker(time.Hour)
 		defer ticker.Stop()
@@ -69,14 +71,13 @@ func main() {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				if err = sessionRepo.DeleteExpiredSessions(context.Background()); err != nil {
+				if err := sessionRepo.DeleteExpiredSessions(context.Background()); err != nil {
 					log.Error("cleanup expired sessions", "err", err)
 				}
 			}
 		}
 	}()
 
-	// ── Server ────────────────────────────────────────────────────────────────
 	go func() {
 		log.Info("server starting", "addr", cfg.HTTPAddr)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

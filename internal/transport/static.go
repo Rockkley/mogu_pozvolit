@@ -6,20 +6,20 @@ import (
 	"net/http"
 )
 
-//go:embed web
+//go:embed static
 var webAssets embed.FS
 
 func mountWebUI(r chiRouter) {
-	sub, err := fs.Sub(webAssets, "web")
+	sub, err := fs.Sub(webAssets, "static")
 	if err != nil {
-		panic("web static: " + err.Error())
+		panic("static static: " + err.Error())
 	}
 	r.Handle("/static/*", http.StripPrefix("/static/", http.FileServer(http.FS(sub))))
 	r.Get("/", serveIndexHTML)
 }
 
 func serveIndexHTML(w http.ResponseWriter, _ *http.Request) {
-	b, err := webAssets.ReadFile("web/index.html")
+	b, err := webAssets.ReadFile("static/index.html")
 	if err != nil {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
