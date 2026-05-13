@@ -59,11 +59,13 @@ func NewHandlers(log *slog.Logger, users userRegistrar, auth userAuthenticator, 
 func (h *Handlers) Register(w http.ResponseWriter, r *http.Request) {
 	var body dto.CreateUserDTO
 	fmt.Println("register body:", r.Body)
+
 	if !h.readJSON(w, r, &body) {
 		return
 	}
 
 	id, err := h.users.CreateUser(r.Context(), body)
+
 	if err != nil {
 		if isValidation(err) {
 			h.jsonError(w, http.StatusBadRequest, err.Error())
@@ -73,10 +75,13 @@ func (h *Handlers) Register(w http.ResponseWriter, r *http.Request) {
 
 		if errors.Is(err, apperrors.ErrEmailTaken) {
 			h.jsonError(w, http.StatusConflict, "email already registered")
+
 			return
 		}
+
 		h.log.Error("register", "err", err)
 		h.jsonError(w, http.StatusInternalServerError, "internal error")
+
 		return
 	}
 
@@ -85,22 +90,29 @@ func (h *Handlers) Register(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) {
 	var body dto.LoginDTO
+
 	if !h.readJSON(w, r, &body) {
 		return
 	}
 
 	token, err := h.auth.Login(r.Context(), body)
+
 	if err != nil {
 		if isValidation(err) {
 			h.jsonError(w, http.StatusBadRequest, err.Error())
+
 			return
 		}
+
 		if errors.Is(err, apperrors.ErrInvalidCredentials) {
 			h.jsonError(w, http.StatusUnauthorized, "invalid email or password")
+
 			return
 		}
+
 		h.log.Error("login", "err", err)
 		h.jsonError(w, http.StatusInternalServerError, "internal error")
+
 		return
 	}
 
@@ -109,8 +121,10 @@ func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) Logout(w http.ResponseWriter, r *http.Request) {
 	token := extractBearer(r)
+
 	if token == "" {
 		h.jsonError(w, http.StatusUnauthorized, "missing or malformed token")
+
 		return
 	}
 	// Logout is idempotent — we don't surface "token not found" errors.
@@ -130,33 +144,41 @@ func (h *Handlers) AddExpense(w http.ResponseWriter, r *http.Request) {
 	h.addItem(w, r, h.items.AddExpense)
 }
 
-func (h *Handlers) addItem(
-	w http.ResponseWriter,
-	r *http.Request,
+func (h *Handlers) addItem(w http.ResponseWriter, r *http.Request,
 	fn func(context.Context, uuid.UUID, dto.AddItemDTO) (uuid.UUID, error),
 ) {
 	userID, ok := h.ownerID(w, r)
+
 	if !ok {
 		return
 	}
+
 	var body dto.AddItemDTO
+
 	if !h.readJSON(w, r, &body) {
 		return
 	}
+
 	id, err := fn(r.Context(), userID, body)
+
 	if err != nil {
 		if isValidation(err) {
 			h.jsonError(w, http.StatusBadRequest, err.Error())
+
 			return
 		}
+
 		if errors.Is(err, apperrors.ErrUserNotFound) {
 			h.jsonError(w, http.StatusNotFound, "user not found")
+
 			return
 		}
 		h.log.Error("add item", "err", err)
 		h.jsonError(w, http.StatusInternalServerError, "internal error")
+
 		return
 	}
+
 	h.json(w, http.StatusCreated, map[string]string{"id": id.String()})
 }
 
@@ -168,36 +190,23 @@ func (h *Handlers) ListExpenses(w http.ResponseWriter, r *http.Request) {
 	h.listItems(w, r, h.items.ListExpenses)
 }
 
-func (h *Handlers) listItems(
-	w http.ResponseWriter,
-	r *http.Request,
+func (h *Handlers) listItems(w http.ResponseWriter, r *http.Request,
 	fn func(context.Context, uuid.UUID, item_list.ListQuery) (item_list.ListResult, error),
 ) {
 	userID, ok := h.ownerID(w, r)
+
 	if !ok {
 		return
 	}
+
 	q := parseListQuery(r)
+
 	res, err := fn(r.Context(), userID, q)
+
 	if err != nil {
 		h.handleItemError(w, r, err, "list items")
-		return
-	}
 
-	type itemOut struct {
-		ID        string  `json:"id"`
-		Title     string  `json:"title"`
-		Price     float64 `json:"price"`
-		Currency  string  `json:"currency"`
-		CreatedAt int64   `json:"created_at"`
-		PriceBase float64 `json:"price_base"`
-	}
-	type listResponse struct {
-		Items    []itemOut `json:"items"`
-		Page     int       `json:"page"`
-		PageSize int       `json:"page_size"`
-		Total    int       `json:"total"`
-		HasNext  bool      `json:"has_next"`
+		return
 	}
 
 	outs := make([]itemOut, len(res.Items))
@@ -212,7 +221,7 @@ func (h *Handlers) listItems(
 		}
 	}
 
-	h.json(w, http.StatusOK, listResponse{
+	h.json(w, http.StatusOK, dto.ListResponse{
 		Items:    outs,
 		Page:     q.Page,
 		PageSize: q.PageSize,
