@@ -20,10 +20,13 @@ func mountWebUI(r chiRouter) {
 
 func serveIndexHTML(w http.ResponseWriter, _ *http.Request) {
 	b, err := webAssets.ReadFile("static/index.html")
+
 	if err != nil {
 		http.Error(w, "not found", http.StatusNotFound)
+
 		return
 	}
+
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write(b)
 }

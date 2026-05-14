@@ -10,6 +10,9 @@ var (
 	ErrInvalidToken        = errors.New("invalid or expired token")
 	ErrForbidden           = errors.New("forbidden")
 	ErrUnsupportedCurrency = errors.New("unsupported currency code")
+	ErrEmptyFirstName      = errors.New("first name cannot be empty")
+	ErrEmptySecondName     = errors.New("second name cannot be empty")
+	ErrEmptyEmail          = errors.New("email cannot be empty")
 )
 
 type ValidationError struct {

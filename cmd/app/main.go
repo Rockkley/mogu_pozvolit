@@ -15,7 +15,7 @@ import (
 	itemlistUC "mogu_pozvolit/internal/domain/usecase/item_list"
 	userUC "mogu_pozvolit/internal/domain/usecase/user"
 	"mogu_pozvolit/internal/fx"
-	"mogu_pozvolit/internal/repository/sqllite"
+	"mogu_pozvolit/internal/repository/sqlite"
 	"mogu_pozvolit/internal/transport"
 )
 
@@ -24,7 +24,7 @@ func main() {
 
 	cfg := config.Load()
 
-	db, err := sqllite.Open(cfg.DBPath)
+	db, err := sqlite.Open(cfg.DBPath)
 	if err != nil {
 		log.Error("open db", "err", err)
 		os.Exit(1)
@@ -32,9 +32,9 @@ func main() {
 	defer db.Close()
 
 	// ── Repositories ──────────────────────────────────────────────────────────
-	userRepo := sqllite.NewUserRepository(db)
-	itemRepo := sqllite.NewItemRepository(db)
-	sessionRepo := sqllite.NewSessionRepository(db)
+	userRepo := sqlite.NewUserRepository(db)
+	itemRepo := sqlite.NewItemRepository(db)
+	sessionRepo := sqlite.NewSessionRepository(db)
 
 	// ── Usecases ──────────────────────────────────────────────────────────────
 	// fxSvc implements port.RateProvider — ItemListUsecase depends on the

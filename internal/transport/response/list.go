@@ -1,4 +1,4 @@
-package dto
+package response
 
 type ListResponse struct {
 	Items    []ItemOut `json:"items"`

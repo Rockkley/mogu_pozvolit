@@ -20,13 +20,17 @@ func ConvertToBase(amount float64, from, base string, rates map[string]float64) 
 	if amount == 0 {
 		return 0, nil
 	}
+
 	if from == base {
 		return amount, nil
 	}
+
 	if from == "" || base == "" {
 		return 0, fmt.Errorf("%w: empty currency", apperrors.ErrUnsupportedCurrency)
 	}
+
 	r, ok := rates[from]
+
 	if !ok || r <= 0 {
 		return 0, fmt.Errorf("%w: %s", apperrors.ErrUnsupportedCurrency, from)
 	}

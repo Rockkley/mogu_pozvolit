@@ -1,4 +1,4 @@
-package dto
+package response
 
 type ItemOut struct {
 	ID        string  `json:"id"`

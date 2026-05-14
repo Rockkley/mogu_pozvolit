@@ -3,8 +3,15 @@ package usecase
 import (
 	"context"
 	"github.com/google/uuid"
+	authUC "mogu_pozvolit/internal/domain/usecase/auth"
 	"mogu_pozvolit/internal/domain/usecase/dto"
+	itemUC "mogu_pozvolit/internal/domain/usecase/item_list"
+	userUC "mogu_pozvolit/internal/domain/usecase/user"
 )
+
+var _ UserService = (*userUC.UserUsecase)(nil)
+var _ AuthService = (*authUC.AuthUsecase)(nil)
+var _ ItemListService = (*itemUC.ItemListUsecase)(nil)
 
 type UserService interface {
 	CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid.UUID, error)

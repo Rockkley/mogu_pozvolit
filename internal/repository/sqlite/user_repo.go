@@ -1,15 +1,15 @@
-package sqllite
+package sqlite
 
 import (
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
-
 	"github.com/google/uuid"
+	"modernc.org/sqlite"
 	"mogu_pozvolit/internal/domain/apperrors"
 	"mogu_pozvolit/internal/domain/entity"
+	"mogu_pozvolit/internal/repository/props"
 )
 
 type UserRepository struct {
@@ -99,5 +99,60 @@ func (u *UserRepository) UserExists(ctx context.Context, id uuid.UUID) (bool, er
 }
 
 func isUniqueConstraint(err error) bool {
-	return strings.Contains(err.Error(), "UNIQUE constraint failed")
+	var sqliteErr *sqlite.Error
+	return errors.As(err, &sqliteErr) && sqliteErr.Code() == 2067 // SQLITE_CONSTRAINT_UNIQUE
+}
+
+func (u *UserRepository) FindUser(ctx context.Context, prop props.UserQuery) (entity.User, error) {
+	var user entity.User
+	var idStr string
+
+	err := u.db.QueryRowContext(ctx,
+		`SELECT id, first_name, second_name, email, password_hash FROM users WHERE email = ?`,
+		prop.Email,
+	).Scan(&idStr, &user.FirstName, &user.SecondName, &user.Email, &user.PasswordHash)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return entity.User{}, apperrors.ErrUserNotFound
+	}
+
+	if err != nil {
+		return entity.User{}, fmt.Errorf("find user: %w", err)
+	}
+
+	user.ID, err = uuid.Parse(idStr)
+
+	if err != nil {
+		return entity.User{}, fmt.Errorf("parse user id: %w", err)
+	}
+
+	return user, nil
+
+}
+
+func (u *UserRepository) UpdateUser(ctx context.Context, user entity.User) error {
+	res, err := u.db.ExecContext(ctx,
+		`UPDATE users SET first_name = ?, second_name = ?, email = ?, password_hash = ? WHERE id = ?`,
+		user.FirstName, user.SecondName, user.Email, user.PasswordHash, user.ID.String(),
+	)
+
+	if err != nil {
+		if isUniqueConstraint(err) {
+			return apperrors.ErrEmailTaken
+		}
+
+		return fmt.Errorf("update user: %w", err)
+	}
+
+	n, err := res.RowsAffected()
+
+	if err != nil {
+		return err
+	}
+
+	if n == 0 {
+		return apperrors.ErrUserNotFound
+	}
+
+	return nil
 }

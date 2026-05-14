@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"time"
 
@@ -29,25 +30,27 @@ func New(users repository.UserRepositoryInterface, sessions repository.SessionRe
 	return &AuthUsecase{users: users, sessions: sessions}
 }
 
-// Login verifies credentials and returns an opaque bearer token.
-// The raw token is returned to the caller; only its SHA-256 hash is persisted.
 func (a *AuthUsecase) Login(ctx context.Context, d dto.LoginDTO) (string, error) {
 	if err := d.Validate(); err != nil {
 		return "", err
 	}
 
 	user, err := a.users.GetByEmail(ctx, d.Email)
+
 	if err != nil {
-		// Do not distinguish "user not found" from "wrong password" —
-		// both return the same error to prevent user enumeration.
+		if !errors.Is(err, apperrors.ErrUserNotFound) {
+			return "", fmt.Errorf("get user: %w", err)
+		}
+
 		return "", apperrors.ErrInvalidCredentials
 	}
 
-	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(d.Password)); err != nil {
+	if err = bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(d.Password)); err != nil {
 		return "", apperrors.ErrInvalidCredentials
 	}
 
 	token, tokenHash, err := generateToken()
+
 	if err != nil {
 		return "", fmt.Errorf("generate token: %w", err)
 	}
@@ -57,7 +60,8 @@ func (a *AuthUsecase) Login(ctx context.Context, d dto.LoginDTO) (string, error)
 		UserID:    user.ID,
 		ExpiresAt: time.Now().UTC().Add(sessionTTL),
 	}
-	if err := a.sessions.CreateSession(ctx, session); err != nil {
+
+	if err = a.sessions.CreateSession(ctx, session); err != nil {
 		return "", fmt.Errorf("create session: %w", err)
 	}
 
@@ -74,13 +78,16 @@ func (a *AuthUsecase) Logout(ctx context.Context, token string) error {
 // Expired sessions are lazily deleted on validation.
 func (a *AuthUsecase) ValidateToken(ctx context.Context, token string) (uuid.UUID, error) {
 	session, err := a.sessions.GetByTokenHash(ctx, hashToken(token))
+
 	if err != nil {
 		return uuid.Nil, apperrors.ErrInvalidToken
 	}
+
 	if session.IsExpired() {
 		_ = a.sessions.DeleteSession(ctx, session.TokenHash) // lazy cleanup
 		return uuid.Nil, apperrors.ErrInvalidToken
 	}
+
 	return session.UserID, nil
 }
 
@@ -88,15 +95,19 @@ func (a *AuthUsecase) ValidateToken(ctx context.Context, token string) (uuid.UUI
 // Returns both the raw token (sent to client) and its hash (stored in DB).
 func generateToken() (token, tokenHash string, err error) {
 	b := make([]byte, 32)
+
 	if _, err = rand.Read(b); err != nil {
 		return "", "", err
 	}
+
 	token = hex.EncodeToString(b)
 	tokenHash = hashToken(token)
+
 	return token, tokenHash, nil
 }
 
 func hashToken(token string) string {
 	h := sha256.Sum256([]byte(token))
+
 	return hex.EncodeToString(h[:])
 }

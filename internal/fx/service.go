@@ -134,18 +134,23 @@ func (s *Service) fetchRates(ctx context.Context, base string) (map[string]float
 
 func (s *Service) SupportedCurrencies(ctx context.Context, base string) ([]string, error) {
 	rates, _, err := s.GetRates(ctx, base)
+
 	if err != nil {
 		return nil, err
 	}
+
 	base = strings.ToUpper(strings.TrimSpace(base))
 	codes := make([]string, 0, len(rates)+1)
 	codes = append(codes, base)
+
 	for c := range rates {
 		if c != base {
 			codes = append(codes, c)
 		}
 	}
+
 	sort.Strings(codes)
+
 	return codes, nil
 }
 
@@ -153,13 +158,18 @@ func normalizeRates(m map[string]float64) map[string]float64 {
 	if len(m) == 0 {
 		return nil
 	}
+
 	out := make(map[string]float64, len(m))
+
 	for k, v := range m {
 		code := strings.ToUpper(strings.TrimSpace(k))
+
 		if code == "" || v <= 0 {
 			continue
 		}
+
 		out[code] = v
 	}
+
 	return out
 }

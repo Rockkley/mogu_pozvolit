@@ -17,7 +17,6 @@ import (
 	"mogu_pozvolit/internal/repository"
 )
 
-// ItemListUsecase depends on port.RateProvider, not *fx.Service (DIP).
 type ItemListUsecase struct {
 	items repository.ItemRepositoryInterface
 	users repository.UserRepositoryInterface
@@ -42,11 +41,13 @@ func (u *ItemListUsecase) addItem(ctx context.Context, userID uuid.UUID, d dto.A
 	if err := d.Validate(); err != nil {
 		return uuid.Nil, err
 	}
+
 	if err := u.requireUser(ctx, userID); err != nil {
 		return uuid.Nil, err
 	}
 
 	id := uuid.New()
+
 	item := entity.Item{
 		ID:        id,
 		UserID:    userID,
@@ -56,9 +57,11 @@ func (u *ItemListUsecase) addItem(ctx context.Context, userID uuid.UUID, d dto.A
 		CreatedAt: time.Now().UTC(),
 		Type:      typ,
 	}
+
 	if err := u.items.AddItem(ctx, item); err != nil {
 		return uuid.Nil, fmt.Errorf("add item: %w", err)
 	}
+
 	return id, nil
 }
 
@@ -76,12 +79,15 @@ func (u *ItemListUsecase) deleteItem(ctx context.Context, userID uuid.UUID, item
 	if err := u.requireUser(ctx, userID); err != nil {
 		return err
 	}
+
 	if err := u.items.DeleteItem(ctx, userID, itemID); err != nil {
 		if errors.Is(err, apperrors.ErrItemNotFound) {
 			return apperrors.ErrItemNotFound
 		}
+
 		return fmt.Errorf("delete item: %w", err)
 	}
+
 	return nil
 }
 
@@ -131,13 +137,16 @@ func (u *ItemListUsecase) list(ctx context.Context, userID uuid.UUID, typ entity
 	page, pageSize, sortKey, dir, base := normalizeQuery(q)
 
 	items, err := u.items.ListItemsByUserAndType(ctx, userID, typ)
+
 	if err != nil {
 		return ListResult{}, err
 	}
+
 	total := len(items)
 
 	// Fetch rates once for both sorting-by-cost and PriceBase enrichment.
 	rates, _, err := u.fx.GetRates(ctx, base)
+
 	if err != nil {
 		return ListResult{}, err
 	}
@@ -147,12 +156,16 @@ func (u *ItemListUsecase) list(ctx context.Context, userID uuid.UUID, typ entity
 		item      entity.Item
 		priceBase float64
 	}
+
 	pairs := make([]pair, len(items))
+
 	for i, item := range items {
 		pb, err := currency.ConvertToBase(item.Price, item.Currency, base, rates)
+
 		if err != nil {
 			return ListResult{}, err
 		}
+
 		pairs[i] = pair{item: item, priceBase: pb}
 	}
 
@@ -186,18 +199,23 @@ func (u *ItemListUsecase) list(ctx context.Context, userID uuid.UUID, typ entity
 	})
 
 	start := (page - 1) * pageSize
+
 	if start >= len(pairs) {
 		return ListResult{Items: []ItemResult{}, Total: total}, nil
 	}
+
 	end := start + pageSize
+
 	if end > len(pairs) {
 		end = len(pairs)
 	}
 
 	results := make([]ItemResult, end-start)
+
 	for i, p := range pairs[start:end] {
 		results[i] = ItemResult{Item: p.item, PriceBase: p.priceBase}
 	}
+
 	return ListResult{Items: results, Total: total}, nil
 }
 
@@ -239,15 +257,18 @@ func (u *ItemListUsecase) Calculate(ctx context.Context, userID uuid.UUID, q Lis
 	page, pageSize, sortKey, dir, base := normalizeQuery(q)
 
 	rates, _, err := u.fx.GetRates(ctx, base)
+
 	if err != nil {
 		return nil, err
 	}
 
 	wishes, err := u.items.ListItemsByUserAndType(ctx, userID, entity.Wish)
+
 	if err != nil {
 		return nil, err
 	}
 	expenses, err := u.items.ListItemsByUserAndType(ctx, userID, entity.Expense)
+
 	if err != nil {
 		return nil, err
 	}
@@ -264,6 +285,7 @@ func (u *ItemListUsecase) Calculate(ctx context.Context, userID uuid.UUID, q Lis
 	}
 
 	rows := make([]calcWish, 0, len(wishes))
+
 	for _, w := range wishes {
 		wb, err := currency.ConvertToBase(w.Price, w.Currency, base, rates)
 		if err != nil {
@@ -274,15 +296,20 @@ func (u *ItemListUsecase) Calculate(ctx context.Context, userID uuid.UUID, q Lis
 			if e.Price <= 0 {
 				continue
 			}
+
 			eb, err := currency.ConvertToBase(e.Price, e.Currency, base, rates)
+
 			if err != nil {
 				return nil, err
 			}
+
 			if eb <= 0 {
 				continue
 			}
+
 			ce = append(ce, calcEquiv{expense: e, priceBase: eb, count: int64(math.Round(wb / eb))})
 		}
+
 		rows = append(rows, calcWish{wish: w, priceBase: wb, equivs: ce})
 	}
 
@@ -315,13 +342,17 @@ func (u *ItemListUsecase) Calculate(ctx context.Context, userID uuid.UUID, q Lis
 
 	totalWishes := len(rows)
 	start := (page - 1) * pageSize
+
 	if start > totalWishes {
 		start = totalWishes
 	}
+
 	end := start + pageSize
+
 	if end > totalWishes {
 		end = totalWishes
 	}
+
 	pageRows := rows[start:end]
 
 	out := &CalculateResult{
@@ -335,11 +366,14 @@ func (u *ItemListUsecase) Calculate(ctx context.Context, userID uuid.UUID, q Lis
 
 	for _, row := range pageRows {
 		positive := make([]calcEquiv, 0, len(row.equivs))
+
 		var maxCnt int64 = -1
+
 		for _, e := range row.equivs {
 			if e.count <= 0 {
 				continue
 			}
+
 			positive = append(positive, e)
 			if e.count > maxCnt {
 				maxCnt = e.count
@@ -417,35 +451,48 @@ func (u *ItemListUsecase) SupportedCurrencies(ctx context.Context, base string) 
 
 func (u *ItemListUsecase) requireUser(ctx context.Context, id uuid.UUID) error {
 	ok, err := u.users.UserExists(ctx, id)
+
 	if err != nil {
 		return err
 	}
+
 	if !ok {
 		return apperrors.ErrUserNotFound
 	}
+
 	return nil
 }
 
 func normalizeQuery(q ListQuery) (page, pageSize int, sortKey SortKey, dir, base string) {
 	page = q.Page
+
 	if page < 1 {
 		page = 1
 	}
+
 	pageSize = q.PageSize
+
 	if pageSize < 1 {
 		pageSize = 5
 	}
+
 	sortKey = q.Sort
+
 	if sortKey == "" {
 		sortKey = SortName
 	}
+
 	dir = q.Dir
+
 	if dir != "desc" {
 		dir = "asc"
 	}
+
 	base = q.BaseCurrency
+
 	if base == "" {
 		base = "RUB"
 	}
+
 	return
 }

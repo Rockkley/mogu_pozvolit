@@ -25,14 +25,18 @@ func (d *CreateUserDTO) Validate() error {
 	if utf8.RuneCountInString(d.FirstName) < 1 {
 		return apperrors.NewValidation(ErrFirstNameTooShort)
 	}
+
 	if utf8.RuneCountInString(d.SecondName) < 1 {
 		return apperrors.NewValidation(ErrSecondNameTooShort)
 	}
+
 	if _, err := mail.ParseAddress(d.Email); err != nil {
 		return apperrors.NewValidation(ErrInvalidEmail)
 	}
+
 	if utf8.RuneCountInString(d.Password) < 8 {
 		return apperrors.NewValidation(ErrPasswordTooShort)
 	}
+
 	return nil
 }

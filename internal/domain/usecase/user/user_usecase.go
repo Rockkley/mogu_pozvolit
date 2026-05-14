@@ -45,3 +45,46 @@ func (u *UserUsecase) CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid
 	}
 	return id, nil
 }
+
+func (u *UserUsecase) GetUserProfile(ctx context.Context, userID uuid.UUID) (dto.UserProfileDTO, error) {
+	usr, err := u.repo.GetUserByID(ctx, userID)
+
+	if err != nil {
+		return dto.UserProfileDTO{}, err
+	}
+
+	return dto.UserProfileDTO{
+		ID:         usr.ID,
+		FirstName:  usr.FirstName,
+		SecondName: usr.SecondName,
+		Email:      usr.Email,
+	}, nil
+}
+
+func (u *UserUsecase) UpdateUserProfile(ctx context.Context, userID uuid.UUID, d dto.UpdateUserProfileDTO) error {
+	if err := d.Validate(); err != nil {
+		return err
+	}
+
+	usr, err := u.repo.GetUserByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+
+	// Update fields if provided (non-empty).
+	if d.FirstName != "" {
+		usr.FirstName = d.FirstName
+	}
+	if d.SecondName != "" {
+		usr.SecondName = d.SecondName
+	}
+	if d.Email != "" {
+		usr.Email = d.Email
+	}
+
+	return u.repo.UpdateUser(ctx, usr)
+}
+
+func (u *UserUsecase) DeleteUser(ctx context.Context, userID uuid.UUID) error {
+	return u.repo.DeleteUser(ctx, userID)
+}
