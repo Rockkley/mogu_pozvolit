@@ -73,12 +73,12 @@ func (a *AuthUsecase) Logout(ctx context.Context, token string) error {
 func (a *AuthUsecase) ValidateToken(ctx context.Context, token string) (uuid.UUID, error) {
 	session, err := a.sessions.GetByTokenHash(ctx, hashToken(token))
 
-	if err != nil {
+	if errors.Is(err, apperrors.ErrSessionNotFound) {
 		return uuid.Nil, apperrors.ErrInvalidToken
 	}
 
 	if session.IsExpired() {
-		_ = a.sessions.DeleteSession(ctx, session.TokenHash) // lazy cleanup
+		_ = a.sessions.DeleteSession(ctx, session.TokenHash)
 		return uuid.Nil, apperrors.ErrInvalidToken
 	}
 

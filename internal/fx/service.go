@@ -53,17 +53,21 @@ type openERLatestResponse struct {
 // On fetch failure, returns the last cached rates (stale fallback).
 func (s *Service) GetRates(ctx context.Context, base string) (map[string]float64, time.Time, error) {
 	base = strings.ToUpper(strings.TrimSpace(base))
+
 	if base == "" {
 		return nil, time.Time{}, fmt.Errorf("%w: empty base currency", apperrors.ErrUnsupportedCurrency)
 	}
 
 	// Fast path: valid cache entry.
 	s.mu.Lock()
+
 	if ent, ok := s.cache[base]; ok && time.Since(ent.fetchedAt) <= s.ttl {
 		rates, fetchedAt := ent.rates, ent.fetchedAt
 		s.mu.Unlock()
+
 		return rates, fetchedAt, nil
 	}
+
 	s.mu.Unlock()
 
 	// Slow path: fetch, deduplicated across concurrent callers by singleflight.
@@ -71,11 +75,14 @@ func (s *Service) GetRates(ctx context.Context, base string) (map[string]float64
 		rates     map[string]float64
 		fetchedAt time.Time
 	}
+
 	v, err, _ := s.group.Do(base, func() (any, error) {
 		rates, fetchedAt, err := s.fetchRates(ctx, base)
+
 		if err != nil {
 			return nil, err
 		}
+
 		return fetchResult{rates: rates, fetchedAt: fetchedAt}, nil
 	})
 
@@ -84,9 +91,11 @@ func (s *Service) GetRates(ctx context.Context, base string) (map[string]float64
 		s.mu.Lock()
 		ent, ok := s.cache[base]
 		s.mu.Unlock()
+
 		if ok {
 			return ent.rates, ent.fetchedAt, nil
 		}
+
 		return nil, time.Time{}, err
 	}
 

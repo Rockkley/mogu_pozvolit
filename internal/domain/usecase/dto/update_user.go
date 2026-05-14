@@ -1,24 +1,21 @@
 package dto
 
-import "mogu_pozvolit/internal/domain/apperrors"
+import (
+	"mogu_pozvolit/internal/domain/apperrors"
+	"net/mail"
+)
 
 type UpdateUserProfileDTO struct {
-	FirstName  string `json:"first_name"`
-	SecondName string `json:"second_name"`
-	Email      string `json:"email"`
+	FirstName  *string `json:"first_name"`
+	SecondName *string `json:"second_name"`
+	Email      *string `json:"email"`
 }
 
 func (d UpdateUserProfileDTO) Validate() error {
-	if d.FirstName == "" {
-		return apperrors.ErrEmptyFirstName
-	}
-
-	if d.SecondName == "" {
-		return apperrors.ErrEmptySecondName
-	}
-
-	if d.Email == "" {
-		return apperrors.ErrEmptyEmail
+	if d.Email != nil {
+		if _, err := mail.ParseAddress(*d.Email); err != nil {
+			return apperrors.NewValidation("email format is invalid")
+		}
 	}
 
 	return nil

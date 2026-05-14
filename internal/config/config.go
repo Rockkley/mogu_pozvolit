@@ -11,6 +11,7 @@ type Config struct {
 	ReadTimeout  time.Duration
 	WriteTimeout time.Duration
 	IdleTimeout  time.Duration
+	SessionTTL   time.Duration
 }
 
 func Load() Config {

@@ -1,6 +1,7 @@
-package transport
+package handlers
 
 import (
+	"mogu_pozvolit/internal/transport"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -53,7 +54,7 @@ func NewRouter(h *Handlers, auth TokenValidator) *chi.Mux {
 		})
 	})
 
-	mountWebUI(r)
+	transport.mountWebUI(r)
 
 	return r
 }

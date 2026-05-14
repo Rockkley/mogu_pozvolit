@@ -16,6 +16,7 @@ var (
 	ErrInvalidSecondName   = errors.New("invalid second name")
 	ErrInvalidEmail        = errors.New("invalid email")
 	ErrInvalidUserID       = errors.New("invalid user id")
+	ErrSessionNotFound     = errors.New("session not found")
 )
 
 type ValidationError struct {

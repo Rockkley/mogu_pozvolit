@@ -51,20 +51,14 @@ func (u *UserUsecase) UpdateUserProfile(ctx context.Context, userID uuid.UUID, d
 	}
 
 	usr, err := u.repo.GetUserByID(ctx, userID)
+
 	if err != nil {
 		return err
 	}
 
-	// Update fields if provided (non-empty).
-	if d.FirstName != "" {
-		usr.FirstName = d.FirstName
-	}
-	if d.SecondName != "" {
-		usr.SecondName = d.SecondName
-	}
-	if d.Email != "" {
-		usr.Email = d.Email
-	}
+	usr.FirstName = *d.FirstName
+	usr.SecondName = *d.SecondName
+	usr.Email = *d.Email
 
 	return u.repo.UpdateUser(ctx, usr)
 }

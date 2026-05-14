@@ -1,43 +1,38 @@
-package transport
+package handlers
 
 import (
 	"context"
 	"errors"
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"log/slog"
+	"mogu_pozvolit/internal/domain/apperrors"
 	"mogu_pozvolit/internal/domain/usecase"
+	"mogu_pozvolit/internal/domain/usecase/dto"
+	"mogu_pozvolit/internal/domain/usecase/item_list"
 	"mogu_pozvolit/internal/transport/response"
 	"net/http"
 	"strings"
-
-	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
-	"mogu_pozvolit/internal/domain/apperrors"
-	"mogu_pozvolit/internal/domain/usecase/dto"
-	"mogu_pozvolit/internal/domain/usecase/item_list"
 )
 
-type Handlers struct {
-	log   *slog.Logger
-	users usecase.UserService
-	auth  usecase.AuthService
-	items usecase.ItemListService
+type ItemHandlers struct {
+	itemUseCase usecase.ItemListService
+	log         *slog.Logger
 }
 
-func NewHandlers(log *slog.Logger, users usecase.UserService, auth usecase.AuthService, items usecase.ItemListService) *Handlers {
-	return &Handlers{log: log, users: users, auth: auth, items: items}
+func NewItemHandlers(itemUC usecase.ItemListService, log *slog.Logger) *ItemHandlers {
+	return &ItemHandlers{itemUseCase: itemUC, log: log}
 }
 
-// ── Item endpoints ────────────────────────────────────────────────────────────
-
-func (h *Handlers) AddWish(w http.ResponseWriter, r *http.Request) {
-	h.addItem(w, r, h.items.AddWish)
+func (h *ItemHandlers) AddWish(w http.ResponseWriter, r *http.Request) {
+	h.addItem(w, r, h.itemUseCase.AddWish)
 }
 
-func (h *Handlers) AddExpense(w http.ResponseWriter, r *http.Request) {
-	h.addItem(w, r, h.items.AddExpense)
+func (h *ItemHandlers) AddExpense(w http.ResponseWriter, r *http.Request) {
+	h.addItem(w, r, h.itemUseCase.AddExpense)
 }
 
-func (h *Handlers) addItem(w http.ResponseWriter, r *http.Request,
+func (h *ItemHandlers) addItem(w http.ResponseWriter, r *http.Request,
 	fn func(context.Context, uuid.UUID, dto.AddItemDTO) (uuid.UUID, error),
 ) {
 	userID, ok := OwnerID(w, r)
@@ -75,15 +70,15 @@ func (h *Handlers) addItem(w http.ResponseWriter, r *http.Request,
 	Json(w, http.StatusCreated, map[string]string{"id": id.String()})
 }
 
-func (h *Handlers) ListWishes(w http.ResponseWriter, r *http.Request) {
-	h.listItems(w, r, h.items.ListWishes)
+func (h *ItemHandlers) ListWishes(w http.ResponseWriter, r *http.Request) {
+	h.listItems(w, r, h.itemUseCase.ListWishes)
 }
 
-func (h *Handlers) ListExpenses(w http.ResponseWriter, r *http.Request) {
-	h.listItems(w, r, h.items.ListExpenses)
+func (h *ItemHandlers) ListExpenses(w http.ResponseWriter, r *http.Request) {
+	h.listItems(w, r, h.itemUseCase.ListExpenses)
 }
 
-func (h *Handlers) listItems(w http.ResponseWriter, r *http.Request,
+func (h *ItemHandlers) listItems(w http.ResponseWriter, r *http.Request,
 	fn func(context.Context, uuid.UUID, item_list.ListQuery) (item_list.ListResult, error),
 ) {
 	userID, ok := OwnerID(w, r)
@@ -123,41 +118,45 @@ func (h *Handlers) listItems(w http.ResponseWriter, r *http.Request,
 	})
 }
 
-func (h *Handlers) DeleteWish(w http.ResponseWriter, r *http.Request) {
-	h.deleteItem(w, r, h.items.DeleteWish)
+func (h *ItemHandlers) DeleteWish(w http.ResponseWriter, r *http.Request) {
+	h.deleteItem(w, r, h.itemUseCase.DeleteWish)
 }
 
-func (h *Handlers) DeleteExpense(w http.ResponseWriter, r *http.Request) {
-	h.deleteItem(w, r, h.items.DeleteExpense)
+func (h *ItemHandlers) DeleteExpense(w http.ResponseWriter, r *http.Request) {
+	h.deleteItem(w, r, h.itemUseCase.DeleteExpense)
 }
 
-func (h *Handlers) deleteItem(
-	w http.ResponseWriter,
-	r *http.Request,
-	fn func(context.Context, uuid.UUID, uuid.UUID) error,
-) {
+func (h *ItemHandlers) deleteItem(w http.ResponseWriter, r *http.Request,
+	fn func(context.Context, uuid.UUID, uuid.UUID) error) {
 	userID, ok := OwnerID(w, r)
+
 	if !ok {
 		return
 	}
+
 	itemIDStr := chi.URLParam(r, "itemID")
 	itemID, err := uuid.Parse(itemIDStr)
+
 	if err != nil {
 		JsonError(w, http.StatusBadRequest, "invalid item id")
 		return
 	}
-	if err := fn(r.Context(), userID, itemID); err != nil {
+
+	if err = fn(r.Context(), userID, itemID); err != nil {
 		if errors.Is(err, apperrors.ErrItemNotFound) {
 			JsonError(w, http.StatusNotFound, "item not found")
+
 			return
 		}
 
 		if errors.Is(err, apperrors.ErrUserNotFound) {
 			JsonError(w, http.StatusNotFound, "user not found")
+
 			return
 		}
 
 		h.log.Error("delete item", "err", err)
+
 		JsonError(w, http.StatusInternalServerError, "internal error")
 
 		return
@@ -166,28 +165,33 @@ func (h *Handlers) deleteItem(
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *Handlers) Calculate(w http.ResponseWriter, r *http.Request) {
+func (h *ItemHandlers) Calculate(w http.ResponseWriter, r *http.Request) {
 	userID, ok := OwnerID(w, r)
+
 	if !ok {
 		return
 	}
+
 	q := ParseListQuery(r)
-	res, err := h.items.Calculate(r.Context(), userID, q)
+	res, err := h.itemUseCase.Calculate(r.Context(), userID, q)
+
 	if err != nil {
 		HandleItemError(w, r, err, "calculate")
+
 		return
 	}
 
 	Json(w, http.StatusOK, res)
 }
 
-func (h *Handlers) Currencies(w http.ResponseWriter, r *http.Request) {
+func (h *ItemHandlers) Currencies(w http.ResponseWriter, r *http.Request) {
 	base := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("base")))
+
 	if base == "" {
 		base = "RUB"
 	}
 
-	codes, err := h.items.SupportedCurrencies(r.Context(), base)
+	codes, err := h.itemUseCase.SupportedCurrencies(r.Context(), base)
 
 	if err != nil {
 		h.log.Error("currencies", "err", err)

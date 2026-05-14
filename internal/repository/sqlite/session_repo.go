@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"mogu_pozvolit/internal/domain/apperrors"
 	"time"
 
 	"github.com/google/uuid"
@@ -43,7 +44,7 @@ func (r *SessionRepository) GetByTokenHash(ctx context.Context, tokenHash string
 	).Scan(&s.TokenHash, &userIDStr, &expiresAtUnix)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		return entity.Session{}, fmt.Errorf("session not found")
+		return entity.Session{}, apperrors.ErrSessionNotFound
 	}
 
 	if err != nil {

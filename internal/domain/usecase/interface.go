@@ -30,10 +30,10 @@ type AuthService interface {
 type ItemListService interface {
 	AddWish(ctx context.Context, userID uuid.UUID, d dto.AddItemDTO) (uuid.UUID, error)
 	AddExpense(ctx context.Context, userID uuid.UUID, d dto.AddItemDTO) (uuid.UUID, error)
-	ListWishes(ctx context.Context, userID uuid.UUID, q item_list.ListQuery) (item_list.ListResult, error)
-	ListExpenses(ctx context.Context, userID uuid.UUID, q item_list.ListQuery) (item_list.ListResult, error)
+	ListWishes(ctx context.Context, userID uuid.UUID, q itemUC.ListQuery) (itemUC.ListResult, error)
+	ListExpenses(ctx context.Context, userID uuid.UUID, q itemUC.ListQuery) (itemUC.ListResult, error)
 	DeleteWish(ctx context.Context, userID uuid.UUID, itemID uuid.UUID) error
 	DeleteExpense(ctx context.Context, userID uuid.UUID, itemID uuid.UUID) error
-	Calculate(ctx context.Context, userID uuid.UUID, q item_list.ListQuery) (*item_list.CalculateResult, error)
+	Calculate(ctx context.Context, userID uuid.UUID, q itemUC.ListQuery) (*itemUC.CalculateResult, error)
 	SupportedCurrencies(ctx context.Context, base string) ([]string, error)
 }

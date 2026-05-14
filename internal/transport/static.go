@@ -11,9 +11,11 @@ var webAssets embed.FS
 
 func mountWebUI(r chiRouter) {
 	sub, err := fs.Sub(webAssets, "static")
+
 	if err != nil {
-		panic("static static: " + err.Error())
+		panic("embed static: " + err.Error())
 	}
+
 	r.Handle("/static/*", http.StripPrefix("/static/", http.FileServer(http.FS(sub))))
 	r.Get("/", serveIndexHTML)
 }
