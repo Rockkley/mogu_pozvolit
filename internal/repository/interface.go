@@ -2,8 +2,6 @@ package repository
 
 import (
 	"context"
-	"mogu_pozvolit/internal/repository/props"
-
 	"github.com/google/uuid"
 	"mogu_pozvolit/internal/domain/entity"
 )
@@ -18,9 +16,9 @@ type UserRepositoryInterface interface {
 	CreateUser(ctx context.Context, user entity.User) error
 	DeleteUser(ctx context.Context, id uuid.UUID) error
 	UserExists(ctx context.Context, id uuid.UUID) (bool, error)
-	FindUser(ctx context.Context, prop props.UserQuery) (entity.User, error)
 	UpdateUser(ctx context.Context, user entity.User) error
-	GetByEmail(ctx context.Context, email string) (entity.User, error)
+	GetUserByEmail(ctx context.Context, email string) (entity.User, error)
+	GetUserByID(ctx context.Context, id uuid.UUID) (entity.User, error)
 }
 
 type SessionRepositoryInterface interface {

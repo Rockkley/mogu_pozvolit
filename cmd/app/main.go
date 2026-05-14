@@ -25,10 +25,12 @@ func main() {
 	cfg := config.Load()
 
 	db, err := sqlite.Open(cfg.DBPath)
+
 	if err != nil {
 		log.Error("open db", "err", err)
 		os.Exit(1)
 	}
+
 	defer db.Close()
 
 	// ── Repositories ──────────────────────────────────────────────────────────
@@ -37,8 +39,6 @@ func main() {
 	sessionRepo := sqlite.NewSessionRepository(db)
 
 	// ── Usecases ──────────────────────────────────────────────────────────────
-	// fxSvc implements port.RateProvider — ItemListUsecase depends on the
-	// interface, not on *fx.Service directly (DIP).
 	fxSvc := fx.NewService()
 	users := userUC.New(userRepo)
 	auth := authUC.New(userRepo, sessionRepo)
@@ -71,7 +71,7 @@ func main() {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				if err := sessionRepo.DeleteExpiredSessions(context.Background()); err != nil {
+				if err = sessionRepo.DeleteExpiredSessions(context.Background()); err != nil {
 					log.Error("cleanup expired sessions", "err", err)
 				}
 			}
@@ -80,7 +80,7 @@ func main() {
 
 	go func() {
 		log.Info("server starting", "addr", cfg.HTTPAddr)
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err = srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Error("server error", "err", err)
 			os.Exit(1)
 		}
@@ -92,7 +92,7 @@ func main() {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	if err := srv.Shutdown(shutdownCtx); err != nil {
+	if err = srv.Shutdown(shutdownCtx); err != nil {
 		log.Error("shutdown error", "err", err)
 		os.Exit(1)
 	}

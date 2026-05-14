@@ -17,10 +17,8 @@ import (
 	"mogu_pozvolit/internal/repository"
 )
 
-const sessionTTL = 24 * time.Hour
+const sessionTTL = 24 * time.Hour // FIXME move to config or env
 
-// AuthUsecase handles authentication and session lifecycle.
-// Separated from UserUsecase: user management and auth change for different reasons.
 type AuthUsecase struct {
 	users    repository.UserRepositoryInterface
 	sessions repository.SessionRepositoryInterface
@@ -35,7 +33,7 @@ func (a *AuthUsecase) Login(ctx context.Context, d dto.LoginDTO) (string, error)
 		return "", err
 	}
 
-	user, err := a.users.GetByEmail(ctx, d.Email)
+	user, err := a.users.GetUserByEmail(ctx, d.Email)
 
 	if err != nil {
 		if !errors.Is(err, apperrors.ErrUserNotFound) {
@@ -68,14 +66,10 @@ func (a *AuthUsecase) Login(ctx context.Context, d dto.LoginDTO) (string, error)
 	return token, nil
 }
 
-// Logout deletes the session associated with the token.
-// Idempotent: deleting a non-existent session is not an error.
 func (a *AuthUsecase) Logout(ctx context.Context, token string) error {
 	return a.sessions.DeleteSession(ctx, hashToken(token))
 }
 
-// ValidateToken checks the token hash in the DB and returns the owner's userID.
-// Expired sessions are lazily deleted on validation.
 func (a *AuthUsecase) ValidateToken(ctx context.Context, token string) (uuid.UUID, error) {
 	session, err := a.sessions.GetByTokenHash(ctx, hashToken(token))
 
@@ -91,8 +85,6 @@ func (a *AuthUsecase) ValidateToken(ctx context.Context, token string) (uuid.UUI
 	return session.UserID, nil
 }
 
-// generateToken creates a cryptographically secure random token.
-// Returns both the raw token (sent to client) and its hash (stored in DB).
 func generateToken() (token, tokenHash string, err error) {
 	b := make([]byte, 32)
 

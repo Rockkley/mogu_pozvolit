@@ -11,8 +11,6 @@ import (
 	"mogu_pozvolit/internal/repository"
 )
 
-// UserUsecase manages user accounts (creation, profile).
-// Authentication (login, token) lives in auth.AuthUsecase — different change reasons.
 type UserUsecase struct {
 	repo repository.UserRepositoryInterface
 }
@@ -27,13 +25,13 @@ func (u *UserUsecase) CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid
 	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(d.Password), bcrypt.DefaultCost)
+
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("hash password: %w", err)
 	}
 
-	id := uuid.New()
 	usr := entity.User{
-		ID:           id,
+		ID:           uuid.New(),
 		FirstName:    d.FirstName,
 		SecondName:   d.SecondName,
 		Email:        d.Email,
@@ -43,22 +41,8 @@ func (u *UserUsecase) CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid
 	if err = u.repo.CreateUser(ctx, usr); err != nil {
 		return uuid.Nil, err
 	}
-	return id, nil
-}
 
-func (u *UserUsecase) GetUserProfile(ctx context.Context, userID uuid.UUID) (dto.UserProfileDTO, error) {
-	usr, err := u.repo.GetUserByID(ctx, userID)
-
-	if err != nil {
-		return dto.UserProfileDTO{}, err
-	}
-
-	return dto.UserProfileDTO{
-		ID:         usr.ID,
-		FirstName:  usr.FirstName,
-		SecondName: usr.SecondName,
-		Email:      usr.Email,
-	}, nil
+	return usr.ID, nil
 }
 
 func (u *UserUsecase) UpdateUserProfile(ctx context.Context, userID uuid.UUID, d dto.UpdateUserProfileDTO) error {
@@ -83,6 +67,35 @@ func (u *UserUsecase) UpdateUserProfile(ctx context.Context, userID uuid.UUID, d
 	}
 
 	return u.repo.UpdateUser(ctx, usr)
+}
+
+func (u *UserUsecase) GetUserByEmail(ctx context.Context, email string) (dto.UserProfileDTO, error) {
+	usr, err := u.repo.GetUserByEmail(ctx, email)
+	if err != nil {
+		return dto.UserProfileDTO{}, err
+	}
+
+	return dto.UserProfileDTO{
+		ID:         usr.ID,
+		FirstName:  usr.FirstName,
+		SecondName: usr.SecondName,
+		Email:      usr.Email,
+	}, nil
+}
+
+func (u *UserUsecase) GetUserByID(ctx context.Context, id uuid.UUID) (dto.UserProfileDTO, error) {
+	usr, err := u.repo.GetUserByID(ctx, id)
+
+	if err != nil {
+		return dto.UserProfileDTO{}, err
+	}
+
+	return dto.UserProfileDTO{
+		ID:         usr.ID,
+		FirstName:  usr.FirstName,
+		SecondName: usr.SecondName,
+		Email:      usr.Email,
+	}, nil
 }
 
 func (u *UserUsecase) DeleteUser(ctx context.Context, userID uuid.UUID) error {

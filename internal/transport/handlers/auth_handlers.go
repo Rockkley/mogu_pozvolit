@@ -78,7 +78,7 @@ func (h *AuthHandlers) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	transport.JsonError(w, http.StatusOK, map[string]string{"token": token})
+	transport.Json(w, http.StatusOK, map[string]string{"token": token})
 }
 
 func (h *AuthHandlers) Logout(w http.ResponseWriter, r *http.Request) {

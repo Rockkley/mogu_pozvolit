@@ -16,6 +16,9 @@ var _ ItemListService = (*itemUC.ItemListUsecase)(nil)
 type UserService interface {
 	CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid.UUID, error)
 	DeleteUser(ctx context.Context, userID uuid.UUID) error
+	UpdateUserProfile(ctx context.Context, userID uuid.UUID, d dto.UpdateUserProfileDTO) error
+	GetUserByEmail(ctx context.Context, email string) (dto.UserProfileDTO, error)
+	GetUserByID(ctx context.Context, id uuid.UUID) (dto.UserProfileDTO, error)
 }
 
 type AuthService interface {
@@ -25,7 +28,12 @@ type AuthService interface {
 }
 
 type ItemListService interface {
-	AddItem(ctx context.Context, userID uuid.UUID, d dto.AddItemDTO) (uuid.UUID, error)
-	ListItems(ctx context.Context, userID uuid.UUID, typ string) ([]dto.ItemDTO, error)
-	DeleteItem(ctx context.Context, userID uuid.UUID, itemID uuid.UUID) error
+	AddWish(ctx context.Context, userID uuid.UUID, d dto.AddItemDTO) (uuid.UUID, error)
+	AddExpense(ctx context.Context, userID uuid.UUID, d dto.AddItemDTO) (uuid.UUID, error)
+	ListWishes(ctx context.Context, userID uuid.UUID, q item_list.ListQuery) (item_list.ListResult, error)
+	ListExpenses(ctx context.Context, userID uuid.UUID, q item_list.ListQuery) (item_list.ListResult, error)
+	DeleteWish(ctx context.Context, userID uuid.UUID, itemID uuid.UUID) error
+	DeleteExpense(ctx context.Context, userID uuid.UUID, itemID uuid.UUID) error
+	Calculate(ctx context.Context, userID uuid.UUID, q item_list.ListQuery) (*item_list.CalculateResult, error)
+	SupportedCurrencies(ctx context.Context, base string) ([]string, error)
 }
