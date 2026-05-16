@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"mogu_pozvolit/internal/transport/handlers"
-	handlersPack "mogu_pozvolit/internal/transport/handlers"
 	"net/http"
 	"os"
 	"os/signal"
@@ -18,6 +16,7 @@ import (
 	userUC "mogu_pozvolit/internal/domain/usecase/user"
 	"mogu_pozvolit/internal/fx"
 	"mogu_pozvolit/internal/repository/sqlite"
+	h "mogu_pozvolit/internal/transport/handlers"
 )
 
 func main() {
@@ -26,12 +25,10 @@ func main() {
 	cfg := config.Load()
 
 	db, err := sqlite.Open(cfg.DBPath)
-
 	if err != nil {
 		log.Error("open db", "err", err)
 		os.Exit(1)
 	}
-
 	defer db.Close()
 
 	// ── Repositories ──────────────────────────────────────────────────────────
@@ -42,17 +39,16 @@ func main() {
 	// ── Usecases ──────────────────────────────────────────────────────────────
 	fxSvc := fx.NewService()
 	users := userUC.New(userRepo)
-	auth := authUC.New(userRepo, sessionRepo)
+	auth := authUC.New(userRepo, sessionRepo, cfg.SessionTTL)
 	items := itemlistUC.New(itemRepo, userRepo, fxSvc)
 
 	// ── Transport ─────────────────────────────────────────────────────────────
-
-	authHandler := handlers.NewAuthHandlers(auth, log)
-	userHandler := handlers.NewUserHandlers(users, log)
-	itemHandler := handlers.NewItemHandlers(items, log)
-
-	handlers := handlers.NewHandlers(log, *userHandler, *authHandler, *itemHandler)
-	router := handlersPack.NewRouter(handlers, auth)
+	appHandlers := h.NewHandlers(
+		*h.NewUserHandlers(users, log),
+		*h.NewAuthHandlers(auth, log),
+		*h.NewItemHandlers(items, log),
+	)
+	router := h.NewRouter(appHandlers, auth)
 
 	srv := &http.Server{
 		Addr:         cfg.HTTPAddr,
@@ -66,9 +62,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	// Background worker: remove expired sessions hourly so the sessions
-	// table doesn't grow unbounded. Uses a separate context so it keeps
-	// running until the signal arrives, not until the server closes.
+	// Фоновая очистка истёкших сессий раз в час.
 	go func() {
 		ticker := time.NewTicker(time.Hour)
 		defer ticker.Stop()
@@ -77,7 +71,7 @@ func main() {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				if err = sessionRepo.DeleteExpiredSessions(context.Background()); err != nil {
+				if err := sessionRepo.DeleteExpiredSessions(context.Background()); err != nil {
 					log.Error("cleanup expired sessions", "err", err)
 				}
 			}
@@ -86,7 +80,7 @@ func main() {
 
 	go func() {
 		log.Info("server starting", "addr", cfg.HTTPAddr)
-		if err = srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Error("server error", "err", err)
 			os.Exit(1)
 		}

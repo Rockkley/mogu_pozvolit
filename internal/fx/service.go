@@ -17,17 +17,14 @@ import (
 )
 
 // Service loads and caches exchange rates for arbitrary base currencies.
-// Rates follow the open.er-api.com v6 format:
-// 1 unit of base currency = rates[target] units of target currency.
 type Service struct {
 	client *http.Client
 	ttl    time.Duration
 
 	mu    sync.Mutex
-	cache map[string]cacheEntry // key: base currency code (uppercased)
+	cache map[string]cacheEntry
 
-	// group ensures that concurrent requests for the same expired base currency
-	// result in exactly one outbound HTTP request (singleflight pattern).
+	// group дедуплицирует параллельные запросы к одной валюте.
 	group singleflight.Group
 }
 
@@ -49,53 +46,51 @@ type openERLatestResponse struct {
 	Rates  map[string]float64 `json:"rates"`
 }
 
-// GetRates returns exchange rates with base currency as the reference unit.
-// On fetch failure, returns the last cached rates (stale fallback).
+// GetRates возвращает курсы относительно base-валюты.
+// При ошибке запроса возвращает устаревший кеш (stale fallback).
 func (s *Service) GetRates(ctx context.Context, base string) (map[string]float64, time.Time, error) {
 	base = strings.ToUpper(strings.TrimSpace(base))
-
 	if base == "" {
 		return nil, time.Time{}, fmt.Errorf("%w: empty base currency", apperrors.ErrUnsupportedCurrency)
 	}
 
-	// Fast path: valid cache entry.
+	// Fast path: актуальный кеш.
 	s.mu.Lock()
-
 	if ent, ok := s.cache[base]; ok && time.Since(ent.fetchedAt) <= s.ttl {
 		rates, fetchedAt := ent.rates, ent.fetchedAt
 		s.mu.Unlock()
-
 		return rates, fetchedAt, nil
 	}
-
 	s.mu.Unlock()
 
-	// Slow path: fetch, deduplicated across concurrent callers by singleflight.
+	// Slow path: HTTP-запрос, дедуплицированный singleflight.
+	//
+	// ВАЖНО: передаём context.Background(), а не ctx caller'а.
+	// singleflight разделяет один реальный запрос между всеми concurrent caller'ами.
+	// Если ctx первого caller'а отменится (таймаут, disconnect) — HTTP-запрос прервётся,
+	// и ошибку получат все остальные, у которых контексты были живыми.
+	// Background-контекст изолирует сетевой запрос от жизненного цикла любого caller'а.
 	type fetchResult struct {
 		rates     map[string]float64
 		fetchedAt time.Time
 	}
 
 	v, err, _ := s.group.Do(base, func() (any, error) {
-		rates, fetchedAt, err := s.fetchRates(ctx, base)
-
+		rates, fetchedAt, err := s.fetchRates(context.Background(), base)
 		if err != nil {
 			return nil, err
 		}
-
 		return fetchResult{rates: rates, fetchedAt: fetchedAt}, nil
 	})
 
 	if err != nil {
-		// On fetch failure, serve stale cache rather than returning an error.
+		// Stale fallback: лучше вернуть устаревшие данные, чем отдать ошибку.
 		s.mu.Lock()
 		ent, ok := s.cache[base]
 		s.mu.Unlock()
-
 		if ok {
 			return ent.rates, ent.fetchedAt, nil
 		}
-
 		return nil, time.Time{}, err
 	}
 
@@ -143,7 +138,6 @@ func (s *Service) fetchRates(ctx context.Context, base string) (map[string]float
 
 func (s *Service) SupportedCurrencies(ctx context.Context, base string) ([]string, error) {
 	rates, _, err := s.GetRates(ctx, base)
-
 	if err != nil {
 		return nil, err
 	}
@@ -151,15 +145,12 @@ func (s *Service) SupportedCurrencies(ctx context.Context, base string) ([]strin
 	base = strings.ToUpper(strings.TrimSpace(base))
 	codes := make([]string, 0, len(rates)+1)
 	codes = append(codes, base)
-
 	for c := range rates {
 		if c != base {
 			codes = append(codes, c)
 		}
 	}
-
 	sort.Strings(codes)
-
 	return codes, nil
 }
 
@@ -167,18 +158,13 @@ func normalizeRates(m map[string]float64) map[string]float64 {
 	if len(m) == 0 {
 		return nil
 	}
-
 	out := make(map[string]float64, len(m))
-
 	for k, v := range m {
 		code := strings.ToUpper(strings.TrimSpace(k))
-
 		if code == "" || v <= 0 {
 			continue
 		}
-
 		out[code] = v
 	}
-
 	return out
 }

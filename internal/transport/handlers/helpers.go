@@ -3,17 +3,19 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
-	"github.com/google/uuid"
-	"log"
-	"mogu_pozvolit/internal/domain/apperrors"
-	"mogu_pozvolit/internal/domain/usecase/item_list"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/google/uuid"
+	"mogu_pozvolit/internal/domain/apperrors"
+	"mogu_pozvolit/internal/domain/usecase/item_list"
 )
 
-// ownerID returns the userID set by AuthMiddleware (already validated by OwnershipMiddleware).
-// Returns false and writes an error response if not present.
+// OwnerID возвращает userID, установленный AuthMiddleware.
+// Если ID не найден — записывает 401 и возвращает false.
+// Вызывающий код должен просто вернуться, не писать второй ответ.
 func OwnerID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	id, ok := userIDFromCtx(r)
 	if !ok {
@@ -26,18 +28,14 @@ func OwnerID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 func HandleItemError(w http.ResponseWriter, r *http.Request, err error, op string) {
 	if errors.Is(err, apperrors.ErrUserNotFound) {
 		JsonError(w, http.StatusNotFound, "user not found")
-
 		return
 	}
-
 	if errors.Is(err, apperrors.ErrUnsupportedCurrency) {
 		JsonError(w, http.StatusBadRequest, "unsupported currency")
-
 		return
 	}
-
-	log.Println(op, "err", err, "path", r.URL.Path)
-
+	// Единый структурированный лог через slog, как во всём остальном проекте.
+	slog.Error(op, "err", err, "path", r.URL.Path)
 	JsonError(w, http.StatusInternalServerError, "internal error")
 }
 
@@ -48,15 +46,13 @@ func ReadJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 
 	if err := dec.Decode(v); err != nil {
 		JsonError(w, http.StatusBadRequest, "invalid json")
-
 		return false
 	}
-
 	return true
 }
 
-// isValidation returns true if err is a *apperrors.ValidationError.
-// Uses errors.As — works correctly through fmt.Errorf wrapping.
+// IsValidation возвращает true если err — *apperrors.ValidationError.
+// Работает через fmt.Errorf-обёртки благодаря errors.As.
 func IsValidation(err error) bool {
 	var ve *apperrors.ValidationError
 	return errors.As(err, &ve)
@@ -77,13 +73,11 @@ func ParseListQuery(r *http.Request) item_list.ListQuery {
 			q.Page = n
 		}
 	}
-
 	if v := qs.Get("pageSize"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 50 {
 			q.PageSize = n
 		}
 	}
-
 	if v := qs.Get("sort"); v != "" {
 		switch strings.ToLower(v) {
 		case string(item_list.SortCost):
@@ -94,13 +88,11 @@ func ParseListQuery(r *http.Request) item_list.ListQuery {
 			q.Sort = item_list.SortName
 		}
 	}
-
 	if v := qs.Get("dir"); v != "" {
 		if strings.ToLower(v) == "desc" {
 			q.Dir = "desc"
 		}
 	}
-
 	if v := qs.Get("base"); v != "" {
 		q.BaseCurrency = strings.ToUpper(strings.TrimSpace(v))
 	}
@@ -108,7 +100,6 @@ func ParseListQuery(r *http.Request) item_list.ListQuery {
 	return q
 }
 
-// jsonError is a package-level helper used by middleware before Handlers is available.
 func JsonError(w http.ResponseWriter, status int, msg string) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)

@@ -17,15 +17,33 @@ import (
 	"mogu_pozvolit/internal/repository"
 )
 
-const sessionTTL = 24 * time.Hour // FIXME move to config or env
+// dummyHash используется для выравнивания времени ответа при ненайденном email,
+// чтобы атакующий не мог определить существование аккаунта по задержке ответа.
+var dummyHash []byte
 
-type AuthUsecase struct {
-	users    repository.UserRepositoryInterface
-	sessions repository.SessionRepositoryInterface
+func init() {
+	h, err := bcrypt.GenerateFromPassword([]byte("dummy-constant-timing"), bcrypt.DefaultCost)
+	if err != nil {
+		panic("auth: cannot generate dummy hash: " + err.Error())
+	}
+	dummyHash = h
 }
 
-func New(users repository.UserRepositoryInterface, sessions repository.SessionRepositoryInterface) *AuthUsecase {
-	return &AuthUsecase{users: users, sessions: sessions}
+type AuthUsecase struct {
+	users      repository.UserRepositoryInterface
+	sessions   repository.SessionRepositoryInterface
+	sessionTTL time.Duration
+}
+
+func New(
+	users repository.UserRepositoryInterface,
+	sessions repository.SessionRepositoryInterface,
+	sessionTTL time.Duration,
+) *AuthUsecase {
+	if sessionTTL <= 0 {
+		sessionTTL = 24 * time.Hour
+	}
+	return &AuthUsecase{users: users, sessions: sessions, sessionTTL: sessionTTL}
 }
 
 func (a *AuthUsecase) Login(ctx context.Context, d dto.LoginDTO) (string, error) {
@@ -33,11 +51,11 @@ func (a *AuthUsecase) Login(ctx context.Context, d dto.LoginDTO) (string, error)
 		return "", err
 	}
 
-	var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("dummy"), bcrypt.DefaultCost)
-
 	user, err := a.users.GetUserByEmail(ctx, d.Email)
 	if err != nil {
 		if errors.Is(err, apperrors.ErrUserNotFound) {
+			// Выравниваем время ответа: bcrypt-сравнение занимает ~100 мс,
+			// без него атакующий по задержке определяет, зарегистрирован ли email.
 			_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(d.Password))
 			return "", apperrors.ErrInvalidCredentials
 		}
@@ -49,7 +67,6 @@ func (a *AuthUsecase) Login(ctx context.Context, d dto.LoginDTO) (string, error)
 	}
 
 	token, tokenHash, err := generateToken()
-
 	if err != nil {
 		return "", fmt.Errorf("generate token: %w", err)
 	}
@@ -57,7 +74,7 @@ func (a *AuthUsecase) Login(ctx context.Context, d dto.LoginDTO) (string, error)
 	session := entity.Session{
 		TokenHash: tokenHash,
 		UserID:    user.ID,
-		ExpiresAt: time.Now().UTC().Add(sessionTTL),
+		ExpiresAt: time.Now().UTC().Add(a.sessionTTL),
 	}
 
 	if err = a.sessions.CreateSession(ctx, session); err != nil {
@@ -73,9 +90,11 @@ func (a *AuthUsecase) Logout(ctx context.Context, token string) error {
 
 func (a *AuthUsecase) ValidateToken(ctx context.Context, token string) (uuid.UUID, error) {
 	session, err := a.sessions.GetByTokenHash(ctx, hashToken(token))
-
-	if errors.Is(err, apperrors.ErrSessionNotFound) {
-		return uuid.Nil, apperrors.ErrInvalidToken
+	if err != nil {
+		if errors.Is(err, apperrors.ErrSessionNotFound) {
+			return uuid.Nil, apperrors.ErrInvalidToken
+		}
+		return uuid.Nil, err
 	}
 
 	if session.IsExpired() {
@@ -88,19 +107,15 @@ func (a *AuthUsecase) ValidateToken(ctx context.Context, token string) (uuid.UUI
 
 func generateToken() (token, tokenHash string, err error) {
 	b := make([]byte, 32)
-
 	if _, err = rand.Read(b); err != nil {
 		return "", "", err
 	}
-
 	token = hex.EncodeToString(b)
 	tokenHash = hashToken(token)
-
 	return token, tokenHash, nil
 }
 
 func hashToken(token string) string {
 	h := sha256.Sum256([]byte(token))
-
 	return hex.EncodeToString(h[:])
 }

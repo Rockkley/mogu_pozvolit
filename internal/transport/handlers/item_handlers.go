@@ -3,16 +3,17 @@ package handlers
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"log/slog"
 	"mogu_pozvolit/internal/domain/apperrors"
 	"mogu_pozvolit/internal/domain/usecase"
 	"mogu_pozvolit/internal/domain/usecase/dto"
 	"mogu_pozvolit/internal/domain/usecase/item_list"
 	"mogu_pozvolit/internal/transport/response"
-	"net/http"
-	"strings"
 )
 
 type ItemHandlers struct {
@@ -32,39 +33,33 @@ func (h *ItemHandlers) AddExpense(w http.ResponseWriter, r *http.Request) {
 	h.addItem(w, r, h.itemUseCase.AddExpense)
 }
 
-func (h *ItemHandlers) addItem(w http.ResponseWriter, r *http.Request,
+func (h *ItemHandlers) addItem(
+	w http.ResponseWriter,
+	r *http.Request,
 	fn func(context.Context, uuid.UUID, dto.AddItemDTO) (uuid.UUID, error),
 ) {
 	userID, ok := OwnerID(w, r)
-
 	if !ok {
-		JsonError(w, http.StatusUnauthorized, "unauthorized")
-		return
+		return // OwnerID уже записал ответ
 	}
 
 	var body dto.AddItemDTO
-
 	if !ReadJSON(w, r, &body) {
-		return
+		return // ReadJSON уже записал 400
 	}
 
 	id, err := fn(r.Context(), userID, body)
-
 	if err != nil {
 		if IsValidation(err) {
 			JsonError(w, http.StatusBadRequest, err.Error())
-
 			return
 		}
-
 		if errors.Is(err, apperrors.ErrUserNotFound) {
 			JsonError(w, http.StatusNotFound, "user not found")
-
 			return
 		}
 		h.log.Error("add item", "err", err)
 		JsonError(w, http.StatusInternalServerError, "internal error")
-
 		return
 	}
 
@@ -79,36 +74,33 @@ func (h *ItemHandlers) ListExpenses(w http.ResponseWriter, r *http.Request) {
 	h.listItems(w, r, h.itemUseCase.ListExpenses)
 }
 
-func (h *ItemHandlers) listItems(w http.ResponseWriter, r *http.Request,
+func (h *ItemHandlers) listItems(
+	w http.ResponseWriter,
+	r *http.Request,
 	fn func(context.Context, uuid.UUID, item_list.ListQuery) (item_list.ListResult, error),
 ) {
 	userID, ok := OwnerID(w, r)
-
 	if !ok {
-		JsonError(w, http.StatusUnauthorized, "unauthorized")
-		return
+		return // OwnerID уже записал ответ
 	}
 
 	q := ParseListQuery(r)
 
 	res, err := fn(r.Context(), userID, q)
-
 	if err != nil {
 		HandleItemError(w, r, err, "list items")
-
 		return
 	}
 
 	outs := make([]response.ItemOut, len(res.Items))
-
-	for i, r := range res.Items {
+	for i, it := range res.Items { // 'it' вместо 'r' — не затеняем параметр запроса
 		outs[i] = response.ItemOut{
-			ID:        r.Item.ID.String(),
-			Title:     r.Item.Title,
-			Price:     r.Item.Price,
-			Currency:  r.Item.Currency,
-			CreatedAt: r.Item.CreatedAt.Unix(),
-			PriceBase: r.PriceBase, // already converted by usecase
+			ID:        it.Item.ID.String(),
+			Title:     it.Item.Title,
+			Price:     it.Item.Price,
+			Currency:  it.Item.Currency,
+			CreatedAt: it.Item.CreatedAt.Unix(),
+			PriceBase: it.PriceBase,
 		}
 	}
 
@@ -129,18 +121,18 @@ func (h *ItemHandlers) DeleteExpense(w http.ResponseWriter, r *http.Request) {
 	h.deleteItem(w, r, h.itemUseCase.DeleteExpense)
 }
 
-func (h *ItemHandlers) deleteItem(w http.ResponseWriter, r *http.Request,
-	fn func(context.Context, uuid.UUID, uuid.UUID) error) {
+func (h *ItemHandlers) deleteItem(
+	w http.ResponseWriter,
+	r *http.Request,
+	fn func(context.Context, uuid.UUID, uuid.UUID) error,
+) {
 	userID, ok := OwnerID(w, r)
-
 	if !ok {
-		JsonError(w, http.StatusUnauthorized, "unauthorized")
-		return
+		return // OwnerID уже записал ответ
 	}
 
 	itemIDStr := chi.URLParam(r, "itemID")
 	itemID, err := uuid.Parse(itemIDStr)
-
 	if err != nil {
 		JsonError(w, http.StatusBadRequest, "invalid item id")
 		return
@@ -149,20 +141,14 @@ func (h *ItemHandlers) deleteItem(w http.ResponseWriter, r *http.Request,
 	if err = fn(r.Context(), userID, itemID); err != nil {
 		if errors.Is(err, apperrors.ErrItemNotFound) {
 			JsonError(w, http.StatusNotFound, "item not found")
-
 			return
 		}
-
 		if errors.Is(err, apperrors.ErrUserNotFound) {
 			JsonError(w, http.StatusNotFound, "user not found")
-
 			return
 		}
-
 		h.log.Error("delete item", "err", err)
-
 		JsonError(w, http.StatusInternalServerError, "internal error")
-
 		return
 	}
 
@@ -171,18 +157,14 @@ func (h *ItemHandlers) deleteItem(w http.ResponseWriter, r *http.Request,
 
 func (h *ItemHandlers) Calculate(w http.ResponseWriter, r *http.Request) {
 	userID, ok := OwnerID(w, r)
-
 	if !ok {
-		JsonError(w, http.StatusUnauthorized, "unauthorized")
-		return
+		return // OwnerID уже записал ответ
 	}
 
 	q := ParseListQuery(r)
 	res, err := h.itemUseCase.Calculate(r.Context(), userID, q)
-
 	if err != nil {
 		HandleItemError(w, r, err, "calculate")
-
 		return
 	}
 
@@ -191,17 +173,14 @@ func (h *ItemHandlers) Calculate(w http.ResponseWriter, r *http.Request) {
 
 func (h *ItemHandlers) Currencies(w http.ResponseWriter, r *http.Request) {
 	base := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("base")))
-
 	if base == "" {
 		base = "RUB"
 	}
 
 	codes, err := h.itemUseCase.SupportedCurrencies(r.Context(), base)
-
 	if err != nil {
 		h.log.Error("currencies", "err", err)
 		JsonError(w, http.StatusBadGateway, "could not load currencies")
-
 		return
 	}
 

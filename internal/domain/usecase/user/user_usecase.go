@@ -25,7 +25,6 @@ func (u *UserUsecase) CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid
 	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(d.Password), bcrypt.DefaultCost)
-
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("hash password: %w", err)
 	}
@@ -50,12 +49,17 @@ func (u *UserUsecase) UpdateUserProfile(ctx context.Context, userID uuid.UUID, d
 		return err
 	}
 
-	usr, err := u.repo.GetUserByID(ctx, userID)
+	// Запрос без полей — ничего не делаем, это не ошибка.
+	if d.FirstName == nil && d.SecondName == nil && d.Email == nil {
+		return nil
+	}
 
+	usr, err := u.repo.GetUserByID(ctx, userID)
 	if err != nil {
 		return err
 	}
 
+	// Обновляем только переданные поля — nil означает «не менять».
 	if d.FirstName != nil {
 		usr.FirstName = *d.FirstName
 	}
@@ -74,7 +78,6 @@ func (u *UserUsecase) GetUserByEmail(ctx context.Context, email string) (dto.Use
 	if err != nil {
 		return dto.UserProfileDTO{}, err
 	}
-
 	return dto.UserProfileDTO{
 		ID:         usr.ID,
 		FirstName:  usr.FirstName,
@@ -85,11 +88,9 @@ func (u *UserUsecase) GetUserByEmail(ctx context.Context, email string) (dto.Use
 
 func (u *UserUsecase) GetUserByID(ctx context.Context, id uuid.UUID) (dto.UserProfileDTO, error) {
 	usr, err := u.repo.GetUserByID(ctx, id)
-
 	if err != nil {
 		return dto.UserProfileDTO{}, err
 	}
-
 	return dto.UserProfileDTO{
 		ID:         usr.ID,
 		FirstName:  usr.FirstName,
