@@ -45,8 +45,6 @@ func (h *ItemHandlers) addItem(w http.ResponseWriter, r *http.Request,
 	var body dto.AddItemDTO
 
 	if !ReadJSON(w, r, &body) {
-		JsonError(w, http.StatusBadRequest, "invalid request body")
-
 		return
 	}
 
