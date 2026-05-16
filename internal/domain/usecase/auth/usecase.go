@@ -33,14 +33,15 @@ func (a *AuthUsecase) Login(ctx context.Context, d dto.LoginDTO) (string, error)
 		return "", err
 	}
 
+	var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("dummy"), bcrypt.DefaultCost)
+
 	user, err := a.users.GetUserByEmail(ctx, d.Email)
-
 	if err != nil {
-		if !errors.Is(err, apperrors.ErrUserNotFound) {
-			return "", fmt.Errorf("get user: %w", err)
+		if errors.Is(err, apperrors.ErrUserNotFound) {
+			_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(d.Password))
+			return "", apperrors.ErrInvalidCredentials
 		}
-
-		return "", apperrors.ErrInvalidCredentials
+		return "", fmt.Errorf("get user: %w", err)
 	}
 
 	if err = bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(d.Password)); err != nil {

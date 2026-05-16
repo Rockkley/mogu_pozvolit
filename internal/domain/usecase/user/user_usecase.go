@@ -56,9 +56,15 @@ func (u *UserUsecase) UpdateUserProfile(ctx context.Context, userID uuid.UUID, d
 		return err
 	}
 
-	usr.FirstName = *d.FirstName
-	usr.SecondName = *d.SecondName
-	usr.Email = *d.Email
+	if d.FirstName != nil {
+		usr.FirstName = *d.FirstName
+	}
+	if d.SecondName != nil {
+		usr.SecondName = *d.SecondName
+	}
+	if d.Email != nil {
+		usr.Email = *d.Email
+	}
 
 	return u.repo.UpdateUser(ctx, usr)
 }
