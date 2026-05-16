@@ -24,21 +24,16 @@ func NewRouter(h *Handlers, auth TokenValidator) *chi.Mux {
 	})
 
 	r.Route("/api", func(r chi.Router) {
-		// Public endpoints — no auth required.
 		r.Post("/register", h.Users.Register)
 		r.Post("/login", h.Auth.Login)
 
 		r.Get("/currencies", h.Items.Currencies)
 
-		// Protected endpoints.
 		r.Group(func(r chi.Router) {
 			r.Use(AuthMiddleware(auth))
 
-			// Logout: token comes from Authorization header, no URL param needed.
 			r.Post("/logout", h.Auth.Logout)
 
-			// User-scoped resources: OwnershipMiddleware compares
-			// the token's userID against the {userID} URL parameter.
 			r.Route("/users/{userID}", func(r chi.Router) {
 				r.Use(OwnershipMiddleware)
 

@@ -38,12 +38,15 @@ func (h *ItemHandlers) addItem(w http.ResponseWriter, r *http.Request,
 	userID, ok := OwnerID(w, r)
 
 	if !ok {
+		JsonError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
 	var body dto.AddItemDTO
 
 	if ReadJSON(w, r, &body) {
+		JsonError(w, http.StatusBadRequest, "invalid request body")
+
 		return
 	}
 
@@ -84,6 +87,7 @@ func (h *ItemHandlers) listItems(w http.ResponseWriter, r *http.Request,
 	userID, ok := OwnerID(w, r)
 
 	if !ok {
+		JsonError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
@@ -98,6 +102,7 @@ func (h *ItemHandlers) listItems(w http.ResponseWriter, r *http.Request,
 	}
 
 	outs := make([]response.ItemOut, len(res.Items))
+
 	for i, r := range res.Items {
 		outs[i] = response.ItemOut{
 			ID:        r.Item.ID.String(),
@@ -131,6 +136,7 @@ func (h *ItemHandlers) deleteItem(w http.ResponseWriter, r *http.Request,
 	userID, ok := OwnerID(w, r)
 
 	if !ok {
+		JsonError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
@@ -169,6 +175,7 @@ func (h *ItemHandlers) Calculate(w http.ResponseWriter, r *http.Request) {
 	userID, ok := OwnerID(w, r)
 
 	if !ok {
+		JsonError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 

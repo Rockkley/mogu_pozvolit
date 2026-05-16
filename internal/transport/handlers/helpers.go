@@ -45,10 +45,13 @@ func ReadJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20) // 1 MB limit
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
+
 	if err := dec.Decode(v); err != nil {
 		JsonError(w, http.StatusBadRequest, "invalid json")
+
 		return false
 	}
+
 	return true
 }
 
