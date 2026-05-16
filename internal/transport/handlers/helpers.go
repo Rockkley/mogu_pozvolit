@@ -7,7 +7,6 @@ import (
 	"log"
 	"mogu_pozvolit/internal/domain/apperrors"
 	"mogu_pozvolit/internal/domain/usecase/item_list"
-	"mogu_pozvolit/internal/transport"
 	"net/http"
 	"strconv"
 	"strings"
@@ -16,7 +15,7 @@ import (
 // ownerID returns the userID set by AuthMiddleware (already validated by OwnershipMiddleware).
 // Returns false and writes an error response if not present.
 func OwnerID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
-	id, ok := transport.userIDFromCtx(r)
+	id, ok := userIDFromCtx(r)
 	if !ok {
 		JsonError(w, http.StatusUnauthorized, "unauthenticated")
 		return uuid.Nil, false

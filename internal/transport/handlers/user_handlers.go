@@ -18,6 +18,37 @@ func NewUserHandlers(userUC usecase.UserService, log *slog.Logger) *UserHandlers
 	return &UserHandlers{userUseCase: userUC, log: log}
 }
 
+func (h *UserHandlers) Register(w http.ResponseWriter, r *http.Request) {
+	var body dto.CreateUserDTO
+
+	if !ReadJSON(w, r, &body) {
+		return
+	}
+
+	id, err := h.userUseCase.CreateUser(r.Context(), body)
+
+	if err != nil {
+		if IsValidation(err) {
+			JsonError(w, http.StatusBadRequest, err.Error())
+
+			return
+		}
+
+		if errors.Is(err, apperrors.ErrEmailTaken) {
+			JsonError(w, http.StatusConflict, "email already registered")
+
+			return
+		}
+
+		h.log.Error("register", "err", err)
+		JsonError(w, http.StatusInternalServerError, "internal error")
+
+		return
+	}
+
+	Json(w, http.StatusCreated, map[string]string{"id": id.String()})
+}
+
 func (h *UserHandlers) GetProfile(w http.ResponseWriter, r *http.Request) {
 	userID, ok := OwnerID(w, r)
 
@@ -50,7 +81,7 @@ func (h *UserHandlers) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body dto.UpdateProfileDTO
+	var body dto.UpdateUserProfileDTO
 
 	if !ReadJSON(w, r, &body) {
 		return

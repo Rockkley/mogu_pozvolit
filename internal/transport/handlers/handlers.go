@@ -2,16 +2,15 @@ package handlers
 
 import (
 	"log/slog"
-	"mogu_pozvolit/internal/domain/usecase"
 )
 
 type Handlers struct {
 	log   *slog.Logger
-	users usecase.UserService
-	auth  usecase.AuthService
-	items usecase.ItemListService
+	Users UserHandlers
+	Auth  AuthHandlers
+	Items ItemHandlers
 }
 
-func NewHandlers(log *slog.Logger, users usecase.UserService, auth usecase.AuthService, items usecase.ItemListService) *Handlers {
-	return &Handlers{log: log, users: users, auth: auth, items: items}
+func NewHandlers(log *slog.Logger, users UserHandlers, auth AuthHandlers, items ItemHandlers) *Handlers {
+	return &Handlers{log: log, Users: users, Auth: auth, Items: items}
 }

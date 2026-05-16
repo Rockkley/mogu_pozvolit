@@ -9,7 +9,7 @@ import (
 //go:embed static
 var webAssets embed.FS
 
-func mountWebUI(r chiRouter) {
+func MountWebUI(r chiRouter) {
 	sub, err := fs.Sub(webAssets, "static")
 
 	if err != nil {

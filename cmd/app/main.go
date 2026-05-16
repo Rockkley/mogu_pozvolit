@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"mogu_pozvolit/internal/transport/handlers"
+	handlersPack "mogu_pozvolit/internal/transport/handlers"
 	"net/http"
 	"os"
 	"os/signal"
@@ -45,8 +46,13 @@ func main() {
 	items := itemlistUC.New(itemRepo, userRepo, fxSvc)
 
 	// ── Transport ─────────────────────────────────────────────────────────────
-	handlers := handlers.NewHandlers(log, users, auth, items)
-	router := handlers.NewRouter(handlers, auth)
+
+	authHandler := handlers.NewAuthHandlers(auth, log)
+	userHandler := handlers.NewUserHandlers(users, log)
+	itemHandler := handlers.NewItemHandlers(items, log)
+
+	handlers := handlers.NewHandlers(log, *userHandler, *authHandler, *itemHandler)
+	router := handlersPack.NewRouter(handlers, auth)
 
 	srv := &http.Server{
 		Addr:         cfg.HTTPAddr,

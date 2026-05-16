@@ -25,36 +25,37 @@ func NewRouter(h *Handlers, auth TokenValidator) *chi.Mux {
 
 	r.Route("/api", func(r chi.Router) {
 		// Public endpoints — no auth required.
-		r.Get("/currencies", h.Currencies)
-		r.Post("/register", h.Register)
-		r.Post("/login", h.Login)
+		r.Post("/register", h.Users.Register)
+		r.Post("/login", h.Auth.Login)
+
+		r.Get("/currencies", h.Items.Currencies)
 
 		// Protected endpoints.
 		r.Group(func(r chi.Router) {
 			r.Use(AuthMiddleware(auth))
 
 			// Logout: token comes from Authorization header, no URL param needed.
-			r.Post("/logout", h.Logout)
+			r.Post("/logout", h.Auth.Logout)
 
 			// User-scoped resources: OwnershipMiddleware compares
 			// the token's userID against the {userID} URL parameter.
 			r.Route("/users/{userID}", func(r chi.Router) {
 				r.Use(OwnershipMiddleware)
 
-				r.Post("/wishes", h.AddWish)
-				r.Get("/wishes", h.ListWishes)
-				r.Delete("/wishes/{itemID}", h.DeleteWish)
+				r.Post("/wishes", h.Items.AddWish)
+				r.Get("/wishes", h.Items.ListWishes)
+				r.Delete("/wishes/{itemID}", h.Items.DeleteWish)
 
-				r.Post("/expenses", h.AddExpense)
-				r.Get("/expenses", h.ListExpenses)
-				r.Delete("/expenses/{itemID}", h.DeleteExpense)
+				r.Post("/expenses", h.Items.AddExpense)
+				r.Get("/expenses", h.Items.ListExpenses)
+				r.Delete("/expenses/{itemID}", h.Items.DeleteExpense)
 
-				r.Get("/calculate", h.Calculate)
+				r.Get("/calculate", h.Items.Calculate)
 			})
 		})
 	})
 
-	transport.mountWebUI(r)
+	transport.MountWebUI(r)
 
 	return r
 }

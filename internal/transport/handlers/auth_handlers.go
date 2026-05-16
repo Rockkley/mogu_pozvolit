@@ -11,43 +11,11 @@ import (
 
 type AuthHandlers struct {
 	authUseCase usecase.AuthService
-	userUseCase usecase.UserService
 	log         *slog.Logger
 }
 
-func NewAuthHandlers(authUC usecase.AuthService, userUC usecase.UserService) *AuthHandlers {
-	return &AuthHandlers{authUseCase: authUC, userUseCase: userUC}
-}
-
-func (h *AuthHandlers) Register(w http.ResponseWriter, r *http.Request) {
-	var body dto.CreateUserDTO
-
-	if !ReadJSON(w, r, &body) {
-		return
-	}
-
-	id, err := h.userUseCase.CreateUser(r.Context(), body)
-
-	if err != nil {
-		if IsValidation(err) {
-			JsonError(w, http.StatusBadRequest, err.Error())
-
-			return
-		}
-
-		if errors.Is(err, apperrors.ErrEmailTaken) {
-			JsonError(w, http.StatusConflict, "email already registered")
-
-			return
-		}
-
-		h.log.Error("register", "err", err)
-		JsonError(w, http.StatusInternalServerError, "internal error")
-
-		return
-	}
-
-	Json(w, http.StatusCreated, map[string]string{"id": id.String()})
+func NewAuthHandlers(authUC usecase.AuthService, log *slog.Logger) *AuthHandlers {
+	return &AuthHandlers{authUseCase: authUC, log: log}
 }
 
 func (h *AuthHandlers) Login(w http.ResponseWriter, r *http.Request) {
@@ -89,9 +57,9 @@ func (h *AuthHandlers) Logout(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
-	// Logout is idempotent — we don't surface "token not found" errors.
 	if err := h.authUseCase.Logout(r.Context(), token); err != nil {
 		h.log.Error("logout", "err", err)
 	}
+
 	w.WriteHeader(http.StatusNoContent)
 }
