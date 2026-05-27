@@ -1,0 +1,16 @@
+apiVersion: 1
+
+datasources:
+  - name: Loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    isDefault: true
+    jsonData:
+      maxLines: 1000
+      derivedFields:
+        # Кликабельная ссылка из request_id → отфильтрованные логи запроса.
+        - matcherRegex: '"request_id":"([^"]+)"'
+          name: RequestID
+          url: '/explore?left={"datasource":"Loki","queries":[{"expr":"{job=\"mogu_pozvolit\"} | json | request_id=\"${__value.raw}\""}]}'
+          urlDisplayLabel: "Trace request"

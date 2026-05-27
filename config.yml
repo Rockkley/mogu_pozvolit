@@ -1,0 +1,94 @@
+# promtail/config.yml
+# Promtail читает Docker JSON-логи контейнера mogu_pozvolit_app
+# и отправляет в Loki с метками для фильтрации в Grafana.
+#
+# Метки на каждой записи:
+#   job="mogu_pozvolit"
+#   container="mogu_pozvolit_app"
+#   log_type="app" | "audit"  ← Promtail разбирает из JSON-поля log_type
+
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/promtail/positions.yaml   # сохраняем позицию чтения
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+    # Батчинг: ждём 1 сек или 1 МБ — тогда отправляем
+    batchwait: 1s
+    batchsize: 1048576  # 1 MB
+
+scrape_configs:
+  - job_name: mogu_pozvolit_docker
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+        refresh_interval: 5s
+        filters:
+          - name: name
+            values: ["mogu_pozvolit_app"]
+
+    relabel_configs:
+      # Убираем лишние метки Docker → оставляем только нужные
+      - source_labels: [__meta_docker_container_name]
+        target_label: container
+        regex: "/(.*)"
+        replacement: "$1"
+      - target_label: job
+        replacement: mogu_pozvolit
+
+    pipeline_stages:
+      # 1. Docker оборачивает stdout в {"log":"...","stream":"stdout","time":"..."}
+      #    Извлекаем поле log.
+      - docker: {}
+
+      # 2. Парсим наш JSON из поля log.
+      - json:
+          expressions:
+            level: level
+            msg: msg
+            ts: ts
+            request_id: request_id
+            user_id: user_id
+            log_type: log_type
+            component: component
+            operation: operation
+            status: status
+            latency_ms: latency_ms
+            method: method
+            path: path
+
+      # 3. Метки для индексации в Loki (только низкокардинальные поля!).
+      #    Высококардинальные (request_id, user_id) → в structured metadata, не в метки.
+      - labels:
+          level:
+          log_type:
+          component:
+
+      # 4. Метка log_type по умолчанию = "app" если поле отсутствует.
+      - template:
+          source: log_type
+          template: '{{ if eq .Value "" }}app{{ else }}{{ .Value }}{{ end }}'
+      - labels:
+          log_type:
+
+      # 5. Structured metadata (Loki 3.x) — высококардинальные поля.
+      #    Хранятся отдельно от меток, но доступны в LogQL через |> метаданных.
+      - structured_metadata:
+          request_id: request_id
+          user_id: user_id
+          operation: operation
+
+      # 6. Извлекаем timestamp из нашего поля ts.
+      - timestamp:
+          source: ts
+          format: RFC3339Nano
+          fallback_formats:
+            - RFC3339
+            - "2006-01-02T15:04:05Z"
+
+      # 7. Отбрасываем health-check логи (они загрязняют дашборды).
+      - drop:
+          expression: '.*GET /health.*'
+          drop_counter_reason: health_check_noise

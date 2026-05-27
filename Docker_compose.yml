@@ -1,0 +1,112 @@
+version: "3.9"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# mogu_pozvolit — Observability Stack
+#
+# Сервисы:
+#   app        — Go-приложение; пишет JSON в stdout
+#   promtail   — scrape stdout контейнера → отправляет в Loki
+#   loki       — хранилище логов (label-индексы + chunk-хранилище на диске)
+#   grafana    — дашборды + алёрты
+#
+# Поток данных:
+#   app stdout → Docker log driver (json-file) → Promtail → Loki → Grafana
+#
+# Запуск:
+#   docker compose up -d
+#   Grafana: http://localhost:3000  (admin / admin)
+#   Loki API: http://localhost:3100
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── Приложение ─────────────────────────────────────────────────────────────
+  app:
+    build: .
+    container_name: mogu_pozvolit_app
+    restart: unless-stopped
+    environment:
+      HTTP_ADDR: ":8080"
+      DB_PATH: "/data/mogu_pozvolit.db"
+      LOG_LEVEL: "info"       # debug | info | warn | error
+      LOG_FORMAT: "json"      # json | text (json обязателен в prod)
+      SESSION_TTL: "24h"
+    ports:
+      - "8080:8080"
+    volumes:
+      - app_data:/data
+    networks:
+      - observability
+    logging:
+      driver: "json-file"     # Docker пишет stdout в /var/lib/docker/containers/.../...log
+      options:
+        max-size: "50m"       # ротация по размеру (Promtail всё равно читает с позиции)
+        max-file: "5"         # хранить 5 файлов × 50 МБ = 250 МБ резерв на диске
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  # ── Promtail: сборщик логов ─────────────────────────────────────────────────
+  promtail:
+    image: grafana/promtail:3.4.2
+    container_name: mogu_pozvolit_promtail
+    restart: unless-stopped
+    volumes:
+      - ./promtail/config.yml:/etc/promtail/config.yml:ro
+      # Promtail читает Docker-логи через Unix-сокет (не нужен доступ к хосту)
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Хранит позицию чтения — не перечитывает при рестарте
+      - promtail_positions:/tmp/promtail
+    command: -config.file=/etc/promtail/config.yml
+    networks:
+      - observability
+    depends_on:
+      - loki
+
+  # ── Loki: хранилище логов ───────────────────────────────────────────────────
+  loki:
+    image: grafana/loki:3.4.2
+    container_name: mogu_pozvolit_loki
+    restart: unless-stopped
+    ports:
+      - "3100:3100"            # API; закрыть в prod за firewall
+    volumes:
+      - ./loki/config.yml:/etc/loki/config.yml:ro
+      - loki_data:/loki
+    command: -config.file=/etc/loki/config.yml
+    networks:
+      - observability
+
+  # ── Grafana: дашборды + алёрты ──────────────────────────────────────────────
+  grafana:
+    image: grafana/grafana:11.6.0
+    container_name: mogu_pozvolit_grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_PASSWORD:-admin}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    networks:
+      - observability
+    depends_on:
+      - loki
+
+volumes:
+  app_data:
+  loki_data:
+  grafana_data:
+  promtail_positions:
+
+networks:
+  observability:
+    driver: bridge

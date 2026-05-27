@@ -25,10 +25,12 @@ func main() {
 	cfg := config.Load()
 
 	db, err := sqlite.Open(cfg.DBPath)
+
 	if err != nil {
 		log.Error("open db", "err", err)
 		os.Exit(1)
 	}
+
 	defer db.Close()
 
 	// ── Repositories ──────────────────────────────────────────────────────────
