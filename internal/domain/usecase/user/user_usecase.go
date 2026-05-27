@@ -5,8 +5,8 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
-	"golang.org/x/crypto/bcrypt"
 	"mogu_pozvolit/internal/domain/entity"
+	"mogu_pozvolit/internal/domain/password"
 	"mogu_pozvolit/internal/domain/usecase/dto"
 	"mogu_pozvolit/internal/repository"
 )
@@ -24,7 +24,7 @@ func (u *UserUsecase) CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid
 		return uuid.Nil, err
 	}
 
-	hash, err := bcrypt.GenerateFromPassword([]byte(d.Password), bcrypt.DefaultCost)
+	hash, err := password.Hash(d.Password)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("hash password: %w", err)
 	}
@@ -34,7 +34,7 @@ func (u *UserUsecase) CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid
 		FirstName:    d.FirstName,
 		SecondName:   d.SecondName,
 		Email:        d.Email,
-		PasswordHash: string(hash),
+		PasswordHash: hash,
 	}
 
 	if err = u.repo.CreateUser(ctx, usr); err != nil {
@@ -49,7 +49,7 @@ func (u *UserUsecase) UpdateUserProfile(ctx context.Context, userID uuid.UUID, d
 		return err
 	}
 
-	// Запрос без полей — ничего не делаем, это не ошибка.
+	// No fields provided — nothing to update, not an error.
 	if d.FirstName == nil && d.SecondName == nil && d.Email == nil {
 		return nil
 	}
@@ -59,7 +59,6 @@ func (u *UserUsecase) UpdateUserProfile(ctx context.Context, userID uuid.UUID, d
 		return err
 	}
 
-	// Обновляем только переданные поля — nil означает «не менять».
 	if d.FirstName != nil {
 		usr.FirstName = *d.FirstName
 	}

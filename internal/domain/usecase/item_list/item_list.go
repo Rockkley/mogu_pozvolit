@@ -5,12 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"mogu_pozvolit/internal/domain/currency"
 	"sort"
 	"time"
 
 	"github.com/google/uuid"
 	"mogu_pozvolit/internal/domain/apperrors"
+	"mogu_pozvolit/internal/domain/currency"
 	"mogu_pozvolit/internal/domain/entity"
 	"mogu_pozvolit/internal/domain/port"
 	"mogu_pozvolit/internal/domain/usecase/dto"
@@ -75,19 +75,16 @@ func (u *ItemListUsecase) DeleteExpense(ctx context.Context, userID uuid.UUID, i
 	return u.deleteItem(ctx, userID, itemID)
 }
 
+// deleteItem does NOT call requireUser: the DELETE query already filters by
+// user_id, so a missing item and a wrong owner both surface as ErrItemNotFound.
+// An extra SELECT for user existence would be a redundant round-trip.
 func (u *ItemListUsecase) deleteItem(ctx context.Context, userID uuid.UUID, itemID uuid.UUID) error {
-	if err := u.requireUser(ctx, userID); err != nil {
-		return err
-	}
-
 	if err := u.items.DeleteItem(ctx, userID, itemID); err != nil {
 		if errors.Is(err, apperrors.ErrItemNotFound) {
 			return apperrors.ErrItemNotFound
 		}
-
 		return fmt.Errorf("delete item: %w", err)
 	}
-
 	return nil
 }
 
@@ -134,84 +131,53 @@ func (u *ItemListUsecase) list(ctx context.Context, userID uuid.UUID, typ entity
 		return ListResult{}, err
 	}
 
-	page, pageSize, sortKey, dir, base := normalizeQuery(q)
+	q = normalizeQuery(q)
 
 	items, err := u.items.ListItemsByUserAndType(ctx, userID, typ)
-
 	if err != nil {
 		return ListResult{}, err
 	}
 
-	total := len(items)
-
-	// Fetch rates once for both sorting-by-cost and PriceBase enrichment.
-	rates, _, err := u.fx.GetRates(ctx, base)
-
+	rates, _, err := u.fx.GetRates(ctx, q.BaseCurrency)
 	if err != nil {
 		return ListResult{}, err
 	}
 
-	// Pair each item with its base price to keep them in sync during sort.
 	type pair struct {
 		item      entity.Item
 		priceBase float64
 	}
 
 	pairs := make([]pair, len(items))
-
 	for i, item := range items {
-		pb, err := currency.ConvertToBase(item.Price, item.Currency, base, rates)
-
+		pb, err := currency.ConvertToBase(item.Price, item.Currency, q.BaseCurrency, rates)
 		if err != nil {
 			return ListResult{}, err
 		}
-
 		pairs[i] = pair{item: item, priceBase: pb}
 	}
 
 	sort.SliceStable(pairs, func(i, j int) bool {
 		a, b := pairs[i], pairs[j]
-		switch sortKey {
-		case SortCost:
-			if a.priceBase != b.priceBase {
-				if dir == "desc" {
-					return a.priceBase > b.priceBase
-				}
-				return a.priceBase < b.priceBase
-			}
-		case SortDate:
-			if !a.item.CreatedAt.Equal(b.item.CreatedAt) {
-				if dir == "desc" {
-					return a.item.CreatedAt.After(b.item.CreatedAt)
-				}
-				return a.item.CreatedAt.Before(b.item.CreatedAt)
-			}
-		default: // SortName
-			if a.item.Title != b.item.Title {
-				if dir == "desc" {
-					return a.item.Title > b.item.Title
-				}
-				return a.item.Title < b.item.Title
-			}
-		}
-		// Stable tie-breaker: older items first.
-		return a.item.CreatedAt.Before(b.item.CreatedAt)
+		return itemLess(
+			a.item.Title, b.item.Title,
+			a.priceBase, b.priceBase,
+			a.item.CreatedAt, b.item.CreatedAt,
+			q.Sort, q.Dir,
+		)
 	})
 
-	start := (page - 1) * pageSize
-
-	if start >= len(pairs) {
+	total := len(pairs)
+	start := (q.Page - 1) * q.PageSize
+	if start >= total {
 		return ListResult{Items: []ItemResult{}, Total: total}, nil
 	}
-
-	end := start + pageSize
-
-	if end > len(pairs) {
-		end = len(pairs)
+	end := start + q.PageSize
+	if end > total {
+		end = total
 	}
 
 	results := make([]ItemResult, end-start)
-
 	for i, p := range pairs[start:end] {
 		results[i] = ItemResult{Item: p.item, PriceBase: p.priceBase}
 	}
@@ -228,7 +194,9 @@ type Equivalent struct {
 	ExpensePriceBase float64 `json:"expense_price_base"`
 	ExpenseCreatedAt int64   `json:"expense_created_at"`
 	Count            int64   `json:"count"`
-	IsBest           bool    `json:"is_best"`
+	// IsBest marks the expense with the highest count for this wish,
+	// i.e. the cheapest regular expense relative to the wish price.
+	IsBest bool `json:"is_best"`
 }
 
 type WishEquivalent struct {
@@ -254,36 +222,76 @@ func (u *ItemListUsecase) Calculate(ctx context.Context, userID uuid.UUID, q Lis
 		return nil, err
 	}
 
-	page, pageSize, sortKey, dir, base := normalizeQuery(q)
+	q = normalizeQuery(q)
 
-	rates, _, err := u.fx.GetRates(ctx, base)
-
+	rates, _, err := u.fx.GetRates(ctx, q.BaseCurrency)
 	if err != nil {
 		return nil, err
 	}
 
 	wishes, err := u.items.ListItemsByUserAndType(ctx, userID, entity.Wish)
-
 	if err != nil {
 		return nil, err
 	}
+
 	expenses, err := u.items.ListItemsByUserAndType(ctx, userID, entity.Expense)
-
 	if err != nil {
 		return nil, err
 	}
 
-	type calcEquiv struct {
-		expense   entity.Item
-		priceBase float64
-		count     int64
-	}
-	type calcWish struct {
-		wish      entity.Item
-		priceBase float64
-		equivs    []calcEquiv
+	rows, err := u.buildWishRows(wishes, expenses, q.BaseCurrency, rates)
+	if err != nil {
+		return nil, err
 	}
 
+	sortWishRows(rows, q.Sort, q.Dir)
+
+	totalWishes := len(rows)
+	start := (q.Page - 1) * q.PageSize
+	if start > totalWishes {
+		start = totalWishes
+	}
+	end := start + q.PageSize
+	if end > totalWishes {
+		end = totalWishes
+	}
+
+	out := &CalculateResult{
+		BaseCurrency: q.BaseCurrency,
+		Wishes:       make([]WishEquivalent, 0, end-start),
+		Page:         q.Page,
+		PageSize:     q.PageSize,
+		TotalWishes:  totalWishes,
+		HasNext:      q.Page*q.PageSize < totalWishes,
+	}
+
+	for _, row := range rows[start:end] {
+		out.Wishes = append(out.Wishes, buildWishEquivalent(row, q.Sort, q.Dir))
+	}
+
+	return out, nil
+}
+
+// ── Calculate helpers ─────────────────────────────────────────────────────────
+
+type calcEquiv struct {
+	expense   entity.Item
+	priceBase float64
+	count     int64
+}
+
+type calcWish struct {
+	wish      entity.Item
+	priceBase float64
+	equivs    []calcEquiv
+}
+
+// buildWishRows pairs every wish with its list of expense equivalents.
+func (u *ItemListUsecase) buildWishRows(
+	wishes, expenses []entity.Item,
+	base string,
+	rates map[string]float64,
+) ([]calcWish, error) {
 	rows := make([]calcWish, 0, len(wishes))
 
 	for _, w := range wishes {
@@ -291,151 +299,114 @@ func (u *ItemListUsecase) Calculate(ctx context.Context, userID uuid.UUID, q Lis
 		if err != nil {
 			return nil, err
 		}
-		ce := make([]calcEquiv, 0, len(expenses))
-		for _, e := range expenses {
-			if e.Price <= 0 {
-				continue
-			}
 
-			eb, err := currency.ConvertToBase(e.Price, e.Currency, base, rates)
-
-			if err != nil {
-				return nil, err
-			}
-
-			if eb <= 0 {
-				continue
-			}
-
-			ce = append(ce, calcEquiv{expense: e, priceBase: eb, count: int64(math.Round(wb / eb))})
+		equivs, err := buildEquivs(wb, expenses, base, rates)
+		if err != nil {
+			return nil, err
 		}
 
-		rows = append(rows, calcWish{wish: w, priceBase: wb, equivs: ce})
+		rows = append(rows, calcWish{wish: w, priceBase: wb, equivs: equivs})
 	}
 
-	sort.SliceStable(rows, func(i, j int) bool {
-		switch sortKey {
-		case SortCost:
-			if rows[i].priceBase != rows[j].priceBase {
-				if dir == "desc" {
-					return rows[i].priceBase > rows[j].priceBase
-				}
-				return rows[i].priceBase < rows[j].priceBase
-			}
-		case SortDate:
-			if !rows[i].wish.CreatedAt.Equal(rows[j].wish.CreatedAt) {
-				if dir == "desc" {
-					return rows[i].wish.CreatedAt.After(rows[j].wish.CreatedAt)
-				}
-				return rows[i].wish.CreatedAt.Before(rows[j].wish.CreatedAt)
-			}
-		default: // SortName
-			if rows[i].wish.Title != rows[j].wish.Title {
-				if dir == "desc" {
-					return rows[i].wish.Title > rows[j].wish.Title
-				}
-				return rows[i].wish.Title < rows[j].wish.Title
-			}
+	return rows, nil
+}
+
+// buildEquivs converts each expense to base currency and computes how many
+// units of that expense equal the wish price.
+func buildEquivs(
+	wishPriceBase float64,
+	expenses []entity.Item,
+	base string,
+	rates map[string]float64,
+) ([]calcEquiv, error) {
+	equivs := make([]calcEquiv, 0, len(expenses))
+
+	for _, e := range expenses {
+		if e.Price <= 0 {
+			continue
 		}
-		return rows[i].wish.CreatedAt.Before(rows[j].wish.CreatedAt)
+
+		eb, err := currency.ConvertToBase(e.Price, e.Currency, base, rates)
+		if err != nil {
+			return nil, err
+		}
+
+		if eb <= 0 {
+			continue
+		}
+
+		equivs = append(equivs, calcEquiv{
+			expense:   e,
+			priceBase: eb,
+			count:     int64(math.Round(wishPriceBase / eb)),
+		})
+	}
+
+	return equivs, nil
+}
+
+func sortWishRows(rows []calcWish, key SortKey, dir string) {
+	sort.SliceStable(rows, func(i, j int) bool {
+		a, b := rows[i], rows[j]
+		return itemLess(
+			a.wish.Title, b.wish.Title,
+			a.priceBase, b.priceBase,
+			a.wish.CreatedAt, b.wish.CreatedAt,
+			key, dir,
+		)
+	})
+}
+
+func buildWishEquivalent(row calcWish, key SortKey, dir string) WishEquivalent {
+	positive := make([]calcEquiv, 0, len(row.equivs))
+	var maxCnt int64 = -1
+
+	for _, e := range row.equivs {
+		if e.count <= 0 {
+			continue
+		}
+		positive = append(positive, e)
+		if e.count > maxCnt {
+			maxCnt = e.count
+		}
+	}
+
+	sort.SliceStable(positive, func(i, j int) bool {
+		a, b := positive[i], positive[j]
+		return itemLess(
+			a.expense.Title, b.expense.Title,
+			a.priceBase, b.priceBase,
+			a.expense.CreatedAt, b.expense.CreatedAt,
+			key, dir,
+		)
 	})
 
-	totalWishes := len(rows)
-	start := (page - 1) * pageSize
-
-	if start > totalWishes {
-		start = totalWishes
-	}
-
-	end := start + pageSize
-
-	if end > totalWishes {
-		end = totalWishes
-	}
-
-	pageRows := rows[start:end]
-
-	out := &CalculateResult{
-		BaseCurrency: base,
-		Wishes:       make([]WishEquivalent, 0, len(pageRows)),
-		Page:         page,
-		PageSize:     pageSize,
-		TotalWishes:  totalWishes,
-		HasNext:      page*pageSize < totalWishes,
-	}
-
-	for _, row := range pageRows {
-		positive := make([]calcEquiv, 0, len(row.equivs))
-
-		var maxCnt int64 = -1
-
-		for _, e := range row.equivs {
-			if e.count <= 0 {
-				continue
-			}
-
-			positive = append(positive, e)
-			if e.count > maxCnt {
-				maxCnt = e.count
-			}
+	equivOut := make([]Equivalent, 0, len(positive))
+	bestMarked := false
+	for _, e := range positive {
+		isBest := !bestMarked && maxCnt >= 0 && e.count == maxCnt
+		if isBest {
+			bestMarked = true
 		}
-
-		sort.SliceStable(positive, func(i, j int) bool {
-			switch sortKey {
-			case SortCost:
-				if positive[i].priceBase != positive[j].priceBase {
-					if dir == "desc" {
-						return positive[i].priceBase > positive[j].priceBase
-					}
-					return positive[i].priceBase < positive[j].priceBase
-				}
-			case SortDate:
-				if !positive[i].expense.CreatedAt.Equal(positive[j].expense.CreatedAt) {
-					if dir == "desc" {
-						return positive[i].expense.CreatedAt.After(positive[j].expense.CreatedAt)
-					}
-					return positive[i].expense.CreatedAt.Before(positive[j].expense.CreatedAt)
-				}
-			default:
-				if positive[i].expense.Title != positive[j].expense.Title {
-					if dir == "desc" {
-						return positive[i].expense.Title > positive[j].expense.Title
-					}
-					return positive[i].expense.Title < positive[j].expense.Title
-				}
-			}
-			return positive[i].expense.CreatedAt.Before(positive[j].expense.CreatedAt)
-		})
-
-		equivOut := make([]Equivalent, 0, len(positive))
-		bestMarked := false
-		for _, e := range positive {
-			isBest := !bestMarked && maxCnt >= 0 && e.count == maxCnt
-			if isBest {
-				bestMarked = true
-			}
-			equivOut = append(equivOut, Equivalent{
-				ExpenseTitle:     e.expense.Title,
-				ExpensePrice:     e.expense.Price,
-				ExpenseCurrency:  e.expense.Currency,
-				ExpensePriceBase: e.priceBase,
-				ExpenseCreatedAt: e.expense.CreatedAt.Unix(),
-				Count:            e.count,
-				IsBest:           isBest,
-			})
-		}
-
-		out.Wishes = append(out.Wishes, WishEquivalent{
-			WishTitle:     row.wish.Title,
-			WishPrice:     row.wish.Price,
-			WishCurrency:  row.wish.Currency,
-			WishPriceBase: row.priceBase,
-			WishCreatedAt: row.wish.CreatedAt.Unix(),
-			Equivalents:   equivOut,
+		equivOut = append(equivOut, Equivalent{
+			ExpenseTitle:     e.expense.Title,
+			ExpensePrice:     e.expense.Price,
+			ExpenseCurrency:  e.expense.Currency,
+			ExpensePriceBase: e.priceBase,
+			ExpenseCreatedAt: e.expense.CreatedAt.Unix(),
+			Count:            e.count,
+			IsBest:           isBest,
 		})
 	}
 
-	return out, nil
+	return WishEquivalent{
+		WishTitle:     row.wish.Title,
+		WishPrice:     row.wish.Price,
+		WishCurrency:  row.wish.Currency,
+		WishPriceBase: row.priceBase,
+		WishCreatedAt: row.wish.CreatedAt.Unix(),
+		Equivalents:   equivOut,
+	}
 }
 
 // ── Currencies ───────────────────────────────────────────────────────────────
@@ -447,52 +418,68 @@ func (u *ItemListUsecase) SupportedCurrencies(ctx context.Context, base string) 
 	return u.fx.SupportedCurrencies(ctx, base)
 }
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+// ── Shared helpers ────────────────────────────────────────────────────────────
 
 func (u *ItemListUsecase) requireUser(ctx context.Context, id uuid.UUID) error {
 	ok, err := u.users.UserExists(ctx, id)
-
 	if err != nil {
 		return err
 	}
-
 	if !ok {
 		return apperrors.ErrUserNotFound
 	}
-
 	return nil
 }
 
-func normalizeQuery(q ListQuery) (page, pageSize int, sortKey SortKey, dir, base string) {
-	page = q.Page
+// normalizeQuery returns q with every unset or out-of-range field replaced
+// by its default. Returning by value keeps callers' originals unchanged.
+func normalizeQuery(q ListQuery) ListQuery {
+	if q.Page < 1 {
+		q.Page = 1
+	}
+	if q.PageSize < 1 {
+		q.PageSize = 5
+	}
+	if q.Sort == "" {
+		q.Sort = SortName
+	}
+	if q.Dir != "desc" {
+		q.Dir = "asc"
+	}
+	if q.BaseCurrency == "" {
+		q.BaseCurrency = "RUB"
+	}
+	return q
+}
 
-	if page < 1 {
-		page = 1
+// itemLess is the single sort comparator shared by list(), sortWishRows(), and
+// buildWishEquivalent(). Previously the same switch block was duplicated three times.
+//
+// Tie-breaker: older items first (stable, deterministic).
+func itemLess(
+	aTitle, bTitle string,
+	aPrice, bPrice float64,
+	aDate, bDate time.Time,
+	key SortKey,
+	dir string,
+) bool {
+	asc := dir != "desc"
+
+	switch key {
+	case SortCost:
+		if aPrice != bPrice {
+			return (aPrice < bPrice) == asc
+		}
+	case SortDate:
+		if !aDate.Equal(bDate) {
+			return aDate.Before(bDate) == asc
+		}
+	default: // SortName
+		if aTitle != bTitle {
+			return (aTitle < bTitle) == asc
+		}
 	}
 
-	pageSize = q.PageSize
-
-	if pageSize < 1 {
-		pageSize = 5
-	}
-
-	sortKey = q.Sort
-
-	if sortKey == "" {
-		sortKey = SortName
-	}
-
-	dir = q.Dir
-
-	if dir != "desc" {
-		dir = "asc"
-	}
-
-	base = q.BaseCurrency
-
-	if base == "" {
-		base = "RUB"
-	}
-
-	return
+	// Stable tie-breaker: older item wins regardless of direction.
+	return aDate.Before(bDate)
 }

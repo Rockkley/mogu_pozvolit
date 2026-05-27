@@ -23,7 +23,7 @@ func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 
 	cfg := config.Load()
-
+	ctx := context.Background()
 	db, err := sqlite.Open(cfg.DBPath)
 
 	if err != nil {
@@ -46,11 +46,11 @@ func main() {
 
 	// ── Transport ─────────────────────────────────────────────────────────────
 	appHandlers := h.NewHandlers(
-		*h.NewUserHandlers(users, log),
-		*h.NewAuthHandlers(auth, log),
-		*h.NewItemHandlers(items, log),
+		h.NewUserHandlers(users, log),
+		h.NewAuthHandlers(auth, log),
+		h.NewItemHandlers(items, log),
 	)
-	router := h.NewRouter(appHandlers, auth)
+	router := h.NewRouter(ctx, appHandlers, auth)
 
 	srv := &http.Server{
 		Addr:         cfg.HTTPAddr,

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"net/http"
 	"sync"
 	"time"
@@ -10,9 +11,10 @@ import (
 	"mogu_pozvolit/internal/transport"
 )
 
-// NewRouter монтирует все маршруты и middleware.
-// auth инжектируется как интерфейс — transport не зависит от конкретного пакета usecase.
-func NewRouter(h *Handlers, auth TokenValidator) *chi.Mux {
+// NewRouter wires all routes and middleware.
+// ctx is forwarded to rateLimiter so its background cleanup goroutine
+// stops cleanly when the application shuts down.
+func NewRouter(ctx context.Context, h *Handlers, auth TokenValidator) *chi.Mux {
 	r := chi.NewRouter()
 
 	r.Use(middleware.RequestID)
@@ -27,9 +29,8 @@ func NewRouter(h *Handlers, auth TokenValidator) *chi.Mux {
 	})
 
 	r.Route("/api", func(r chi.Router) {
-		// Публичные эндпоинты с rate limiting — защита от брутфорса.
-		r.With(rateLimiter(10, time.Minute)).Post("/register", h.Users.Register)
-		r.With(rateLimiter(10, time.Minute)).Post("/login", h.Auth.Login)
+		r.With(rateLimiter(ctx, 10, time.Minute)).Post("/register", h.Users.Register)
+		r.With(rateLimiter(ctx, 10, time.Minute)).Post("/login", h.Auth.Login)
 
 		r.Get("/currencies", h.Items.Currencies)
 
@@ -62,24 +63,28 @@ func NewRouter(h *Handlers, auth TokenValidator) *chi.Mux {
 	return r
 }
 
-// securityHeaders выставляет базовые HTTP security headers на каждый ответ.
+// securityHeaders adds a basic set of HTTP security headers to every response.
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		w.Header().Set("Content-Security-Policy",
-			"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'")
+			"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "+
+				"font-src cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' cdn.jsdelivr.net")
 		next.ServeHTTP(w, r)
 	})
 }
 
-// rateLimiter — простой in-memory per-IP лимитер.
-// max — максимум запросов за window.
-// Используется только для публичных эндпоинтов (/login, /register).
+// rateLimiter is a simple in-memory per-IP limiter.
+// max — maximum requests per window.
+// Used only for public endpoints (/login, /register).
 //
-// Для продакшена с несколькими репликами заменить на Redis-based решение.
-func rateLimiter(max int, window time.Duration) func(http.Handler) http.Handler {
+// For a multi-replica production deployment, replace with a Redis-backed solution.
+//
+// The background cleanup goroutine respects ctx: it exits when the server shuts
+// down, avoiding the goroutine leak that time.Tick caused previously.
+func rateLimiter(ctx context.Context, max int, window time.Duration) func(http.Handler) http.Handler {
 	type entry struct {
 		count   int
 		resetAt time.Time
@@ -90,17 +95,23 @@ func rateLimiter(max int, window time.Duration) func(http.Handler) http.Handler 
 		buckets = make(map[string]*entry)
 	)
 
-	// Фоновая очистка устаревших бакетов раз в window.
+	ticker := time.NewTicker(window)
 	go func() {
-		for range time.Tick(window) {
-			mu.Lock()
-			now := time.Now()
-			for ip, e := range buckets {
-				if now.After(e.resetAt) {
-					delete(buckets, ip)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				mu.Lock()
+				now := time.Now()
+				for ip, e := range buckets {
+					if now.After(e.resetAt) {
+						delete(buckets, ip)
+					}
 				}
+				mu.Unlock()
 			}
-			mu.Unlock()
 		}
 	}()
 

@@ -10,24 +10,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"golang.org/x/crypto/bcrypt"
 	"mogu_pozvolit/internal/domain/apperrors"
 	"mogu_pozvolit/internal/domain/entity"
+	"mogu_pozvolit/internal/domain/password"
 	"mogu_pozvolit/internal/domain/usecase/dto"
 	"mogu_pozvolit/internal/repository"
 )
-
-// dummyHash используется для выравнивания времени ответа при ненайденном email,
-// чтобы атакующий не мог определить существование аккаунта по задержке ответа.
-var dummyHash []byte
-
-func init() {
-	h, err := bcrypt.GenerateFromPassword([]byte("dummy-constant-timing"), bcrypt.DefaultCost)
-	if err != nil {
-		panic("auth: cannot generate dummy hash: " + err.Error())
-	}
-	dummyHash = h
-}
 
 type AuthUsecase struct {
 	users      repository.UserRepositoryInterface
@@ -54,15 +42,15 @@ func (a *AuthUsecase) Login(ctx context.Context, d dto.LoginDTO) (string, error)
 	user, err := a.users.GetUserByEmail(ctx, d.Email)
 	if err != nil {
 		if errors.Is(err, apperrors.ErrUserNotFound) {
-			// Выравниваем время ответа: bcrypt-сравнение занимает ~100 мс,
-			// без него атакующий по задержке определяет, зарегистрирован ли email.
-			_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(d.Password))
+			// Equalise response time so attackers cannot enumerate registered
+			// emails by measuring how long the response takes.
+			password.TimingSafeCheck(d.Password)
 			return "", apperrors.ErrInvalidCredentials
 		}
 		return "", fmt.Errorf("get user: %w", err)
 	}
 
-	if err = bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(d.Password)); err != nil {
+	if !password.Verify(user.PasswordHash, d.Password) {
 		return "", apperrors.ErrInvalidCredentials
 	}
 

@@ -21,7 +21,7 @@ func MountWebUI(r chiRouter) {
 }
 
 func serveIndexHTML(w http.ResponseWriter, _ *http.Request) {
-	b, err := webAssets.ReadFile("static/index.html")
+	b, err := webAssets.ReadFile("static/iiindex.html")
 
 	if err != nil {
 		http.Error(w, "not found", http.StatusNotFound)
