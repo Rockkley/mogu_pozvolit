@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -13,9 +14,11 @@ import (
 	"mogu_pozvolit/internal/domain/usecase/item_list"
 )
 
-// OwnerID возвращает userID, установленный AuthMiddleware.
-// Если ID не найден — записывает 401 и возвращает false.
-// Вызывающий код должен просто вернуться, не писать второй ответ.
+// currencyRe validates ISO 4217-like currency codes: 3–4 uppercase ASCII letters.
+var currencyRe = regexp.MustCompile(`^[A-Z]{3,4}$`)
+
+// OwnerID returns the userID set by AuthMiddleware.
+// If not found, writes 401 and returns false — caller must return immediately.
 func OwnerID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	id, ok := userIDFromCtx(r)
 	if !ok {
@@ -34,7 +37,6 @@ func HandleItemError(w http.ResponseWriter, r *http.Request, err error, op strin
 		JsonError(w, http.StatusBadRequest, "unsupported currency")
 		return
 	}
-	// Единый структурированный лог через slog, как во всём остальном проекте.
 	slog.Error(op, "err", err, "path", r.URL.Path)
 	JsonError(w, http.StatusInternalServerError, "internal error")
 }
@@ -51,8 +53,8 @@ func ReadJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
-// IsValidation возвращает true если err — *apperrors.ValidationError.
-// Работает через fmt.Errorf-обёртки благодаря errors.As.
+// IsValidation returns true when err is *apperrors.ValidationError.
+// Works through fmt.Errorf wrappers via errors.As.
 func IsValidation(err error) bool {
 	var ve *apperrors.ValidationError
 	return errors.As(err, &ve)
@@ -93,8 +95,10 @@ func ParseListQuery(r *http.Request) item_list.ListQuery {
 			q.Dir = "desc"
 		}
 	}
-	if v := qs.Get("base"); v != "" {
-		q.BaseCurrency = strings.ToUpper(strings.TrimSpace(v))
+	if v := strings.ToUpper(strings.TrimSpace(qs.Get("base"))); currencyRe.MatchString(v) {
+		// Принимаем только валидные коды вида "RUB", "USD", "USDT" и т.п.
+		// Невалидное значение молча игнорируется — остаётся дефолт "RUB".
+		q.BaseCurrency = v
 	}
 
 	return q

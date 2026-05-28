@@ -23,14 +23,18 @@ func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 
 	cfg := config.Load()
-	ctx := context.Background()
-	db, err := sqlite.Open(cfg.DBPath)
 
+	// Signal-контекст создаётся первым — он передаётся в NewRouter,
+	// чтобы горутина cleanup в rateLimiter корректно завершилась при shutdown.
+	// Было: ctx = context.Background() здесь, а signal.NotifyContext — после NewRouter.
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	db, err := sqlite.Open(cfg.DBPath)
 	if err != nil {
 		log.Error("open db", "err", err)
 		os.Exit(1)
 	}
-
 	defer db.Close()
 
 	// ── Repositories ──────────────────────────────────────────────────────────
@@ -50,6 +54,7 @@ func main() {
 		h.NewAuthHandlers(auth, log),
 		h.NewItemHandlers(items, log),
 	)
+	// ctx — уже signal-контекст; rateLimiter goroutine завершится по SIGINT/SIGTERM.
 	router := h.NewRouter(ctx, appHandlers, auth)
 
 	srv := &http.Server{
@@ -60,11 +65,7 @@ func main() {
 		IdleTimeout:  cfg.IdleTimeout,
 	}
 
-	// ── Graceful shutdown ─────────────────────────────────────────────────────
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
-
-	// Фоновая очистка истёкших сессий раз в час.
+	// ── Фоновая очистка истёкших сессий ──────────────────────────────────────
 	go func() {
 		ticker := time.NewTicker(time.Hour)
 		defer ticker.Stop()
