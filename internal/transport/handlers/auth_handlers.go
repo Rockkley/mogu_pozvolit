@@ -25,28 +25,29 @@ func (h *AuthHandlers) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := h.authUseCase.Login(r.Context(), body)
+	token, userID, firstName, err := h.authUseCase.Login(r.Context(), body)
 
 	if err != nil {
 		if IsValidation(err) {
 			JsonError(w, http.StatusBadRequest, err.Error())
-
 			return
 		}
 
 		if errors.Is(err, apperrors.ErrInvalidCredentials) {
 			JsonError(w, http.StatusUnauthorized, "invalid email or password")
-
 			return
 		}
 
 		h.log.Error("login", "err", err)
 		JsonError(w, http.StatusInternalServerError, "internal error")
-
 		return
 	}
 
-	Json(w, http.StatusOK, map[string]string{"token": token})
+	Json(w, http.StatusOK, map[string]string{
+		"token":      token,
+		"user_id":    userID.String(),
+		"first_name": firstName,
+	})
 }
 
 func (h *AuthHandlers) Logout(w http.ResponseWriter, r *http.Request) {
@@ -54,7 +55,6 @@ func (h *AuthHandlers) Logout(w http.ResponseWriter, r *http.Request) {
 
 	if token == "" {
 		JsonError(w, http.StatusUnauthorized, "missing or malformed token")
-
 		return
 	}
 	if err := h.authUseCase.Logout(r.Context(), token); err != nil {

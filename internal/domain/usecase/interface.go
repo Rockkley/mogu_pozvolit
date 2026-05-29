@@ -22,7 +22,9 @@ type UserService interface {
 }
 
 type AuthService interface {
-	Login(ctx context.Context, d dto.LoginDTO) (string, error)
+	// Login returns the session token, the authenticated user's ID, and their
+	// first name so the caller does not need a second round-trip to /users/{id}.
+	Login(ctx context.Context, d dto.LoginDTO) (token string, userID uuid.UUID, firstName string, err error)
 	Logout(ctx context.Context, token string) error
 	ValidateToken(ctx context.Context, token string) (uuid.UUID, error)
 }

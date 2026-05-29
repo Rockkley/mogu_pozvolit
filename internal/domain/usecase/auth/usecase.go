@@ -34,29 +34,34 @@ func New(
 	return &AuthUsecase{users: users, sessions: sessions, sessionTTL: sessionTTL}
 }
 
-func (a *AuthUsecase) Login(ctx context.Context, d dto.LoginDTO) (string, error) {
-	if err := d.Validate(); err != nil {
-		return "", err
+// Login authenticates the user and returns a session token together with the
+// user ID and first name so the frontend can store them without a second request.
+func (a *AuthUsecase) Login(ctx context.Context, d dto.LoginDTO) (token string, userID uuid.UUID, firstName string, err error) {
+	if err = d.Validate(); err != nil {
+		return
 	}
 
-	user, err := a.users.GetUserByEmail(ctx, d.Email)
-	if err != nil {
-		if errors.Is(err, apperrors.ErrUserNotFound) {
-			// Equalise response time so attackers cannot enumerate registered
-			// emails by measuring how long the response takes.
+	user, fetchErr := a.users.GetUserByEmail(ctx, d.Email)
+	if fetchErr != nil {
+		if errors.Is(fetchErr, apperrors.ErrUserNotFound) {
+			// Equalise response time to prevent email enumeration.
 			password.TimingSafeCheck(d.Password)
-			return "", apperrors.ErrInvalidCredentials
+			err = apperrors.ErrInvalidCredentials
+			return
 		}
-		return "", fmt.Errorf("get user: %w", err)
+		err = fmt.Errorf("get user: %w", fetchErr)
+		return
 	}
 
 	if !password.Verify(user.PasswordHash, d.Password) {
-		return "", apperrors.ErrInvalidCredentials
+		err = apperrors.ErrInvalidCredentials
+		return
 	}
 
-	token, tokenHash, err := generateToken()
-	if err != nil {
-		return "", fmt.Errorf("generate token: %w", err)
+	token, tokenHash, genErr := generateToken()
+	if genErr != nil {
+		err = fmt.Errorf("generate token: %w", genErr)
+		return
 	}
 
 	session := entity.Session{
@@ -65,11 +70,12 @@ func (a *AuthUsecase) Login(ctx context.Context, d dto.LoginDTO) (string, error)
 		ExpiresAt: time.Now().UTC().Add(a.sessionTTL),
 	}
 
-	if err = a.sessions.CreateSession(ctx, session); err != nil {
-		return "", fmt.Errorf("create session: %w", err)
+	if createErr := a.sessions.CreateSession(ctx, session); createErr != nil {
+		err = fmt.Errorf("create session: %w", createErr)
+		return
 	}
 
-	return token, nil
+	return token, user.ID, user.FirstName, nil
 }
 
 func (a *AuthUsecase) Logout(ctx context.Context, token string) error {
