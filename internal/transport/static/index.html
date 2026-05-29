@@ -453,16 +453,6 @@
             text-align: center;
             font-size: 14px; color: var(--muted); font-weight: 700;
         }
-        .calc-recount-btn {
-            margin: 20px 24px;
-            padding: 14px;
-            background: none;
-            border: 2px solid var(--ink);
-            font-family: var(--ff-h); font-size: 12px; font-weight: 900;
-            letter-spacing: .05em; cursor: pointer;
-            transition: all .13s; width: calc(100% - 48px);
-        }
-        .calc-recount-btn:hover { background: var(--ink); color: #fff; }
 
         /* ── ADD MODAL ── */
         .modal-overlay {
@@ -508,6 +498,109 @@
             outline: none; cursor: pointer; min-width: 80px;
         }
         .f-select:focus { border-bottom-color: var(--orange); }
+
+        /* кликабельный "или" — текст с фоновой круговой стрелкой */
+        .ob-or-btn {
+            appearance: none;
+            background: none;
+            border: none;
+            outline: none;
+            position: relative;
+            display: block;
+            width: 100%;
+            text-align: center;
+            font-family: var(--ff-b);
+            font-size: 12px; font-weight: 800;
+            color: var(--muted);
+            padding: 10px 0;
+            letter-spacing: .1em;
+            cursor: pointer;
+            user-select: none;
+            transition: color .15s;
+        }
+        .ob-or-btn::after {
+            content: '↻';
+            position: absolute;
+            left: 50%; top: 50%;
+            transform: translate(-50%, -50%) rotate(0deg);
+            font-size: 64px;
+            font-weight: 400;
+            letter-spacing: 0;
+            color: rgba(232, 73, 10, 0.12);
+            transition: transform .5s ease, color .25s;
+            pointer-events: none;
+            line-height: 1;
+        }
+        .ob-or-btn:hover { color: var(--orange); }
+        .ob-or-btn:hover::after {
+            transform: translate(-50%, -50%) rotate(180deg);
+            color: rgba(232, 73, 10, 0.28);
+        }
+        @keyframes obFlash {
+            0%   { opacity: 1; }
+            30%  { opacity: 0; transform: scale(.97); }
+            60%  { opacity: 0; transform: scale(.97); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        .ob-flash { animation: obFlash .32s ease; }
+
+        /* кнопка редактирования в списке */
+        .edit-btn {
+            background: none; border: none; cursor: pointer;
+            font-size: 14px; color: var(--divider);
+            padding: 4px; transition: color .12s;
+        }
+        .edit-btn:hover { color: var(--purple); }
+
+        /* кнопка выхода на главном экране */
+        .logout-btn {
+            appearance: none;
+            background: none; border: none;
+            font-family: var(--ff-b); font-size: 18px;
+            color: var(--divider); cursor: pointer;
+            padding: 4px 0 0 4px;
+            transition: color .15s;
+            line-height: 1; flex-shrink: 0;
+        }
+        .logout-btn:hover { color: var(--red); }
+
+        /* кнопка настроек */
+        .settings-btn {
+            appearance: none;
+            background: none; border: none;
+            font-size: 18px;
+            color: var(--divider); cursor: pointer;
+            padding: 4px;
+            transition: color .15s, transform .4s ease;
+            line-height: 1; flex-shrink: 0;
+        }
+        .settings-btn:hover { color: var(--ink); transform: rotate(60deg); }
+
+        /* ── SETTINGS SCREEN ── */
+        .settings-section {
+            padding: 20px 24px 0;
+        }
+        .settings-section-title {
+            font-size: 10px; font-weight: 800;
+            text-transform: uppercase; letter-spacing: .08em;
+            color: var(--muted); margin-bottom: 16px;
+        }
+        .settings-field {
+            display: flex; flex-direction: column; gap: 5px;
+            margin-bottom: 20px;
+        }
+        .settings-row {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 16px 24px;
+            border-bottom: 1.5px solid var(--divider);
+            gap: 16px;
+        }
+        .settings-row-label {
+            font-size: 15px; font-weight: 700;
+        }
+        .settings-row-val {
+            font-size: 14px; font-weight: 700; color: var(--muted);
+        }
 
         /* spinner */
         .spin {
@@ -577,8 +670,16 @@
     ══════════════════════════════════════ -->
     <div id="home-screen" class="screen hidden">
         <div class="home-title-area">
-            <div class="home-logo">Могу <span>Позволить</span></div>
-            <div class="home-user" id="home-user"></div>
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+                <div>
+                    <div class="home-logo">Могу <span>Позволить</span></div>
+                    <div class="home-user" id="home-user"></div>
+                </div>
+                <div style="display:flex;align-items:center;gap:4px;padding-top:2px">
+                    <button class="settings-btn" id="home-settings-btn" aria-label="Настройки" title="Настройки">⚙</button>
+                    <button class="logout-btn"   id="home-logout-btn"   aria-label="Выйти"     title="Выйти">→|</button>
+                </div>
+            </div>
         </div>
 
         <div class="goal-label">Цель сейчас:</div>
@@ -609,7 +710,7 @@
         </div>
 
         <div class="calc-btn-wrap">
-            <button class="btn-stamp" id="home-calc-btn">Посчитать</button>
+            <button class="btn-stamp" id="home-calc-btn">Расчёт</button>
         </div>
     </div>
 
@@ -686,8 +787,55 @@
 
             <!-- all equivalents -->
             <div class="calc-all" id="calc-all"></div>
+        </div>
+    </div>
 
-            <button class="calc-recount-btn" id="calc-recount">↻ Пересчитать</button>
+    <!-- ══════════════════════════════════════
+         SETTINGS SCREEN
+    ══════════════════════════════════════ -->
+    <div id="settings-screen" class="screen hidden">
+        <div class="screen-top">
+            <div style="display:flex;align-items:center;gap:12px">
+                <button class="settings-btn" style="pointer-events:none;color:var(--ink)" aria-hidden>⚙</button>
+                <h1>Настройки</h1>
+            </div>
+            <button class="dot dot-back" id="settings-back" aria-label="Назад"
+                    style="font-size:12px;color:#fff;display:flex;align-items:center;justify-content:center">←</button>
+        </div>
+
+        <form id="settings-form">
+            <div class="settings-section">
+                <div class="settings-section-title">Профиль</div>
+
+                <div class="settings-field">
+                    <label class="f-label">Имя</label>
+                    <input class="f-input" type="text" id="s-first-name" placeholder="Иван">
+                </div>
+                <div class="settings-field">
+                    <label class="f-label">Фамилия</label>
+                    <input class="f-input" type="text" id="s-second-name" placeholder="Иванов">
+                </div>
+            </div>
+
+            <div class="divrow" style="margin-top:8px"></div>
+
+            <div class="settings-section" style="padding-top:20px">
+                <div class="settings-section-title">Валюта по умолчанию</div>
+                <div class="settings-field">
+                    <label class="f-label">Используется при добавлении трат и целей</label>
+                    <select class="f-select" id="s-default-currency" style="border-bottom:2px solid var(--divider)"></select>
+                </div>
+            </div>
+
+            <div style="padding: 8px 24px 0">
+                <button type="submit" class="btn-main" id="settings-save-btn">Сохранить</button>
+            </div>
+        </form>
+
+        <div class="divrow" style="margin-top:24px"></div>
+        <div class="settings-row" id="settings-logout-row" style="cursor:pointer">
+            <span class="settings-row-label" style="color:var(--red)">Выйти из аккаунта</span>
+            <span class="settings-row-val">→|</span>
         </div>
     </div>
 
@@ -736,12 +884,14 @@
             firstName:  ls('mp_firstName') || '',
 
             currencies: [],
-            wishes:     [],   // all wishes from server
-            expenses:   [],   // all expenses from server
-            calcData:   null, // CalculateResult
-            calcIdx:    0,    // active wish index in calc screen
-            addType:    null, // 'wish' | 'expense'
-            activeWishId: ls('mp_activeWish') || null,
+            wishes:     [],
+            expenses:   [],
+            calcData:   null,
+            calcIdx:    0,
+            addType:    null,
+            editId:     null,
+            activeWishId:     ls('mp_activeWish')  || null,
+            defaultCurrency:  ls('mp_defCurrency') || 'RUB',
         };
 
         /* ═══════════════════════════════════════════
@@ -805,7 +955,7 @@
         }
         function clearSession() {
             S.token = S.userId = S.firstName = null;
-            ['mp_token','mp_userId','mp_firstName','mp_activeWish'].forEach(k => lsSet(k, null));
+            ['mp_token','mp_userId','mp_firstName','mp_activeWish','mp_secondName'].forEach(k => lsSet(k, null));
         }
 
         /* ═══════════════════════════════════════════
@@ -833,7 +983,10 @@
                 S.currencies = d.currencies?.length ? d.currencies : ['RUB','USD','EUR'];
             } catch { S.currencies = ['RUB','USD','EUR']; }
             const opts = S.currencies.map(c=>`<option value="${c}">${c}</option>`).join('');
-            $('modal-currency').innerHTML = opts;
+            $('modal-currency').innerHTML       = opts;
+            $('s-default-currency').innerHTML   = opts;
+            // Выставить текущую дефолтную валюту в settings select
+            $('s-default-currency').value = S.defaultCurrency;
         }
 
         /* ═══════════════════════════════════════════
@@ -919,20 +1072,24 @@
 
             if (activeWish && S.calcData?.wishes?.length) {
                 const calcWish = S.calcData.wishes.find(w => w.wish_title === activeWish.title);
-                const best = calcWish?.equivalents?.find(e => e.is_best);
-                const anyEquiv = calcWish?.equivalents?.find(e => e.count > 0);
-                const picked = best || anyEquiv;
+                const allEquivs = (calcWish?.equivalents || []).filter(e => e.count > 0);
+                const best      = allEquivs.find(e => e.is_best) || allEquivs[0];
+
+                // Запомним текущую выбранную пару (цель + трата) для shuffle
+                S._shuffleWish    = activeWish;
+                S._shuffleEquivs  = allEquivs;
+                S._shuffleEquiv   = best;
 
                 ob.innerHTML = `
-      <div class="ob-price">${fmt(activeWish.price_base ?? activeWish.price, 'RUB')}</div>
-      ${picked
-                    ? `<div class="ob-or">— или —</div>
-           <div class="ob-equiv">${picked.count.toLocaleString('ru-RU')} ${esc(picked.expense_title)}</div>`
-                    : `<div class="ob-or" style="padding-top:0">Добавьте траты для расчёта</div>`
+      <div class="ob-price" id="ob-wish-price">${fmt(activeWish.price_base ?? activeWish.price, 'RUB')}</div>
+      ${best
+                    ? `<button class="ob-or-btn" id="ob-or-btn" onclick="shuffleOrange()">— или —</button>
+           <div class="ob-equiv" id="ob-equiv-line">${best.count.toLocaleString('ru-RU')} ${esc(best.expense_title)}</div>`
+                    : `<div class="ob-or">Добавьте траты для расчёта</div>`
                 }`;
 
-                if (picked) {
-                    $('home-fav-name').textContent = picked.expense_title;
+                if (best) {
+                    $('home-fav-name').textContent = best.expense_title;
                     favEl.style.display = 'flex';
                 } else {
                     favEl.style.display = 'none';
@@ -940,12 +1097,44 @@
             } else if (activeWish) {
                 ob.innerHTML = `<div class="ob-price">${fmt(activeWish.price, activeWish.currency)}</div>
       <div class="ob-or">— или —</div>
-      <div class="ob-or" style="padding-top:0">Добавьте траты</div>`;
+      <div class="ob-or" style="padding-top:0;font-size:12px">Добавьте траты</div>`;
                 favEl.style.display = 'none';
             } else {
                 ob.innerHTML = '<div class="ob-empty">Добавьте цель и трату, чтобы увидеть расчёт</div>';
                 favEl.style.display = 'none';
             }
+        }
+
+        function shuffleOrange() {
+            // Случайная цель из всех целей
+            const wishes = S.calcData?.wishes?.filter(w => (w.equivalents||[]).some(e => e.count > 0));
+            if (!wishes || !wishes.length) return;
+
+            const randWish   = wishes[Math.floor(Math.random() * wishes.length)];
+            const equivs     = randWish.equivalents.filter(e => e.count > 0);
+            const randEquiv  = equivs[Math.floor(Math.random() * equivs.length)];
+
+            // Найти price из S.wishes по title (т.к. calcData не хранит id)
+            const wishObj = S.wishes.find(w => w.title === randWish.wish_title);
+            const priceStr = wishObj
+                ? fmt(randWish.wish_price_base || wishObj.price, wishObj.currency)
+                : fmt(randWish.wish_price, randWish.wish_currency);
+
+            const priceEl  = $('ob-wish-price');
+            const equivEl  = $('ob-equiv-line');
+            const goalEl   = $('home-goal-name');
+            if (!priceEl || !equivEl) return;
+
+            // Анимация мигания
+            [priceEl, equivEl, goalEl].forEach(el => {
+                if (el) { el.classList.remove('ob-flash'); void el.offsetWidth; el.classList.add('ob-flash'); }
+            });
+
+            priceEl.textContent = priceStr;
+            equivEl.textContent = `${randEquiv.count.toLocaleString('ru-RU')} ${randEquiv.expense_title}`;
+
+            if (goalEl) goalEl.textContent = randWish.wish_title;
+            $('home-fav-name').textContent = randEquiv.expense_title;
         }
 
         /* ═══════════════════════════════════════════
@@ -960,6 +1149,10 @@
     </div>`;
                 return;
             }
+            // Сохраняем данные в словаре, доступном из inline onclick
+            window._items = window._items || {};
+            S.wishes.forEach(w => { window._items[w.id] = { type:'wish', id:w.id, title:w.title, price:w.price, currency:w.currency }; });
+
             el.innerHTML = S.wishes.map(w => {
                 const isActive = w.id === S.activeWishId;
                 return `
@@ -971,7 +1164,10 @@
       <div class="li-right">
         <span class="li-price">${fmt(w.price, w.currency)}</span>
         ${isActive ? '<div class="active-badge"></div>' : ''}
-        <button class="del-btn" onclick="event.stopPropagation();confirmDelWish('${w.id}')">✕</button>
+        <button class="edit-btn" title="Редактировать"
+          onclick="event.stopPropagation();openModalById('${w.id}')">✎</button>
+        <button class="del-btn"
+          onclick="event.stopPropagation();confirmDelWish('${w.id}')">✕</button>
       </div>
     </div>`;
             }).join('');
@@ -1006,6 +1202,9 @@
     </div>`;
                 return;
             }
+            window._items = window._items || {};
+            S.expenses.forEach(e => { window._items[e.id] = { type:'expense', id:e.id, title:e.title, price:e.price, currency:e.currency }; });
+
             el.innerHTML = S.expenses.map(e => `
     <div class="list-item">
       <div class="li-info">
@@ -1014,7 +1213,10 @@
       </div>
       <div class="li-right">
         <span class="li-price">${fmt(e.price, e.currency)}</span>
-        <button class="del-btn" onclick="confirmDelExpense('${e.id}')">✕</button>
+        <button class="edit-btn" title="Редактировать"
+          onclick="openModalById('${e.id}')">✎</button>
+        <button class="del-btn"
+          onclick="confirmDelExpense('${e.id}')">✕</button>
       </div>
     </div>`).join('');
         }
@@ -1087,7 +1289,7 @@
         /* ═══════════════════════════════════════════
            SCREEN SWITCHING
         ═══════════════════════════════════════════ */
-        const SCREENS = ['auth-screen','home-screen','goals-screen','expenses-screen','calc-screen'];
+        const SCREENS = ['auth-screen','home-screen','goals-screen','expenses-screen','calc-screen','settings-screen'];
 
         function show(id) {
             SCREENS.forEach(s => $(s).classList.toggle('hidden', s !== id));
@@ -1124,17 +1326,56 @@
             } catch(e) { toast(e.message,'err'); }
         }
 
+        function goSettings() {
+            show('settings-screen');
+            // Предзаполняем поля текущими значениями
+            $('s-first-name').value  = S.firstName;
+            // Фамилия хранится только на сервере — получим из профиля если нужно,
+            // но для простоты оставляем пустым (пользователь заполнит сам если хочет)
+            $('s-second-name').value = ls('mp_secondName') || '';
+            $('s-default-currency').value = S.defaultCurrency;
+        }
+
         /* ═══════════════════════════════════════════
-           ADD MODAL
+           ADD / EDIT MODAL
         ═══════════════════════════════════════════ */
-        function openModal(type) {
-            S.addType = type;
-            $('modal-title').textContent = type === 'wish' ? 'Новая цель' : 'Новая трата';
-            $('add-form').reset();
+        // Точка входа для редактирования: данные берём из словаря, не из inline HTML
+        function openModalById(id) {
+            const item = window._items && window._items[id];
+            if (!item) { toast('Не найден элемент', 'err'); return; }
+            openModal(item.type, item);
+        }
+        function openModal(type, item = null) {
+            S.addType  = type;
+            S.editId   = item?.id || null;
+
+            const isEdit = !!S.editId;
+            $('modal-title').textContent = isEdit
+                ? (type === 'wish' ? 'Редактировать цель' : 'Редактировать трату')
+                : (type === 'wish' ? 'Новая цель'         : 'Новая трата');
+
+            $('add-submit').textContent = isEdit ? 'Сохранить изменения' : 'Сохранить';
+
+            if (isEdit && item) {
+                $('add-form').querySelector('[name=title]').value = item.title;
+                $('add-form').querySelector('[name=price]').value = item.price;
+                const sel = $('modal-currency');
+                for (const opt of sel.options) opt.selected = opt.value === item.currency;
+            } else {
+                $('add-form').reset();
+                // Подставляем валюту по умолчанию из настроек
+                const sel = $('modal-currency');
+                for (const opt of sel.options) opt.selected = opt.value === S.defaultCurrency;
+            }
+
             $('modal').classList.remove('hidden');
             $('add-form').querySelector('[name=title]').focus();
         }
-        function closeModal() { $('modal').classList.add('hidden'); S.addType = null; }
+        function closeModal() {
+            $('modal').classList.add('hidden');
+            S.addType = null;
+            S.editId  = null;
+        }
 
         /* ═══════════════════════════════════════════
            APP BOOT
@@ -1216,12 +1457,46 @@
         // Calc arrows
         $('calc-prev').addEventListener('click', () => { S.calcIdx--; renderCalcScreen(); });
         $('calc-next').addEventListener('click', () => { S.calcIdx++; renderCalcScreen(); });
-        $('calc-recount').addEventListener('click', async () => {
-            const btn = $('calc-recount');
-            btn.disabled = true; btn.textContent = '↻ Считаю...';
-            try { await loadCalc(); renderCalcScreen(); }
-            catch(e) { toast(e.message,'err'); }
-            finally { btn.disabled = false; btn.textContent = '↻ Пересчитать'; }
+
+        // Logout
+        $('home-logout-btn').addEventListener('click', doLogout);
+
+        // Settings
+        $('home-settings-btn').addEventListener('click', goSettings);
+        $('settings-back').addEventListener('click', goHome);
+        $('settings-logout-row').addEventListener('click', doLogout);
+
+        $('settings-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const btn       = $('settings-save-btn');
+            const firstName = $('s-first-name').value.trim();
+            const secondName= $('s-second-name').value.trim();
+            const defCur    = $('s-default-currency').value;
+
+            // Сохранить дефолтную валюту локально — бэкенд не нужен
+            S.defaultCurrency = defCur;
+            lsSet('mp_defCurrency', defCur);
+
+            // Обновить профиль на сервере если изменились имя/фамилия
+            const patch = {};
+            if (firstName   && firstName   !== S.firstName)             patch.first_name  = firstName;
+            if (secondName  && secondName  !== (ls('mp_secondName')||'')) patch.second_name = secondName;
+
+            setLoading(btn, true, 'Сохранить');
+            try {
+                if (Object.keys(patch).length) {
+                    await api('PATCH', `/users/${S.userId}/`, patch);
+                    if (patch.first_name) {
+                        S.firstName = patch.first_name;
+                        lsSet('mp_firstName', S.firstName);
+                    }
+                    if (patch.second_name) lsSet('mp_secondName', patch.second_name);
+                }
+                toast('Настройки сохранены', 'ok');
+                $('home-user').textContent = S.firstName ? `Привет, ${S.firstName}` : '';
+                goHome();
+            } catch(err) { toast(err.message, 'err'); }
+            finally { setLoading(btn, false, 'Сохранить'); }
         });
 
         // Modal
@@ -1239,16 +1514,39 @@
 
             if (!title || !price || price <= 0) { toast('Заполните все поля', 'err'); return; }
 
-            setLoading(btn, true, 'Сохранить');
+            const isEdit  = !!S.editId;
+            const editId  = S.editId;
+            const addType = S.addType;
+
+            setLoading(btn, true, isEdit ? 'Сохранить изменения' : 'Сохранить');
             try {
-                if (S.addType === 'wish') {
-                    await addWish(title, price, currency);
+                if (addType === 'wish') {
+                    if (isEdit) {
+                        // Нет PATCH /items — эмулируем редактирование через DELETE + POST
+                        const wasActive = S.activeWishId === editId;
+                        await api('DELETE', `/users/${S.userId}/wishes/${editId}`);
+                        await api('POST',   `/users/${S.userId}/wishes`, { title, price, currency });
+                        await loadWishes();
+                        // Если редактировали активную цель, активируем новую (она первая после loadWishes)
+                        if (wasActive && S.wishes.length) {
+                            S.activeWishId = S.wishes[0].id;
+                            lsSet('mp_activeWish', S.activeWishId);
+                        }
+                    } else {
+                        await addWish(title, price, currency);
+                    }
                     renderGoals();
-                    toast('Цель добавлена!', 'ok');
+                    toast(isEdit ? 'Цель обновлена!' : 'Цель добавлена!', 'ok');
                 } else {
-                    await addExpense(title, price, currency);
+                    if (isEdit) {
+                        await api('DELETE', `/users/${S.userId}/expenses/${editId}`);
+                        await api('POST',   `/users/${S.userId}/expenses`, { title, price, currency });
+                        await loadExpenses();
+                    } else {
+                        await addExpense(title, price, currency);
+                    }
                     renderExpenses();
-                    toast('Трата добавлена!', 'ok');
+                    toast(isEdit ? 'Трата обновлена!' : 'Трата добавлена!', 'ok');
                 }
                 // Обновить оранжевый блок на главной в фоне
                 if (S.wishes.length && S.expenses.length) {
@@ -1258,7 +1556,7 @@
                 }
                 closeModal();
             } catch(err) { toast(err.message, 'err'); }
-            finally { setLoading(btn, false, 'Сохранить'); }
+            finally { setLoading(btn, false, isEdit ? 'Сохранить изменения' : 'Сохранить'); }
         });
 
         function setLoading(btn, on, label) {
