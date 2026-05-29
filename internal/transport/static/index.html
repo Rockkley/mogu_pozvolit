@@ -2,893 +2,1278 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
     <title>Могу Позволить</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Mulish:wght@400;600;700;800&display=swap" rel="stylesheet">
     <style>
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
         :root {
-            --bg:         #EDE8DF;
-            --surface:    #FFFFFF;
-            --ink:        #1A1A1A;
-            --ink-muted:  #6B6360;
-            --accent:     #D9490B;
-            --accent-bg:  #FFF1EC;
-            --ok:         #166534;
-            --ok-bg:      #F0FDF4;
-            --err:        #B91C1C;
-            --err-bg:     #FEF2F2;
-            --border:     1.5px solid #1A1A1A;
-            --radius:     10px;
-            --shadow:     4px 4px 0 #1A1A1A;
-            --ff-head:    'Russo One', sans-serif;
-            --ff-body:    'Nunito', sans-serif;
-            --ff-mono:    'JetBrains Mono', monospace;
+            --paper:   #F7F4EF;
+            --white:   #FFFFFF;
+            --ink:     #1C1917;
+            --muted:   #78716C;
+            --divider: #D6D0C8;
+            --orange:  #E8490A;
+            --red:     #DC2626;
+            --green:   #16A34A;
+            --purple:  #7C3AED;
+            --ff-h:    'Unbounded', sans-serif;
+            --ff-b:    'Mulish', sans-serif;
         }
 
-        html { font-size: 15px; }
-        body { font-family: var(--ff-body); background: var(--bg); color: var(--ink); min-height: 100vh; }
-        .hidden { display: none !important; }
-        button { cursor: pointer; font-family: var(--ff-body); }
-        input, select { font-family: var(--ff-body); }
+        html, body { height: 100%; }
+        body {
+            font-family: var(--ff-b);
+            background: var(--paper);
+            color: var(--ink);
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100%;
+        }
 
-        /* ── TOAST ───────────────────────────────────────────── */
+        /* ── CARD SHELL ── */
+        #shell {
+            width: 100%;
+            max-width: 420px;
+            min-height: 100vh;
+            background: var(--white);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* ── HIDDEN ── */
+        .hidden { display: none !important; }
+
+        /* ── TOAST ── */
         #toast {
-            position: fixed; top: 18px; left: 50%;
-            transform: translateX(-50%) translateY(-90px);
-            padding: 10px 22px; border-radius: 8px;
-            font-size: 14px; font-weight: 700; z-index: 9999;
-            transition: transform .28s cubic-bezier(.34,1.56,.64,1);
-            max-width: 340px; text-align: center; pointer-events: none;
+            position: fixed;
+            top: 16px; left: 50%;
+            transform: translateX(-50%) translateY(-80px);
+            padding: 10px 20px;
             background: var(--ink); color: #fff;
+            border-radius: 8px;
+            font-size: 13px; font-weight: 700;
+            z-index: 999;
+            transition: transform .25s cubic-bezier(.34,1.56,.64,1);
+            max-width: 320px; text-align: center;
+            pointer-events: none;
         }
         #toast.show  { transform: translateX(-50%) translateY(0); }
-        #toast.ok    { background: var(--ok);  }
-        #toast.err   { background: var(--err); }
+        #toast.ok    { background: var(--green); }
+        #toast.err   { background: var(--red);  }
 
-        /* ── BUTTONS ─────────────────────────────────────────── */
-        .btn {
-            display: inline-flex; align-items: center; justify-content: center;
-            gap: 6px; padding: 11px 22px;
-            border: var(--border); border-radius: 8px;
-            font-size: 14px; font-weight: 700; transition: all .13s;
-            background: var(--ink); color: #fff;
-            box-shadow: var(--shadow);
+        /* ════════════════════════════════════════
+           AUTH
+        ════════════════════════════════════════ */
+        #auth-screen {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 48px 32px 32px;
         }
-        .btn:hover  { transform: translate(-1px,-1px); box-shadow: 5px 5px 0 #1A1A1A; }
-        .btn:active { transform: translate(1px,1px);   box-shadow: 2px 2px 0 #1A1A1A; }
-        .btn:disabled { opacity:.55; pointer-events:none; }
 
-        .btn-accent {
-            background: var(--accent); color: #fff;
-            box-shadow: 3px 3px 0 #1A1A1A;
-        }
-        .btn-accent:hover  { box-shadow: 5px 5px 0 #1A1A1A; }
-
-        .btn-ghost {
-            background: transparent; color: var(--ink-muted);
-            box-shadow: none; border-color: transparent;
-        }
-        .btn-ghost:hover { border-color: var(--ink); color: var(--ink); box-shadow: none; transform: none; }
-
-        .btn-sm {
-            padding: 5px 12px; font-size: 13px;
-            border: var(--border); border-radius: 6px;
-            background: transparent; color: var(--err); font-weight: 700;
-            transition: all .13s;
-        }
-        .btn-sm:hover { background: var(--err); color: #fff; }
-
-        /* ── FIELDS ──────────────────────────────────────────── */
-        .field { display: flex; flex-direction: column; gap: 5px; }
-        .field label {
-            font-size: 11px; font-weight: 800; text-transform: uppercase;
-            letter-spacing: .06em; color: var(--ink-muted);
-        }
-        .field input, .field select {
-            padding: 11px 13px;
-            border: var(--border); border-radius: 8px;
-            font-size: 15px; color: var(--ink); background: var(--surface);
-            outline: none; transition: border-color .13s; width: 100%;
-        }
-        .field input:focus, .field select:focus { border-color: var(--accent); }
-        .field input::placeholder { color: #C0BAB5; }
-        .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-
-        /* ── AUTH VIEW ───────────────────────────────────────── */
-        #auth-view {
-            display: flex; align-items: center; justify-content: center;
-            min-height: 100vh; padding: 20px;
-        }
-        .auth-card {
-            background: var(--surface); border: var(--border); border-radius: 16px;
-            padding: 40px 36px; width: 100%; max-width: 400px;
-            box-shadow: 7px 7px 0 var(--ink);
-        }
         .auth-logo {
-            font-family: var(--ff-head); font-size: 30px; line-height: 1.05;
-            color: var(--accent); margin-bottom: 28px;
+            font-family: var(--ff-h);
+            font-size: 28px;
+            font-weight: 900;
+            line-height: 1.1;
+            color: var(--ink);
+            margin-bottom: 10px;
         }
+        .auth-logo span { color: var(--orange); }
+        .auth-subtitle {
+            font-size: 13px;
+            color: var(--muted);
+            margin-bottom: 40px;
+            font-weight: 600;
+        }
+
         .auth-tabs {
-            display: flex; border: var(--border); border-radius: 8px;
-            overflow: hidden; margin-bottom: 24px;
+            display: flex;
+            border-bottom: 2px solid var(--divider);
+            margin-bottom: 28px;
         }
-        .tab-btn {
-            flex: 1; padding: 10px 8px; border: none; background: transparent;
-            font-size: 14px; font-weight: 800; color: var(--ink-muted); transition: all .13s;
+        .auth-tab {
+            flex: 1; padding: 10px 4px 12px;
+            background: none; border: none;
+            font-family: var(--ff-b); font-size: 14px; font-weight: 800;
+            color: var(--muted); cursor: pointer;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -2px; transition: all .15s;
         }
-        .tab-btn + .tab-btn { border-left: var(--border); }
-        .tab-btn.active { background: var(--ink); color: #fff; }
-        .auth-form { display: flex; flex-direction: column; gap: 16px; }
-        .auth-form .btn { width: 100%; margin-top: 4px; }
+        .auth-tab.active { color: var(--ink); border-bottom-color: var(--orange); }
 
-        /* ── APP SHELL ───────────────────────────────────────── */
-        #app-view { max-width: 660px; margin: 0 auto; padding: 0 16px 60px; }
+        .auth-form { display: flex; flex-direction: column; gap: 18px; }
+        .f-label {
+            font-size: 10px; font-weight: 800;
+            text-transform: uppercase; letter-spacing: .08em;
+            color: var(--muted); margin-bottom: 5px;
+            display: block;
+        }
+        .f-input {
+            width: 100%; padding: 12px 0;
+            border: none; border-bottom: 2px solid var(--divider);
+            background: transparent;
+            font-family: var(--ff-b); font-size: 16px; color: var(--ink);
+            outline: none; transition: border-color .15s;
+        }
+        .f-input:focus { border-bottom-color: var(--orange); }
+        .f-input::placeholder { color: var(--divider); }
+        .f-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 
-        .app-header {
-            display: flex; align-items: center; justify-content: space-between;
-            padding: 18px 0 14px;
-            border-bottom: var(--border); margin-bottom: 20px;
+        .btn-main {
+            margin-top: 8px;
+            padding: 16px;
+            background: var(--ink);
+            color: #fff;
+            border: none; border-radius: 0;
+            font-family: var(--ff-h); font-size: 13px; font-weight: 700;
+            letter-spacing: .04em;
+            cursor: pointer;
+            transition: background .15s;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
         }
-        .app-logo { font-family: var(--ff-head); font-size: 19px; color: var(--accent); }
-        .header-right { display: flex; align-items: center; gap: 8px; }
-        .header-name { font-size: 14px; font-weight: 700; color: var(--ink-muted); }
+        .btn-main:hover   { background: #333; }
+        .btn-main:active  { background: var(--orange); }
+        .btn-main:disabled { opacity: .5; pointer-events: none; }
 
-        /* ── NAV ─────────────────────────────────────────────── */
-        .app-nav {
-            display: flex; background: var(--surface);
-            border: var(--border); border-radius: var(--radius);
-            overflow: hidden; margin-bottom: 24px;
+        /* ════════════════════════════════════════
+           APP SCREENS
+        ════════════════════════════════════════ */
+        .screen {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            animation: fadeIn .2s ease;
         }
-        .nav-btn {
-            flex: 1; padding: 12px 6px; border: none; background: transparent;
-            font-size: 14px; font-weight: 800; color: var(--ink-muted); transition: all .13s;
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to   { opacity: 1; transform: translateY(0); }
         }
-        .nav-btn + .nav-btn { border-left: var(--border); }
-        .nav-btn.active { background: var(--accent); color: #fff; }
 
-        /* ── VIEW HEADER ─────────────────────────────────────── */
-        .view-header {
-            display: flex; align-items: center; justify-content: space-between;
-            margin-bottom: 18px; flex-wrap: wrap; gap: 10px;
+        /* shared top bar */
+        .screen-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 24px 16px;
+            border-bottom: 1.5px solid var(--divider);
         }
-        .view-header h2 { font-family: var(--ff-head); font-size: 21px; }
+        .screen-top h1 {
+            font-family: var(--ff-h);
+            font-size: 13px; font-weight: 900;
+            letter-spacing: .05em;
+            text-transform: uppercase;
+        }
 
-        /* ── ITEM CARDS ──────────────────────────────────────── */
-        .items-list { display: flex; flex-direction: column; gap: 9px; }
-        .item-card {
-            background: var(--surface); border: var(--border); border-radius: var(--radius);
-            padding: 14px 16px; display: flex; align-items: center; gap: 12px;
-            animation: fadeUp .18s ease;
+        /* dot button */
+        .dot {
+            width: 24px; height: 24px; border-radius: 50%;
+            border: none; cursor: pointer;
+            flex-shrink: 0; transition: transform .12s;
         }
-        @keyframes fadeUp {
-            from { opacity:0; transform:translateY(6px); }
-            to   { opacity:1; transform:translateY(0); }
-        }
-        .item-info { flex: 1; min-width: 0; }
-        .item-title { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .item-date  { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
-        .item-prices { text-align: right; }
-        .item-price      { font-family: var(--ff-mono); font-size: 15px; font-weight: 700; white-space: nowrap; }
-        .item-price-base { font-family: var(--ff-mono); font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
+        .dot:hover  { transform: scale(1.15); }
+        .dot:active { transform: scale(.9);  }
+        .dot-red    { background: var(--red);    }
+        .dot-green  { background: var(--green);  }
+        .dot-purple { background: var(--purple); }
+        .dot-back   { background: var(--muted);  }
 
-        /* ── EMPTY STATE ─────────────────────────────────────── */
-        .empty {
-            text-align: center; padding: 52px 20px;
-            border: 2px dashed #C8C0B6; border-radius: var(--radius);
+        /* divider row */
+        .divrow {
+            border-top: 1.5px solid var(--divider);
         }
-        .empty-icon { font-size: 42px; margin-bottom: 10px; }
-        .empty p { color: var(--ink-muted); font-size: 15px; font-weight: 600; }
 
-        /* ── PAGINATION ──────────────────────────────────────── */
-        .pagination {
-            display: flex; align-items: center; justify-content: center;
-            gap: 10px; margin-top: 16px;
+        /* ── HOME ── */
+        .home-title-area {
+            padding: 24px 24px 20px;
+            border-bottom: 1.5px solid var(--divider);
         }
-        .pg-btn {
-            padding: 7px 16px; border: var(--border); border-radius: 6px;
-            background: var(--surface); font-size: 14px; font-weight: 700;
+        .home-logo {
+            font-family: var(--ff-h);
+            font-size: 22px; font-weight: 900;
+            line-height: 1.1;
+        }
+        .home-logo span { color: var(--orange); }
+        .home-user {
+            font-size: 12px; color: var(--muted); font-weight: 700;
+            margin-top: 4px;
+        }
+
+        /* цель сейчас */
+        .goal-label {
+            padding: 18px 24px 6px;
+            font-size: 12px; font-weight: 800;
+            text-transform: uppercase; letter-spacing: .06em;
+            color: var(--muted);
+        }
+        .goal-name {
+            padding: 0 24px 16px;
+            font-family: var(--ff-h);
+            font-size: 18px; font-weight: 900;
+            color: var(--ink);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .goal-name.empty { color: var(--muted); font-size: 14px; font-weight: 700; }
+
+        /* оранжевый блок */
+        .orange-block {
+            margin: 0 24px 20px;
+            border: 2.5px solid var(--orange);
+            padding: 18px 20px;
+        }
+        .ob-price {
+            font-family: var(--ff-h);
+            font-size: 22px; font-weight: 700;
+            color: var(--ink);
+        }
+        .ob-or {
+            text-align: center;
+            font-size: 12px; font-weight: 800;
+            color: var(--muted);
+            padding: 10px 0;
+            letter-spacing: .1em;
+        }
+        .ob-equiv {
+            font-family: var(--ff-h);
+            font-size: 20px; font-weight: 700;
+            color: var(--ink);
+            text-align: right;
+        }
+        .ob-empty {
+            font-size: 13px; color: var(--muted); font-weight: 700;
+            text-align: center; padding: 8px 0;
+        }
+
+        /* любимая трата */
+        .fav-row {
+            padding: 0 24px 20px;
+            display: flex; align-items: baseline; gap: 6px;
+        }
+        .fav-label { font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+        .fav-name  { font-size: 15px; font-weight: 800; color: var(--ink); }
+
+        /* nav rows */
+        .nav-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 18px 24px;
+            cursor: pointer;
+            transition: background .12s;
+        }
+        .nav-row:hover { background: var(--paper); }
+        .nav-row-label {
+            font-size: 15px; font-weight: 700; color: var(--ink);
+        }
+
+        /* посчитать кнопка */
+        .calc-btn-wrap {
+            padding: 24px;
+            margin-top: auto;
+        }
+        .btn-stamp {
+            width: 100%;
+            padding: 20px;
+            background: var(--ink);
+            color: #fff;
+            border: none;
+            font-family: var(--ff-h);
+            font-size: 16px; font-weight: 900;
+            letter-spacing: .06em;
+            cursor: pointer;
+            box-shadow: 4px 4px 0 var(--orange);
             transition: all .13s;
         }
-        .pg-btn:hover:not(:disabled) { background: var(--ink); color: #fff; }
-        .pg-btn:disabled { opacity: .4; cursor: not-allowed; }
-        .pg-info { font-size: 13px; font-weight: 700; color: var(--ink-muted); }
+        .btn-stamp:hover  { box-shadow: 6px 6px 0 var(--orange); transform: translate(-1px,-1px); }
+        .btn-stamp:active { box-shadow: 2px 2px 0 var(--orange); transform: translate(1px,1px);  }
+        .btn-stamp:disabled { opacity: .5; pointer-events: none; }
 
-        /* ── LOADING ─────────────────────────────────────────── */
-        .loading {
-            text-align: center; padding: 40px;
-            font-size: 14px; color: var(--ink-muted); font-weight: 600;
+        /* ── GOALS / EXPENSES LIST SCREEN ── */
+        .list-screen { flex: 1; display: flex; flex-direction: column; }
+        .list-scroll { flex: 1; overflow-y: auto; }
+
+        .list-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 18px 24px;
+            border-bottom: 1.5px solid var(--divider);
+            transition: background .12s;
+            gap: 12px;
         }
+        .list-item:hover { background: var(--paper); }
+        .li-info { flex: 1; min-width: 0; }
+        .li-name {
+            font-size: 15px; font-weight: 700;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .li-name.active-goal {
+            font-family: var(--ff-h);
+            font-size: 14px; font-weight: 900;
+        }
+        .li-date { font-size: 12px; color: var(--muted); margin-top: 2px; }
+        .li-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+        .li-price {
+            font-size: 15px; font-weight: 800;
+            white-space: nowrap; color: var(--ink);
+        }
+        .active-badge {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: var(--orange); flex-shrink: 0;
+        }
+        .del-btn {
+            background: none; border: none; cursor: pointer;
+            font-size: 16px; color: var(--divider);
+            padding: 4px; transition: color .12s;
+        }
+        .del-btn:hover { color: var(--red); }
 
-        /* ── CALCULATE VIEW ──────────────────────────────────── */
-        .calc-controls {
+        .list-empty {
+            flex: 1; display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            padding: 60px 24px; gap: 12px;
+        }
+        .list-empty-icon { font-size: 40px; }
+        .list-empty p { font-size: 14px; color: var(--muted); font-weight: 700; text-align: center; }
+
+        /* add row */
+        .add-row {
+            padding: 18px 24px;
+            border-top: 1.5px solid var(--divider);
+            cursor: pointer;
             display: flex; align-items: center; gap: 10px;
-            flex-wrap: wrap; margin-bottom: 18px;
+            font-size: 15px; font-weight: 700; color: var(--muted);
+            transition: color .12s;
+            background: var(--white);
+            margin-top: auto;
         }
-        .calc-controls label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-muted); }
-        .calc-controls select {
-            padding: 8px 12px; border: var(--border); border-radius: 8px;
-            font-size: 14px; font-weight: 700; background: var(--surface);
-        }
-        .calc-controls select:focus { outline: none; border-color: var(--accent); }
+        .add-row:hover { color: var(--ink); }
+        .add-plus { font-size: 20px; line-height: 1; }
 
-        .wish-card {
-            background: var(--surface); border: var(--border); border-radius: var(--radius);
-            overflow: hidden; margin-bottom: 14px; animation: fadeUp .2s ease;
+        /* loading */
+        .list-loading {
+            padding: 48px 24px;
+            text-align: center;
+            font-size: 13px; font-weight: 700; color: var(--muted);
         }
-        .wish-head {
-            background: var(--ink); color: #fff; padding: 14px 18px;
-            display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
-        }
-        .wish-name  { font-family: var(--ff-head); font-size: 17px; line-height: 1.2; }
-        .wish-price { font-family: var(--ff-mono); font-size: 17px; font-weight: 700; color: var(--accent); white-space: nowrap; }
 
-        .wish-body { padding: 10px 18px 14px; }
-        .equiv-header {
-            font-size: 11px; font-weight: 800; text-transform: uppercase;
-            letter-spacing: .07em; color: var(--ink-muted); margin-bottom: 8px;
-        }
-        .equiv-list { display: flex; flex-direction: column; gap: 5px; }
-        .equiv-row {
-            display: flex; align-items: center; gap: 10px;
-            padding: 9px 12px; border-radius: 7px; background: var(--bg);
-        }
-        .equiv-row.best { background: var(--accent-bg); border: 1.5px solid var(--accent); }
-        .equiv-count {
-            font-family: var(--ff-mono); font-size: 22px; font-weight: 700;
-            min-width: 52px; line-height: 1; color: var(--ink);
-        }
-        .equiv-row.best .equiv-count { color: var(--accent); }
-        .equiv-name  { flex: 1; font-size: 14px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .equiv-unit  { font-family: var(--ff-mono); font-size: 12px; color: var(--ink-muted); white-space: nowrap; }
-        .best-badge  { font-size: 11px; font-weight: 800; padding: 2px 7px; background: var(--accent); color: #fff; border-radius: 4px; white-space: nowrap; }
-        .no-equiv    { padding: 12px; font-size: 14px; color: var(--ink-muted); font-style: italic; }
+        /* ── CALCULATE SCREEN ── */
+        .calc-screen { flex: 1; display: flex; flex-direction: column; }
 
-        /* ── MODAL ───────────────────────────────────────────── */
+        .calc-wish-nav {
+            padding: 20px 24px;
+            border-bottom: 1.5px solid var(--divider);
+        }
+        .calc-wish-names {
+            font-family: var(--ff-h);
+            font-size: 14px; font-weight: 900;
+            line-height: 1.4; color: var(--ink);
+            min-height: 44px;
+        }
+        .calc-wish-dimmed { color: var(--muted); font-size: 12px; }
+
+        .calc-or-block {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 32px 24px;
+            gap: 0;
+        }
+        .calc-arrows {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .arrow-btn {
+            width: 44px; height: 44px;
+            border: 2px solid var(--ink);
+            background: none; border-radius: 50%;
+            font-size: 18px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: all .13s; font-weight: 900;
+        }
+        .arrow-btn:hover  { background: var(--ink); color: #fff; }
+        .arrow-btn:active { transform: scale(.9); }
+        .arrow-btn:disabled { opacity: .25; pointer-events: none; }
+        .or-badge {
+            font-size: 12px; font-weight: 800; text-transform: uppercase;
+            letter-spacing: .12em; color: var(--muted);
+            padding: 0 12px;
+        }
+
+        .calc-result-block {
+            text-align: center;
+            padding: 0 24px 32px;
+        }
+        .calc-count {
+            font-family: var(--ff-h);
+            font-size: 52px; font-weight: 900;
+            line-height: 1;
+            color: var(--ink);
+        }
+        .calc-expense-name {
+            font-size: 16px; font-weight: 700;
+            color: var(--muted);
+            margin-top: 6px;
+        }
+        .calc-all {
+            margin: 0 24px;
+            border-top: 1.5px solid var(--divider);
+            padding-top: 16px;
+        }
+        .calc-all-title {
+            font-size: 10px; font-weight: 800;
+            text-transform: uppercase; letter-spacing: .08em;
+            color: var(--muted); margin-bottom: 10px;
+        }
+        .calc-equiv-row {
+            display: flex; align-items: center; gap: 12px;
+            padding: 10px 0;
+            border-bottom: 1px solid var(--divider);
+        }
+        .calc-equiv-row:last-child { border-bottom: none; }
+        .calc-equiv-count {
+            font-family: var(--ff-h); font-size: 20px; font-weight: 900;
+            min-width: 56px; color: var(--ink);
+        }
+        .calc-equiv-count.best { color: var(--orange); }
+        .calc-equiv-name { flex: 1; font-size: 14px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .calc-equiv-price { font-size: 12px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+        .calc-no-expense {
+            padding: 40px 24px;
+            text-align: center;
+            font-size: 14px; color: var(--muted); font-weight: 700;
+        }
+        .calc-recount-btn {
+            margin: 20px 24px;
+            padding: 14px;
+            background: none;
+            border: 2px solid var(--ink);
+            font-family: var(--ff-h); font-size: 12px; font-weight: 900;
+            letter-spacing: .05em; cursor: pointer;
+            transition: all .13s; width: calc(100% - 48px);
+        }
+        .calc-recount-btn:hover { background: var(--ink); color: #fff; }
+
+        /* ── ADD MODAL ── */
         .modal-overlay {
-            position: fixed; inset: 0; background: rgba(26,26,26,.48);
-            z-index: 500; display: flex; align-items: center; justify-content: center;
-            padding: 20px; backdrop-filter: blur(3px);
+            position: fixed; inset: 0;
+            background: rgba(28,25,23,.5);
+            z-index: 400;
+            display: flex; align-items: flex-end;
+            backdrop-filter: blur(2px);
         }
-        .modal {
-            background: var(--surface); border: var(--border); border-radius: 16px;
-            padding: 28px; width: 100%; max-width: 420px;
-            box-shadow: 8px 8px 0 var(--ink); animation: popIn .2s cubic-bezier(.34,1.56,.64,1);
+        .modal-sheet {
+            background: var(--white);
+            width: 100%; max-width: 420px;
+            margin: 0 auto;
+            padding: 28px 24px 36px;
+            animation: slideUp .22s cubic-bezier(.34,1.56,.64,1);
         }
-        @keyframes popIn {
-            from { opacity:0; transform:scale(.93) translateY(12px); }
-            to   { opacity:1; transform:scale(1)   translateY(0);    }
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to   { transform: translateY(0);    }
         }
         .modal-head {
-            display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px;
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 24px;
         }
-        .modal-head h3 { font-family: var(--ff-head); font-size: 20px; }
-        .modal-close {
-            width: 32px; height: 32px; border: var(--border); border-radius: 6px;
-            background: transparent; font-size: 18px; line-height: 1;
-            display: flex; align-items: center; justify-content: center; transition: all .13s;
+        .modal-head h3 {
+            font-family: var(--ff-h); font-size: 16px; font-weight: 900;
         }
-        .modal-close:hover { background: var(--err); color: #fff; border-color: var(--err); }
-        .modal-form { display: flex; flex-direction: column; gap: 16px; }
-        .modal-form .btn { margin-top: 4px; }
+        .modal-close-btn {
+            background: none; border: 2px solid var(--divider);
+            width: 32px; height: 32px;
+            font-size: 16px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: all .12s; color: var(--muted);
+        }
+        .modal-close-btn:hover { border-color: var(--red); color: var(--red); }
+        .modal-form { display: flex; flex-direction: column; gap: 22px; }
+        .modal-price-row { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: end; }
+        .f-select {
+            padding: 12px 0;
+            border: none; border-bottom: 2px solid var(--divider);
+            background: transparent;
+            font-family: var(--ff-b); font-size: 16px; color: var(--ink);
+            outline: none; cursor: pointer; min-width: 80px;
+        }
+        .f-select:focus { border-bottom-color: var(--orange); }
 
-        /* ── SPINNER ─────────────────────────────────────────── */
+        /* spinner */
         .spin {
-            display: inline-block; width: 16px; height: 16px;
-            border: 3px solid rgba(255,255,255,.35); border-top-color: #fff;
-            border-radius: 50%; animation: rot .7s linear infinite; vertical-align: middle;
+            display: inline-block; width: 14px; height: 14px;
+            border: 2px solid rgba(255,255,255,.3); border-top-color: #fff;
+            border-radius: 50%; animation: rot .6s linear infinite;
+            vertical-align: middle;
         }
         @keyframes rot { to { transform: rotate(360deg); } }
-
-        /* ── RESPONSIVE ──────────────────────────────────────── */
-        @media (max-width: 480px) {
-            .auth-card  { padding: 28px 18px; }
-            .modal      { padding: 22px 18px; }
-            .field-row  { grid-template-columns: 1fr; }
-            .wish-head  { flex-direction: column; gap: 4px; }
-        }
     </style>
 </head>
 <body>
+<div id="shell">
 
-<!-- Toast -->
-<div id="toast"></div>
+    <!-- Toast -->
+    <div id="toast"></div>
 
-<!-- ═══════════════════════════════════════════════════════
-     AUTH VIEW
-════════════════════════════════════════════════════════ -->
-<div id="auth-view">
-    <div class="auth-card">
-        <div class="auth-logo">Могу<br>Позволить</div>
+    <!-- ══════════════════════════════════════
+         AUTH
+    ══════════════════════════════════════ -->
+    <div id="auth-screen" class="screen">
+        <div class="auth-logo">Могу<br><span>Позволить</span></div>
+        <div class="auth-subtitle">Сколько онигири стоит твоя мечта?</div>
 
         <div class="auth-tabs">
-            <button class="tab-btn active" data-tab="login">Войти</button>
-            <button class="tab-btn"        data-tab="register">Регистрация</button>
+            <button class="auth-tab active" data-tab="login">Войти</button>
+            <button class="auth-tab"        data-tab="reg">Регистрация</button>
         </div>
 
-        <!-- Login -->
         <form id="login-form" class="auth-form">
-            <div class="field">
-                <label>Email</label>
-                <input type="email" name="email" required autocomplete="email" placeholder="you@example.com">
+            <div>
+                <label class="f-label">Email</label>
+                <input class="f-input" type="email" name="email" required autocomplete="email" placeholder="you@example.com">
             </div>
-            <div class="field">
-                <label>Пароль</label>
-                <input type="password" name="password" required minlength="8" autocomplete="current-password" placeholder="Минимум 8 символов">
+            <div>
+                <label class="f-label">Пароль</label>
+                <input class="f-input" type="password" name="password" required minlength="8" autocomplete="current-password" placeholder="Минимум 8 символов">
             </div>
-            <button type="submit" class="btn" id="login-btn">Войти</button>
+            <button type="submit" class="btn-main" id="login-btn">Войти</button>
         </form>
 
-        <!-- Register -->
-        <form id="register-form" class="auth-form hidden">
-            <div class="field-row">
-                <div class="field">
-                    <label>Имя</label>
-                    <input type="text" name="firstName" required autocomplete="given-name" placeholder="Иван">
+        <form id="reg-form" class="auth-form hidden">
+            <div class="f-row">
+                <div>
+                    <label class="f-label">Имя</label>
+                    <input class="f-input" type="text" name="firstName" required autocomplete="given-name" placeholder="Иван">
                 </div>
-                <div class="field">
-                    <label>Фамилия</label>
-                    <input type="text" name="secondName" required autocomplete="family-name" placeholder="Иванов">
-                </div>
-            </div>
-            <div class="field">
-                <label>Email</label>
-                <input type="email" name="email" required autocomplete="email" placeholder="you@example.com">
-            </div>
-            <div class="field">
-                <label>Пароль</label>
-                <input type="password" name="password" required minlength="8" autocomplete="new-password" placeholder="Минимум 8 символов">
-            </div>
-            <button type="submit" class="btn" id="register-btn">Создать аккаунт</button>
-        </form>
-    </div>
-</div>
-
-<!-- ═══════════════════════════════════════════════════════
-     APP VIEW
-════════════════════════════════════════════════════════ -->
-<div id="app-view" class="hidden">
-
-    <header class="app-header">
-        <div class="app-logo">Могу Позволить</div>
-        <div class="header-right">
-            <span class="header-name" id="header-name"></span>
-            <button class="btn-ghost btn" id="logout-btn">Выйти</button>
-        </div>
-    </header>
-
-    <nav class="app-nav">
-        <button class="nav-btn active" data-view="expenses">💸 Траты</button>
-        <button class="nav-btn"        data-view="wishes">🎯 Цели</button>
-        <button class="nav-btn"        data-view="calculate">⚡ Расчёт</button>
-    </nav>
-
-    <!-- Expenses -->
-    <section id="expenses-view">
-        <div class="view-header">
-            <h2>Регулярные траты</h2>
-            <button class="btn btn-accent" id="add-expense-btn">+ Добавить</button>
-        </div>
-        <div id="expenses-list"></div>
-        <div id="expenses-pg" class="pagination"></div>
-    </section>
-
-    <!-- Wishes -->
-    <section id="wishes-view" class="hidden">
-        <div class="view-header">
-            <h2>Цели и желания</h2>
-            <button class="btn btn-accent" id="add-wish-btn">+ Добавить</button>
-        </div>
-        <div id="wishes-list"></div>
-        <div id="wishes-pg" class="pagination"></div>
-    </section>
-
-    <!-- Calculate -->
-    <section id="calculate-view" class="hidden">
-        <div class="view-header">
-            <h2>Сколько трат стоит цель?</h2>
-        </div>
-        <div class="calc-controls">
-            <label>Валюта базы:</label>
-            <select id="calc-base"></select>
-            <button class="btn btn-accent" id="calc-go-btn">Пересчитать</button>
-        </div>
-        <div id="calc-result"></div>
-    </section>
-
-</div>
-
-<!-- ═══════════════════════════════════════════════════════
-     MODAL — добавление траты/цели
-════════════════════════════════════════════════════════ -->
-<div id="modal-wrap" class="modal-overlay hidden">
-    <div class="modal">
-        <div class="modal-head">
-            <h3 id="modal-title">Добавить</h3>
-            <button class="modal-close" id="modal-x" type="button" aria-label="Закрыть">✕</button>
-        </div>
-        <form id="item-form" class="modal-form">
-            <div class="field">
-                <label>Название</label>
-                <input type="text" name="title" required maxlength="120" placeholder="Например: Кофе в Шоколаднице">
-            </div>
-            <div class="field-row">
-                <div class="field">
-                    <label>Цена</label>
-                    <input type="number" name="price" required min="0.01" step="0.01" placeholder="0.00">
-                </div>
-                <div class="field">
-                    <label>Валюта</label>
-                    <select name="currency" id="item-currency"></select>
+                <div>
+                    <label class="f-label">Фамилия</label>
+                    <input class="f-input" type="text" name="secondName" required autocomplete="family-name" placeholder="Иванов">
                 </div>
             </div>
-            <button type="submit" class="btn" id="item-submit">Сохранить</button>
+            <div>
+                <label class="f-label">Email</label>
+                <input class="f-input" type="email" name="email" required autocomplete="email" placeholder="you@example.com">
+            </div>
+            <div>
+                <label class="f-label">Пароль</label>
+                <input class="f-input" type="password" name="password" required minlength="8" autocomplete="new-password" placeholder="Минимум 8 символов">
+            </div>
+            <button type="submit" class="btn-main" id="reg-btn">Создать аккаунт</button>
         </form>
     </div>
-</div>
 
-<script>
-    /* ════════════════════════════════════════════════════════
-       CONFIG
-    ════════════════════════════════════════════════════════ */
-    const API   = '/api';
-    const PG_SZ = 10;          // items per page
-    const LS    = localStorage; // shorthand
+    <!-- ══════════════════════════════════════
+         HOME
+    ══════════════════════════════════════ -->
+    <div id="home-screen" class="screen hidden">
+        <div class="home-title-area">
+            <div class="home-logo">Могу <span>Позволить</span></div>
+            <div class="home-user" id="home-user"></div>
+        </div>
 
-    /* ════════════════════════════════════════════════════════
-       STATE
-    ════════════════════════════════════════════════════════ */
-    const S = {
-        token:     LS.getItem('mp_token'),
-        userId:    LS.getItem('mp_userId'),
-        firstName: LS.getItem('mp_firstName') || '',
-        currencies:    [],
-        expPage: 1, expTotal: 0,
-        wshPage: 1, wshTotal: 0,
-        addType: null,   // 'expense' | 'wish'
-    };
+        <div class="goal-label">Цель сейчас:</div>
+        <div class="goal-name" id="home-goal-name">—</div>
 
-    /* ════════════════════════════════════════════════════════
-       API HELPER
-    ════════════════════════════════════════════════════════ */
-    async function api(method, path, body) {
-        const h = { 'Content-Type': 'application/json' };
-        if (S.token) h['Authorization'] = `Bearer ${S.token}`;
+        <div class="orange-block" id="home-orange">
+            <div class="ob-empty">Добавьте цель и трату</div>
+        </div>
 
-        let res;
-        try {
-            res = await fetch(API + path, {
-                method,
-                headers: h,
-                body: body !== undefined ? JSON.stringify(body) : undefined,
-            });
-        } catch {
-            throw new Error('Нет соединения с сервером');
+        <div class="fav-row" id="home-fav" style="display:none">
+            <span class="fav-label">Любимая трата:</span>
+            <span class="fav-name" id="home-fav-name"></span>
+        </div>
+
+        <div class="divrow"></div>
+
+        <div class="nav-row divrow" id="btn-go-goals">
+            <span class="nav-row-label">Добавить цели</span>
+            <button class="dot dot-red"    aria-label="Цели"></button>
+        </div>
+        <div class="nav-row divrow" id="btn-go-expenses">
+            <span class="nav-row-label">Добавить траты</span>
+            <button class="dot dot-green"  aria-label="Траты"></button>
+        </div>
+        <div class="nav-row divrow" id="btn-go-calc">
+            <span class="nav-row-label">Посчитать всё</span>
+            <button class="dot dot-purple" aria-label="Расчёт"></button>
+        </div>
+
+        <div class="calc-btn-wrap">
+            <button class="btn-stamp" id="home-calc-btn">Посчитать</button>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         GOALS SCREEN
+    ══════════════════════════════════════ -->
+    <div id="goals-screen" class="screen hidden">
+        <div class="screen-top">
+            <div style="display:flex;align-items:center;gap:12px">
+                <button class="dot dot-red" style="pointer-events:none" aria-hidden></button>
+                <h1>Цели</h1>
+            </div>
+            <button class="dot dot-back" id="goals-back" title="Назад" aria-label="Назад" style="font-size:12px;color:#fff;display:flex;align-items:center;justify-content:center">←</button>
+        </div>
+        <div class="list-screen">
+            <div class="list-scroll" id="goals-list"></div>
+            <div class="add-row" id="goals-add-btn">
+                <span class="add-plus">+</span>
+                <span>Добавить цель</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         EXPENSES SCREEN
+    ══════════════════════════════════════ -->
+    <div id="expenses-screen" class="screen hidden">
+        <div class="screen-top">
+            <div style="display:flex;align-items:center;gap:12px">
+                <button class="dot dot-green" style="pointer-events:none" aria-hidden></button>
+                <h1>Любимые траты</h1>
+            </div>
+            <button class="dot dot-back" id="expenses-back" aria-label="Назад" style="font-size:12px;color:#fff;display:flex;align-items:center;justify-content:center">←</button>
+        </div>
+        <div class="list-screen">
+            <div class="list-scroll" id="expenses-list"></div>
+            <div class="add-row" id="expenses-add-btn">
+                <span class="add-plus">+</span>
+                <span>Добавить трату</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         CALCULATE SCREEN
+    ══════════════════════════════════════ -->
+    <div id="calc-screen" class="screen hidden">
+        <div class="screen-top">
+            <div style="display:flex;align-items:center;gap:12px">
+                <button class="dot dot-purple" style="pointer-events:none" aria-hidden></button>
+                <h1>Расчёт</h1>
+            </div>
+            <button class="dot dot-back" id="calc-back" aria-label="Назад" style="font-size:12px;color:#fff;display:flex;align-items:center;justify-content:center">←</button>
+        </div>
+        <div class="calc-screen">
+            <!-- wish navigation -->
+            <div class="calc-wish-nav">
+                <div class="calc-wish-names" id="calc-wish-names">
+                    <span class="calc-wish-dimmed">Загружаю...</span>
+                </div>
+            </div>
+
+            <!-- arrows + or -->
+            <div class="calc-or-block">
+                <div class="calc-arrows">
+                    <button class="arrow-btn" id="calc-prev" aria-label="Предыдущая цель">←</button>
+                    <span class="or-badge">или</span>
+                    <button class="arrow-btn" id="calc-next" aria-label="Следующая цель">→</button>
+                </div>
+            </div>
+
+            <!-- result -->
+            <div class="calc-result-block" id="calc-result"></div>
+
+            <!-- all equivalents -->
+            <div class="calc-all" id="calc-all"></div>
+
+            <button class="calc-recount-btn" id="calc-recount">↻ Пересчитать</button>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         ADD MODAL (bottom sheet)
+    ══════════════════════════════════════ -->
+    <div id="modal" class="modal-overlay hidden">
+        <div class="modal-sheet">
+            <div class="modal-head">
+                <h3 id="modal-title">Добавить</h3>
+                <button class="modal-close-btn" id="modal-close">✕</button>
+            </div>
+            <form id="add-form" class="modal-form">
+                <div>
+                    <label class="f-label">Название</label>
+                    <input class="f-input" type="text" name="title" required maxlength="120"
+                           placeholder="Например: Онигири">
+                </div>
+                <div class="modal-price-row">
+                    <div>
+                        <label class="f-label">Цена</label>
+                        <input class="f-input" type="number" name="price" required
+                               min="0.01" step="0.01" placeholder="0.00">
+                    </div>
+                    <div>
+                        <label class="f-label">Валюта</label>
+                        <select class="f-select" name="currency" id="modal-currency"></select>
+                    </div>
+                </div>
+                <button type="submit" class="btn-main" id="add-submit">Сохранить</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         LOGOUT (fixed bottom)
+    ══════════════════════════════════════ -->
+
+    <script>
+        /* ═══════════════════════════════════════════
+           STATE
+        ═══════════════════════════════════════════ */
+        const S = {
+            token:      ls('mp_token'),
+            userId:     ls('mp_userId'),
+            firstName:  ls('mp_firstName') || '',
+
+            currencies: [],
+            wishes:     [],   // all wishes from server
+            expenses:   [],   // all expenses from server
+            calcData:   null, // CalculateResult
+            calcIdx:    0,    // active wish index in calc screen
+            addType:    null, // 'wish' | 'expense'
+            activeWishId: ls('mp_activeWish') || null,
+        };
+
+        /* ═══════════════════════════════════════════
+           UTILS
+        ═══════════════════════════════════════════ */
+        function ls(k)       { return localStorage.getItem(k); }
+        function lsSet(k,v)  { if (v==null) localStorage.removeItem(k); else localStorage.setItem(k, v); }
+        function $(id)       { return document.getElementById(id); }
+        function esc(s)      { return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+        const SYM = { RUB:'₽', USD:'$', EUR:'€', GBP:'£', CNY:'¥', JPY:'¥' };
+        function fmt(n, cur) {
+            const s = SYM[cur] || cur;
+            const f = (+n).toLocaleString('ru-RU', { minimumFractionDigits:0, maximumFractionDigits:2 });
+            return SYM[cur] ? `${f}\u202F${s}` : `${f} ${s}`;
+        }
+        function fmtDate(ts) {
+            if (!ts) return '';
+            return new Date(ts*1000).toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
         }
 
-        // Unauthorised mid-session → kick out
-        if (res.status === 401) {
+        let _tid;
+        function toast(msg, cls='') {
+            const el = $('toast');
+            el.textContent = msg;
+            el.className = 'show ' + cls;
+            clearTimeout(_tid);
+            _tid = setTimeout(() => el.className = '', 3000);
+        }
+
+        /* ═══════════════════════════════════════════
+           API
+        ═══════════════════════════════════════════ */
+        async function api(method, path, body) {
+            const headers = { 'Content-Type': 'application/json' };
+            if (S.token) headers['Authorization'] = `Bearer ${S.token}`;
+            let res;
+            try {
+                res = await fetch('/api' + path, {
+                    method,
+                    headers,
+                    body: body !== undefined ? JSON.stringify(body) : undefined,
+                });
+            } catch { throw new Error('Нет соединения с сервером'); }
+
+            if (res.status === 401) { doLogout(); throw new Error('Сессия истекла'); }
+            if (res.status === 204) return null;
+
+            let data;
+            try { data = await res.json(); } catch { data = null; }
+            if (!res.ok) throw new Error((data?.error) || `Ошибка ${res.status}`);
+            return data;
+        }
+
+        /* ═══════════════════════════════════════════
+           SESSION
+        ═══════════════════════════════════════════ */
+        function saveSession(token, userId, firstName) {
+            S.token = token; S.userId = userId; S.firstName = firstName;
+            lsSet('mp_token', token); lsSet('mp_userId', userId); lsSet('mp_firstName', firstName);
+        }
+        function clearSession() {
+            S.token = S.userId = S.firstName = null;
+            ['mp_token','mp_userId','mp_firstName','mp_activeWish'].forEach(k => lsSet(k, null));
+        }
+
+        /* ═══════════════════════════════════════════
+           AUTH
+        ═══════════════════════════════════════════ */
+        async function doLogin(email, password) {
+            const d = await api('POST', '/login', { email, password });
+            saveSession(d.token, d.user_id, d.first_name || '');
+        }
+        async function doRegister(firstName, secondName, email, password) {
+            await api('POST', '/register', { firstName, secondName, email, password });
+        }
+        function doLogout() {
+            try { api('POST', '/logout'); } catch {}
             clearSession();
-            showAuth();
-            throw new Error('Сессия истекла, войдите снова');
+            show('auth-screen');
         }
 
-        if (res.status === 204) return null;
-
-        let data;
-        try { data = await res.json(); } catch { data = null; }
-
-        if (!res.ok) throw new Error((data && data.error) || `Ошибка ${res.status}`);
-        return data;
-    }
-
-    /* ════════════════════════════════════════════════════════
-       TOAST
-    ════════════════════════════════════════════════════════ */
-    let _tid;
-    function toast(msg, cls = '') {
-        const el = $('toast');
-        el.textContent = msg;
-        el.className = 'show ' + cls;
-        clearTimeout(_tid);
-        _tid = setTimeout(() => (el.className = ''), 3200);
-    }
-
-    /* ════════════════════════════════════════════════════════
-       SESSION HELPERS
-    ════════════════════════════════════════════════════════ */
-    function saveSession(token, userId, firstName) {
-        S.token = token; S.userId = userId; S.firstName = firstName;
-        LS.setItem('mp_token', token);
-        LS.setItem('mp_userId', userId);
-        LS.setItem('mp_firstName', firstName);
-    }
-
-    function clearSession() {
-        S.token = S.userId = S.firstName = null;
-        ['mp_token','mp_userId','mp_firstName'].forEach(k => LS.removeItem(k));
-    }
-
-    /* ════════════════════════════════════════════════════════
-       AUTH
-    ════════════════════════════════════════════════════════ */
-    async function doLogin(email, password) {
-        const d = await api('POST', '/login', { email, password });
-        saveSession(d.token, d.user_id, d.first_name || '');
-    }
-
-    async function doRegister(firstName, secondName, email, password) {
-        await api('POST', '/register', { firstName, secondName, email, password });
-    }
-
-    async function doLogout() {
-        try { await api('POST', '/logout'); } catch {}
-        clearSession();
-        showAuth();
-    }
-
-    /* ════════════════════════════════════════════════════════
-       CURRENCIES
-    ════════════════════════════════════════════════════════ */
-    async function loadCurrencies() {
-        try {
-            const d = await api('GET', '/currencies?base=RUB');
-            S.currencies = Array.isArray(d.currencies) && d.currencies.length ? d.currencies : ['RUB','USD','EUR'];
-        } catch {
-            S.currencies = ['RUB', 'USD', 'EUR'];
+        /* ═══════════════════════════════════════════
+           CURRENCIES
+        ═══════════════════════════════════════════ */
+        async function loadCurrencies() {
+            try {
+                const d = await api('GET', '/currencies?base=RUB');
+                S.currencies = d.currencies?.length ? d.currencies : ['RUB','USD','EUR'];
+            } catch { S.currencies = ['RUB','USD','EUR']; }
+            const opts = S.currencies.map(c=>`<option value="${c}">${c}</option>`).join('');
+            $('modal-currency').innerHTML = opts;
         }
-        fillCurrencySelects();
-    }
 
-    function fillCurrencySelects() {
-        const opts = S.currencies.map(c => `<option value="${c}">${c}</option>`).join('');
-        $('item-currency').innerHTML = opts;
-        $('calc-base').innerHTML     = opts;
-    }
-
-    /* ════════════════════════════════════════════════════════
-       EXPENSES
-    ════════════════════════════════════════════════════════ */
-    async function loadExpenses(page = 1) {
-        const el = $('expenses-list');
-        el.innerHTML = '<div class="loading">Загружаю...</div>';
-        try {
-            const d = await api('GET',
-                `/users/${S.userId}/expenses?page=${page}&pageSize=${PG_SZ}&sort=date&dir=desc&base=RUB`
-            );
-            S.expPage = page; S.expTotal = d.total;
-            renderList(el, d.items, 'expense');
-            renderPg('expenses-pg', page, d.total, 'exp');
-        } catch (e) {
-            el.innerHTML = errBlock(e.message);
+        /* ═══════════════════════════════════════════
+           WISHES
+        ═══════════════════════════════════════════ */
+        async function loadWishes() {
+            const d = await api('GET', `/users/${S.userId}/wishes?pageSize=100&sort=date&dir=desc&base=RUB`);
+            S.wishes = d.items || [];
+            // Установить активную цель: если сохранена и ещё есть — оставить, иначе первая
+            if (!S.wishes.find(w => w.id === S.activeWishId) && S.wishes.length) {
+                S.activeWishId = S.wishes[0].id;
+                lsSet('mp_activeWish', S.activeWishId);
+            }
         }
-    }
 
-    async function addExpense(title, price, currency) {
-        await api('POST', `/users/${S.userId}/expenses`, { title, price, currency });
-        loadExpenses(1);
-    }
-
-    async function delExpense(id) {
-        await api('DELETE', `/users/${S.userId}/expenses/${id}`);
-        loadExpenses(S.expPage);
-    }
-
-    /* ════════════════════════════════════════════════════════
-       WISHES
-    ════════════════════════════════════════════════════════ */
-    async function loadWishes(page = 1) {
-        const el = $('wishes-list');
-        el.innerHTML = '<div class="loading">Загружаю...</div>';
-        try {
-            const d = await api('GET',
-                `/users/${S.userId}/wishes?page=${page}&pageSize=${PG_SZ}&sort=date&dir=desc&base=RUB`
-            );
-            S.wshPage = page; S.wshTotal = d.total;
-            renderList(el, d.items, 'wish');
-            renderPg('wishes-pg', page, d.total, 'wsh');
-        } catch (e) {
-            el.innerHTML = errBlock(e.message);
+        async function addWish(title, price, currency) {
+            await api('POST', `/users/${S.userId}/wishes`, { title, price, currency });
+            await loadWishes();
         }
-    }
-
-    async function addWish(title, price, currency) {
-        await api('POST', `/users/${S.userId}/wishes`, { title, price, currency });
-        loadWishes(1);
-    }
-
-    async function delWish(id) {
-        await api('DELETE', `/users/${S.userId}/wishes/${id}`);
-        loadWishes(S.wshPage);
-    }
-
-    /* ════════════════════════════════════════════════════════
-       CALCULATE
-    ════════════════════════════════════════════════════════ */
-    async function loadCalc() {
-        const el = $('calc-result');
-        const base = $('calc-base').value || 'RUB';
-        el.innerHTML = '<div class="loading">Считаю...</div>';
-        try {
-            const d = await api('GET', `/users/${S.userId}/calculate?base=${base}&pageSize=50`);
-            renderCalc(el, d);
-        } catch (e) {
-            el.innerHTML = errBlock(e.message);
+        async function delWish(id) {
+            await api('DELETE', `/users/${S.userId}/wishes/${id}`);
+            if (S.activeWishId === id) {
+                S.activeWishId = S.wishes.find(w => w.id !== id)?.id || null;
+                lsSet('mp_activeWish', S.activeWishId);
+            }
+            await loadWishes();
         }
-    }
 
-    /* ════════════════════════════════════════════════════════
-       RENDER HELPERS
-    ════════════════════════════════════════════════════════ */
-    function renderList(container, items, type) {
-        if (!items || !items.length) {
-            container.innerHTML = `
-      <div class="empty">
-        <div class="empty-icon">${type === 'expense' ? '💸' : '🎯'}</div>
-        <p>${type === 'expense' ? 'Трат пока нет — добавьте первую!' : 'Целей пока нет — добавьте первую!'}</p>
-      </div>`;
-            return;
+        /* ═══════════════════════════════════════════
+           EXPENSES
+        ═══════════════════════════════════════════ */
+        async function loadExpenses() {
+            const d = await api('GET', `/users/${S.userId}/expenses?pageSize=100&sort=date&dir=desc&base=RUB`);
+            S.expenses = d.items || [];
         }
-        container.innerHTML = items.map(it => {
-            const showBase = it.currency !== 'RUB' && it.price_base != null;
-            return `
-    <div class="item-card">
-      <div class="item-info">
-        <div class="item-title">${esc(it.title)}</div>
-        <div class="item-date">${fmtDate(it.created_at)}</div>
-      </div>
-      <div class="item-prices">
-        <div class="item-price">${fmtAmt(it.price, it.currency)}</div>
-        ${showBase ? `<div class="item-price-base">≈ ${fmtAmt(it.price_base, 'RUB')}</div>` : ''}
-      </div>
-      <button class="btn-sm" onclick="confirmDel('${type}','${it.id}')">✕</button>
+        async function addExpense(title, price, currency) {
+            await api('POST', `/users/${S.userId}/expenses`, { title, price, currency });
+            await loadExpenses();
+        }
+        async function delExpense(id) {
+            await api('DELETE', `/users/${S.userId}/expenses/${id}`);
+            await loadExpenses();
+        }
+
+        /* ═══════════════════════════════════════════
+           CALCULATE
+        ═══════════════════════════════════════════ */
+        async function loadCalc() {
+            const d = await api('GET', `/users/${S.userId}/calculate?pageSize=100&base=RUB`);
+            S.calcData = d;
+            // Синхронизируем calcIdx с activeWishId
+            if (d.wishes?.length) {
+                const idx = d.wishes.findIndex(w => {
+                    // API возвращает wish_title, а не id — найдём по title
+                    const aw = S.wishes.find(ww => ww.id === S.activeWishId);
+                    return aw && w.wish_title === aw.title;
+                });
+                S.calcIdx = idx >= 0 ? idx : 0;
+            }
+        }
+
+        /* ═══════════════════════════════════════════
+           HOME SCREEN
+        ═══════════════════════════════════════════ */
+        function renderHome() {
+            $('home-user').textContent = S.firstName ? `Привет, ${S.firstName}` : '';
+
+            const activeWish = S.wishes.find(w => w.id === S.activeWishId);
+
+            // Название цели
+            const gnEl = $('home-goal-name');
+            if (activeWish) {
+                gnEl.textContent = activeWish.title;
+                gnEl.className = 'goal-name';
+            } else {
+                gnEl.textContent = S.wishes.length ? 'Выберите цель в разделе «Цели»' : 'Пока нет целей';
+                gnEl.className = 'goal-name empty';
+            }
+
+            // Оранжевый блок — из calcData
+            const ob = $('home-orange');
+            const favEl = $('home-fav');
+
+            if (activeWish && S.calcData?.wishes?.length) {
+                const calcWish = S.calcData.wishes.find(w => w.wish_title === activeWish.title);
+                const best = calcWish?.equivalents?.find(e => e.is_best);
+                const anyEquiv = calcWish?.equivalents?.find(e => e.count > 0);
+                const picked = best || anyEquiv;
+
+                ob.innerHTML = `
+      <div class="ob-price">${fmt(activeWish.price_base ?? activeWish.price, 'RUB')}</div>
+      ${picked
+                    ? `<div class="ob-or">— или —</div>
+           <div class="ob-equiv">${picked.count.toLocaleString('ru-RU')} ${esc(picked.expense_title)}</div>`
+                    : `<div class="ob-or" style="padding-top:0">Добавьте траты для расчёта</div>`
+                }`;
+
+                if (picked) {
+                    $('home-fav-name').textContent = picked.expense_title;
+                    favEl.style.display = 'flex';
+                } else {
+                    favEl.style.display = 'none';
+                }
+            } else if (activeWish) {
+                ob.innerHTML = `<div class="ob-price">${fmt(activeWish.price, activeWish.currency)}</div>
+      <div class="ob-or">— или —</div>
+      <div class="ob-or" style="padding-top:0">Добавьте траты</div>`;
+                favEl.style.display = 'none';
+            } else {
+                ob.innerHTML = '<div class="ob-empty">Добавьте цель и трату, чтобы увидеть расчёт</div>';
+                favEl.style.display = 'none';
+            }
+        }
+
+        /* ═══════════════════════════════════════════
+           GOALS SCREEN
+        ═══════════════════════════════════════════ */
+        function renderGoals() {
+            const el = $('goals-list');
+            if (!S.wishes.length) {
+                el.innerHTML = `<div class="list-empty">
+      <div class="list-empty-icon">🎯</div>
+      <p>Целей пока нет.<br>Добавьте первую!</p>
     </div>`;
-        }).join('');
-    }
-
-    function renderPg(cid, page, total, prefix) {
-        const el = $(cid);
-        const pages = Math.ceil(total / PG_SZ);
-        if (pages <= 1) { el.innerHTML = ''; return; }
-        const fn = prefix === 'exp' ? 'loadExpenses' : 'loadWishes';
-        el.innerHTML = `
-    <button class="pg-btn" onclick="${fn}(${page-1})" ${page<=1?'disabled':''}>← Назад</button>
-    <span class="pg-info">${page} / ${pages}</span>
-    <button class="pg-btn" onclick="${fn}(${page+1})" ${page>=pages?'disabled':''}>Вперёд →</button>`;
-    }
-
-    function renderCalc(container, d) {
-        if (!d.wishes || !d.wishes.length) {
-            container.innerHTML = `
-      <div class="empty">
-        <div class="empty-icon">🧮</div>
-        <p>Добавьте цели и траты, чтобы увидеть расчёт</p>
-      </div>`;
-            return;
+                return;
+            }
+            el.innerHTML = S.wishes.map(w => {
+                const isActive = w.id === S.activeWishId;
+                return `
+    <div class="list-item" onclick="setActiveWish('${w.id}')">
+      <div class="li-info">
+        <div class="li-name${isActive ? ' active-goal' : ''}">${esc(w.title)}</div>
+        <div class="li-date">${fmtDate(w.created_at)}</div>
+      </div>
+      <div class="li-right">
+        <span class="li-price">${fmt(w.price, w.currency)}</span>
+        ${isActive ? '<div class="active-badge"></div>' : ''}
+        <button class="del-btn" onclick="event.stopPropagation();confirmDelWish('${w.id}')">✕</button>
+      </div>
+    </div>`;
+            }).join('');
         }
 
-        container.innerHTML = d.wishes.map(w => {
-            const eq = (w.equivalents || []).filter(e => e.count > 0);
-            const eqHtml = eq.length
-                ? eq.map(e => `
-          <div class="equiv-row${e.is_best ? ' best' : ''}">
-            <div class="equiv-count">${e.count.toLocaleString('ru-RU')}</div>
-            <div class="equiv-name">${esc(e.expense_title)}</div>
-            <div class="equiv-unit">${fmtAmt(e.expense_price, e.expense_currency)}</div>
-            ${e.is_best ? '<span class="best-badge">★ топ</span>' : ''}
-          </div>`).join('')
-                : `<div class="no-equiv">Нет данных по тратам для сравнения</div>`;
+        function setActiveWish(id) {
+            S.activeWishId = id;
+            lsSet('mp_activeWish', id);
+            renderGoals();
+            toast('Цель выбрана', 'ok');
+        }
 
-            return `
-      <div class="wish-card">
-        <div class="wish-head">
-          <div class="wish-name">${esc(w.wish_title)}</div>
-          <div class="wish-price">${fmtAmt(w.wish_price_base, d.base_currency)}</div>
-        </div>
-        <div class="wish-body">
-          ${eq.length ? '<div class="equiv-header">Это равно</div>' : ''}
-          <div class="equiv-list">${eqHtml}</div>
-        </div>
-      </div>`;
-        }).join('');
-    }
+        async function confirmDelWish(id) {
+            if (!confirm('Удалить цель?')) return;
+            try {
+                await delWish(id);
+                renderGoals();
+                renderHome();
+                toast('Цель удалена', 'ok');
+            } catch(e) { toast(e.message, 'err'); }
+        }
 
-    function errBlock(msg) {
-        return `<div class="empty"><p>⚠️ ${esc(msg)}</p></div>`;
-    }
+        /* ═══════════════════════════════════════════
+           EXPENSES SCREEN
+        ═══════════════════════════════════════════ */
+        function renderExpenses() {
+            const el = $('expenses-list');
+            if (!S.expenses.length) {
+                el.innerHTML = `<div class="list-empty">
+      <div class="list-empty-icon">💸</div>
+      <p>Трат пока нет.<br>Добавьте первую!</p>
+    </div>`;
+                return;
+            }
+            el.innerHTML = S.expenses.map(e => `
+    <div class="list-item">
+      <div class="li-info">
+        <div class="li-name">${esc(e.title)}</div>
+        <div class="li-date">${fmtDate(e.created_at)}</div>
+      </div>
+      <div class="li-right">
+        <span class="li-price">${fmt(e.price, e.currency)}</span>
+        <button class="del-btn" onclick="confirmDelExpense('${e.id}')">✕</button>
+      </div>
+    </div>`).join('');
+        }
 
-    /* ════════════════════════════════════════════════════════
-       FORMAT UTILS
-    ════════════════════════════════════════════════════════ */
-    const SYM = { RUB:'₽', USD:'$', EUR:'€', GBP:'£', CNY:'¥', JPY:'¥' };
+        async function confirmDelExpense(id) {
+            if (!confirm('Удалить трату?')) return;
+            try {
+                await delExpense(id);
+                renderExpenses();
+                toast('Удалено', 'ok');
+            } catch(e) { toast(e.message, 'err'); }
+        }
 
-    function fmtAmt(n, cur) {
-        const s = SYM[cur] || cur;
-        const f = (+n).toLocaleString('ru-RU', { minimumFractionDigits:0, maximumFractionDigits:2 });
-        return SYM[cur] ? `${f}\u202F${s}` : `${f} ${s}`;
-    }
+        /* ═══════════════════════════════════════════
+           CALCULATE SCREEN
+        ═══════════════════════════════════════════ */
+        function renderCalcScreen() {
+            const wishes = S.calcData?.wishes || [];
+            if (!wishes.length) {
+                $('calc-wish-names').innerHTML = '<span class="calc-wish-dimmed">Нет целей</span>';
+                $('calc-result').innerHTML = '<div class="calc-no-expense">Добавьте цели и траты</div>';
+                $('calc-all').innerHTML = '';
+                $('calc-prev').disabled = true;
+                $('calc-next').disabled = true;
+                return;
+            }
 
-    function fmtDate(ts) {
-        if (!ts) return '';
-        return new Date(ts * 1000).toLocaleDateString('ru-RU', { day:'numeric', month:'short', year:'numeric' });
-    }
+            const idx = Math.max(0, Math.min(S.calcIdx, wishes.length - 1));
+            S.calcIdx = idx;
 
-    function esc(s) {
-        return String(s ?? '')
-            .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-    }
+            // Названия — текущая жирно, остальные рядом
+            const names = wishes.map((w,i) =>
+                i === idx
+                    ? `<span style="font-size:16px">${esc(w.wish_title)}</span>`
+                    : `<span class="calc-wish-dimmed">${esc(w.wish_title)}</span>`
+            ).join(' / ');
+            $('calc-wish-names').innerHTML = names;
 
-    function $(id) { return document.getElementById(id); }
+            $('calc-prev').disabled = idx === 0;
+            $('calc-next').disabled = idx === wishes.length - 1;
 
-    /* ════════════════════════════════════════════════════════
-       DELETE CONFIRM
-    ════════════════════════════════════════════════════════ */
-    async function confirmDel(type, id) {
-        if (!confirm(type === 'expense' ? 'Удалить трату?' : 'Удалить цель?')) return;
-        try {
-            if (type === 'expense') await delExpense(id);
-            else await delWish(id);
-            toast('Удалено', 'ok');
-        } catch (e) { toast(e.message, 'err'); }
-    }
+            const w = wishes[idx];
+            const equivs = (w.equivalents || []).filter(e => e.count > 0);
+            const best = equivs.find(e => e.is_best) || equivs[0];
 
-    /* ════════════════════════════════════════════════════════
-       VIEW SWITCHING
-    ════════════════════════════════════════════════════════ */
-    function showAuth() {
-        $('auth-view').classList.remove('hidden');
-        $('app-view').classList.add('hidden');
-    }
+            // Главный результат
+            if (best) {
+                $('calc-result').innerHTML = `
+      <div class="calc-count">${best.count.toLocaleString('ru-RU')}</div>
+      <div class="calc-expense-name">${esc(best.expense_title)}</div>`;
+            } else {
+                $('calc-result').innerHTML = `<div class="calc-no-expense">Нет данных по тратам</div>`;
+            }
 
-    function showApp() {
-        $('auth-view').classList.add('hidden');
-        $('app-view').classList.remove('hidden');
-        $('header-name').textContent = S.firstName;
-        loadCurrencies();
-        switchView('expenses');
-    }
+            // Все эквиваленты
+            if (equivs.length > 1) {
+                $('calc-all').innerHTML = `
+      <div class="calc-all-title">Все варианты</div>
+      ${equivs.map(e => `
+        <div class="calc-equiv-row">
+          <div class="calc-equiv-count${e.is_best?' best':''}">${e.count.toLocaleString('ru-RU')}</div>
+          <div class="calc-equiv-name">${esc(e.expense_title)}</div>
+          <div class="calc-equiv-price">${fmt(e.expense_price, e.expense_currency)}</div>
+        </div>`).join('')}`;
+            } else {
+                $('calc-all').innerHTML = '';
+            }
+        }
 
-    function switchView(name) {
-        ['expenses','wishes','calculate'].forEach(v => {
-            $(v + '-view').classList.toggle('hidden', v !== name);
+        /* ═══════════════════════════════════════════
+           SCREEN SWITCHING
+        ═══════════════════════════════════════════ */
+        const SCREENS = ['auth-screen','home-screen','goals-screen','expenses-screen','calc-screen'];
+
+        function show(id) {
+            SCREENS.forEach(s => $(s).classList.toggle('hidden', s !== id));
+        }
+
+        async function goHome() {
+            show('home-screen');
+            renderHome();
+        }
+
+        async function goGoals() {
+            show('goals-screen');
+            $('goals-list').innerHTML = '<div class="list-loading">Загружаю...</div>';
+            try { await loadWishes(); renderGoals(); }
+            catch(e) { toast(e.message,'err'); }
+        }
+
+        async function goExpenses() {
+            show('expenses-screen');
+            $('expenses-list').innerHTML = '<div class="list-loading">Загружаю...</div>';
+            try { await loadExpenses(); renderExpenses(); }
+            catch(e) { toast(e.message,'err'); }
+        }
+
+        async function goCalc() {
+            show('calc-screen');
+            $('calc-wish-names').innerHTML = '<span class="calc-wish-dimmed">Считаю...</span>';
+            $('calc-result').innerHTML = '';
+            $('calc-all').innerHTML = '';
+            try {
+                await Promise.all([loadWishes(), loadExpenses()]);
+                await loadCalc();
+                renderCalcScreen();
+            } catch(e) { toast(e.message,'err'); }
+        }
+
+        /* ═══════════════════════════════════════════
+           ADD MODAL
+        ═══════════════════════════════════════════ */
+        function openModal(type) {
+            S.addType = type;
+            $('modal-title').textContent = type === 'wish' ? 'Новая цель' : 'Новая трата';
+            $('add-form').reset();
+            $('modal').classList.remove('hidden');
+            $('add-form').querySelector('[name=title]').focus();
+        }
+        function closeModal() { $('modal').classList.add('hidden'); S.addType = null; }
+
+        /* ═══════════════════════════════════════════
+           APP BOOT
+        ═══════════════════════════════════════════ */
+        async function bootApp() {
+            show('home-screen');
+            $('home-user').textContent = S.firstName ? `Привет, ${S.firstName}` : '';
+            $('home-orange').innerHTML = '<div class="ob-empty">Загружаю...</div>';
+            try {
+                await loadCurrencies();
+                await Promise.all([loadWishes(), loadExpenses()]);
+                if (S.wishes.length && S.expenses.length) await loadCalc();
+                renderHome();
+            } catch(e) {
+                toast(e.message, 'err');
+                renderHome();
+            }
+        }
+
+        /* ═══════════════════════════════════════════
+           EVENT LISTENERS
+        ═══════════════════════════════════════════ */
+
+        // Auth tabs
+        document.querySelectorAll('.auth-tab').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.auth-tab').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                $('login-form').classList.toggle('hidden', btn.dataset.tab !== 'login');
+                $('reg-form').classList.toggle('hidden',   btn.dataset.tab !== 'reg');
+            });
         });
-        document.querySelectorAll('.nav-btn').forEach(b => {
-            b.classList.toggle('active', b.dataset.view === name);
+
+        // Login
+        $('login-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const btn = $('login-btn');
+            const fd  = new FormData(e.target);
+            setLoading(btn, true, 'Войти');
+            try {
+                await doLogin(fd.get('email'), fd.get('password'));
+                await bootApp();
+            } catch(err) { toast(err.message, 'err'); }
+            finally { setLoading(btn, false, 'Войти'); }
         });
-        if (name === 'expenses') loadExpenses(1);
-        if (name === 'wishes')   loadWishes(1);
-        if (name === 'calculate') loadCalc();
-    }
 
-    /* ════════════════════════════════════════════════════════
-       MODAL
-    ════════════════════════════════════════════════════════ */
-    function openModal(type) {
-        S.addType = type;
-        $('modal-title').textContent = type === 'expense' ? 'Новая трата' : 'Новая цель';
-        $('item-form').reset();
-        $('modal-wrap').classList.remove('hidden');
-        $('item-form').querySelector('[name=title]').focus();
-    }
-
-    function closeModal() {
-        $('modal-wrap').classList.add('hidden');
-        S.addType = null;
-    }
-
-    /* ════════════════════════════════════════════════════════
-       EVENT LISTENERS
-    ════════════════════════════════════════════════════════ */
-
-    // Auth tabs
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            const tab = btn.dataset.tab;
-            $('login-form').classList.toggle('hidden', tab !== 'login');
-            $('register-form').classList.toggle('hidden', tab !== 'register');
+        // Register
+        $('reg-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const btn = $('reg-btn');
+            const fd  = new FormData(e.target);
+            setLoading(btn, true, 'Создать аккаунт');
+            try {
+                await doRegister(fd.get('firstName'), fd.get('secondName'), fd.get('email'), fd.get('password'));
+                toast('Аккаунт создан! Войдите.', 'ok');
+                document.querySelector('[data-tab=login]').click();
+                $('login-form').querySelector('[name=email]').value = fd.get('email');
+            } catch(err) { toast(err.message, 'err'); }
+            finally { setLoading(btn, false, 'Создать аккаунт'); }
         });
-    });
 
-    // Login submit
-    $('login-form').addEventListener('submit', async e => {
-        e.preventDefault();
-        const btn = $('login-btn');
-        const fd  = new FormData(e.target);
-        btn.disabled = true;
-        btn.innerHTML = '<span class="spin"></span>';
-        try {
-            await doLogin(fd.get('email'), fd.get('password'));
-            showApp();
-        } catch (err) {
-            toast(err.message, 'err');
-        } finally {
-            btn.disabled = false;
-            btn.textContent = 'Войти';
+        // Home nav
+        $('btn-go-goals').addEventListener('click',    goGoals);
+        $('btn-go-expenses').addEventListener('click', goExpenses);
+        $('btn-go-calc').addEventListener('click',     goCalc);
+        $('home-calc-btn').addEventListener('click',   goCalc);
+
+        // Back buttons
+        $('goals-back').addEventListener('click',    () => { goHome(); });
+        $('expenses-back').addEventListener('click', () => { goHome(); });
+        $('calc-back').addEventListener('click',     () => { goHome(); });
+
+        // Goals add
+        $('goals-add-btn').addEventListener('click', () => openModal('wish'));
+
+        // Expenses add
+        $('expenses-add-btn').addEventListener('click', () => openModal('expense'));
+
+        // Calc arrows
+        $('calc-prev').addEventListener('click', () => { S.calcIdx--; renderCalcScreen(); });
+        $('calc-next').addEventListener('click', () => { S.calcIdx++; renderCalcScreen(); });
+        $('calc-recount').addEventListener('click', async () => {
+            const btn = $('calc-recount');
+            btn.disabled = true; btn.textContent = '↻ Считаю...';
+            try { await loadCalc(); renderCalcScreen(); }
+            catch(e) { toast(e.message,'err'); }
+            finally { btn.disabled = false; btn.textContent = '↻ Пересчитать'; }
+        });
+
+        // Modal
+        $('modal-close').addEventListener('click', closeModal);
+        $('modal').addEventListener('click', e => { if (e.target === $('modal')) closeModal(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+        $('add-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const btn = $('add-submit');
+            const fd  = new FormData(e.target);
+            const title    = fd.get('title').trim();
+            const price    = parseFloat(fd.get('price'));
+            const currency = fd.get('currency');
+
+            if (!title || !price || price <= 0) { toast('Заполните все поля', 'err'); return; }
+
+            setLoading(btn, true, 'Сохранить');
+            try {
+                if (S.addType === 'wish') {
+                    await addWish(title, price, currency);
+                    renderGoals();
+                    toast('Цель добавлена!', 'ok');
+                } else {
+                    await addExpense(title, price, currency);
+                    renderExpenses();
+                    toast('Трата добавлена!', 'ok');
+                }
+                // Обновить оранжевый блок на главной в фоне
+                if (S.wishes.length && S.expenses.length) {
+                    loadCalc().then(renderHome).catch(() => {});
+                } else {
+                    renderHome();
+                }
+                closeModal();
+            } catch(err) { toast(err.message, 'err'); }
+            finally { setLoading(btn, false, 'Сохранить'); }
+        });
+
+        function setLoading(btn, on, label) {
+            btn.disabled = on;
+            btn.innerHTML = on ? '<span class="spin"></span>' : label;
         }
-    });
 
-    // Register submit
-    $('register-form').addEventListener('submit', async e => {
-        e.preventDefault();
-        const btn = $('register-btn');
-        const fd  = new FormData(e.target);
-        btn.disabled = true;
-        btn.innerHTML = '<span class="spin"></span>';
-        try {
-            await doRegister(fd.get('firstName'), fd.get('secondName'), fd.get('email'), fd.get('password'));
-            toast('Аккаунт создан! Войдите.', 'ok');
-            document.querySelector('[data-tab=login]').click();
-            $('login-form').querySelector('[name=email]').value = fd.get('email');
-        } catch (err) {
-            toast(err.message, 'err');
-        } finally {
-            btn.disabled = false;
-            btn.textContent = 'Создать аккаунт';
+        /* ═══════════════════════════════════════════
+           INIT
+        ═══════════════════════════════════════════ */
+        if (S.token && S.userId) {
+            bootApp();
+        } else {
+            show('auth-screen');
         }
-    });
-
-    // Logout
-    $('logout-btn').addEventListener('click', doLogout);
-
-    // Nav
-    document.querySelectorAll('.nav-btn').forEach(btn => {
-        btn.addEventListener('click', () => switchView(btn.dataset.view));
-    });
-
-    // Add buttons
-    $('add-expense-btn').addEventListener('click', () => openModal('expense'));
-    $('add-wish-btn').addEventListener('click',    () => openModal('wish'));
-
-    // Modal close
-    $('modal-x').addEventListener('click', closeModal);
-    $('modal-wrap').addEventListener('click', e => { if (e.target === $('modal-wrap')) closeModal(); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
-
-    // Add item submit
-    $('item-form').addEventListener('submit', async e => {
-        e.preventDefault();
-        const btn = $('item-submit');
-        const fd  = new FormData(e.target);
-
-        const title    = fd.get('title').trim();
-        const price    = parseFloat(fd.get('price'));
-        const currency = fd.get('currency');
-
-        if (!title || !price || price <= 0) {
-            toast('Заполните все поля корректно', 'err');
-            return;
-        }
-
-        btn.disabled = true;
-        btn.innerHTML = '<span class="spin"></span>';
-        try {
-            if (S.addType === 'expense') await addExpense(title, price, currency);
-            else                         await addWish(title, price, currency);
-            toast('Добавлено!', 'ok');
-            closeModal();
-        } catch (err) {
-            toast(err.message, 'err');
-        } finally {
-            btn.disabled = false;
-            btn.textContent = 'Сохранить';
-        }
-    });
-
-    // Calculate refresh
-    $('calc-go-btn').addEventListener('click', loadCalc);
-
-    /* ════════════════════════════════════════════════════════
-       INIT
-    ════════════════════════════════════════════════════════ */
-    (function init() {
-        if (S.token && S.userId) showApp();
-        else showAuth();
-    }());
-</script>
+    </script>
 </body>
 </html>
