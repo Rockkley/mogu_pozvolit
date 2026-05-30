@@ -2,6 +2,7 @@ package transport
 
 import (
 	"embed"
+	"errors"
 	"io/fs"
 	"net/http"
 )
@@ -24,6 +25,12 @@ func serveIndexHTML(w http.ResponseWriter, _ *http.Request) {
 	b, err := webAssets.ReadFile("static/index.html")
 
 	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			http.Error(w, "frontend assets are not built; run npm --prefix web run build", http.StatusServiceUnavailable)
+
+			return
+		}
+
 		http.Error(w, "not found", http.StatusNotFound)
 
 		return

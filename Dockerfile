@@ -1,10 +1,18 @@
+FROM node:22-alpine AS frontend
+WORKDIR /src
+COPY web/package*.json ./
+RUN if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+COPY web ./
+RUN npm run build
+
+
 FROM golang:1.22-alpine AS build
 WORKDIR /src
 ENV GOTOOLCHAIN=auto
-# git is not needed: go mod download works purely from go.mod + go.sum
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
+COPY --from=frontend /internal/transport/static ./internal/transport/static
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /mogu_pozvolit ./cmd/app
 
 FROM alpine:3.21
