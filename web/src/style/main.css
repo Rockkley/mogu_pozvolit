@@ -73,13 +73,16 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .goal-name { margin: 0; padding: 0 24px 16px; font-size: 18px; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .goal-name.empty { color: var(--muted); font-family: inherit; font-size: 14px; font-weight: 800; }
 .orange-block { margin: 0 24px 20px; padding: 18px 20px; border: 2.5px solid var(--orange); }
+.ob-content { transform-origin: center center; }
 .ob-price { font-size: 22px; font-weight: 700; }
 .ob-or, .ob-empty { padding: 10px 0; color: var(--muted); font-size: 12px; font-weight: 900; letter-spacing: .1em; text-align: center; text-transform: uppercase; }
 .ob-empty { letter-spacing: 0; text-transform: none; }
 .ob-or-btn { appearance: none; position: relative; display: block; width: 100%; padding: 12px 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 900; letter-spacing: .1em; text-align: center; user-select: none; transition: color .15s; }
-.ob-or-btn::after { content: '↻'; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(0deg); font-size: 64px; font-weight: 400; letter-spacing: 0; color: rgba(232, 73, 10, .12); transition: transform .5s ease, color .25s; pointer-events: none; line-height: 1; }
+.ob-or-btn::after { content: '↻'; position: absolute; left: 50%; top: 50%; width: 72px; height: 72px; display: flex; align-items: center; justify-content: center; transform: translate(-50%, -50%) rotate(0deg); transform-origin: center center; font-family: var(--ff-b); font-size: 64px; font-weight: 400; letter-spacing: 0; color: rgba(232, 73, 10, .12); transition: transform .5s ease, color .25s; pointer-events: none; line-height: 1; }
 .ob-or-btn:hover { color: var(--orange); }
 .ob-or-btn:hover::after { transform: translate(-50%, -50%) rotate(180deg); color: rgba(232, 73, 10, .28); }
+@keyframes obFlash { 0% { opacity: 1; transform: scale(1); } 30% { opacity: 0; transform: scale(.97); } 60% { opacity: 0; transform: scale(.97); } 100% { opacity: 1; transform: scale(1); } }
+.ob-flash { animation: obFlash .32s ease; }
 .ob-equiv { font-size: 20px; font-weight: 700; text-align: right; }
 .fav-row { display: flex; align-items: baseline; gap: 6px; margin: 0; padding: 0 24px 20px; }
 .fav-label { color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
