@@ -19,13 +19,20 @@ type Screen = 'auth' | 'home' | 'wishes' | 'expenses' | 'calculator' | 'settings
 interface ModalState { kind: ItemKind; item?: Item }
 interface PendingDelete { kind: ItemKind; item: Item }
 
+// shuffledWish and shuffledExpense are independent:
+// - shuffledWish: which wish is shown in the orange block title/price
+// - shuffledExpense: which expense equiv is shown in the orange block "или" line
+// Either can be null (meaning "show the user's saved pick for that slot").
+interface ShuffleState {
+    wish: WishEquivalent | null;
+    equivalent: Equivalent | null;
+}
+
 export function App() {
-    // ── Custom hooks (SRP: each manages one concern) ───────────────────────────
     const auth = useAuth();
     const items = useItems();
     const { toast, showMessage } = useToast();
 
-    // ── Local UI state ─────────────────────────────────────────────────────────
     const [screen, setScreen] = useState<Screen>(() => (auth.session ? 'home' : 'auth'));
     const [calcIndex, setCalcIndex] = useState(0);
     const [modal, setModal] = useState<ModalState | null>(null);
@@ -33,13 +40,11 @@ export function App() {
     const [pendingModal, setPendingModal] = useState(false);
     const [deletingId, setDeletingId] = useState<string | null>(null);
     const [defaultCurrency, setDefaultCurrency] = useState(() => storage.getDefaultCurrency());
-    const [shuffledPair, setShuffledPair] = useState<{
-        wish: WishEquivalent;
-        equivalent: Equivalent;
-    } | null>(null);
 
-    // ── Session expiry handler (registered once) ───────────────────────────────
-    // Uses stable references from hooks so this effect runs exactly once.
+    // Two independent shuffle slots
+    const [shuffle, setShuffle] = useState<ShuffleState>({ wish: null, equivalent: null });
+
+    // ── Session expiry ────────────────────────────────────────────────────────
     useEffect(() => {
         apiClient.setSessionExpiredHandler(() => {
             auth.clearSession();
@@ -48,9 +53,7 @@ export function App() {
         });
     }, [auth.clearSession, items.clearItems]);
 
-    // ── Data loading ───────────────────────────────────────────────────────────
-    // items.refresh has stable identity ([] deps + reads activeWishId via ref),
-    // so this effect only re-fires when session changes — not on every wish click.
+    // ── Data loading ──────────────────────────────────────────────────────────
     useEffect(() => {
         if (auth.session) {
             void items.refresh(auth.session).then(() => setCalcIndex(0));
@@ -59,8 +62,7 @@ export function App() {
         }
     }, [auth.session, items.refresh, items.clearItems]);
 
-    // ── Auth handlers ──────────────────────────────────────────────────────────
-
+    // ── Auth handlers ─────────────────────────────────────────────────────────
     const handleAuthenticated = useCallback(
         (nextSession: AuthSession) => {
             auth.login(nextSession);
@@ -72,12 +74,11 @@ export function App() {
     const handleLogout = useCallback(async () => {
         await auth.logout();
         items.clearItems();
-        setShuffledPair(null);
+        setShuffle({ wish: null, equivalent: null });
         setScreen('auth');
     }, [auth.logout, items.clearItems]);
 
-    // ── Delete flow (ConfirmModal replaces window.confirm) ─────────────────────
-
+    // ── Delete flow ───────────────────────────────────────────────────────────
     const requestDelete = useCallback((kind: ItemKind, item: Item) => {
         setPendingDelete({ kind, item });
     }, []);
@@ -94,7 +95,8 @@ export function App() {
                 item.id,
             );
             await items.refresh(auth.session);
-            setCalcIndex(0); // BUG FIX: reset index so it never points beyond the new array
+            setCalcIndex(0);
+            setShuffle({ wish: null, equivalent: null });
             showMessage('Запись удалена', 'ok');
         } catch (error) {
             showMessage(error instanceof Error ? error.message : 'Не удалось удалить запись', 'err');
@@ -103,40 +105,34 @@ export function App() {
         }
     }, [auth.session, pendingDelete, items.refresh, showMessage]);
 
-    // ── Add / Edit flow ────────────────────────────────────────────────────────
-
+    // ── Add / Edit flow ───────────────────────────────────────────────────────
     const submitModal = useCallback(
         async (payload: { title: string; price: number; currency: string }) => {
             if (!auth.session || !modal) return;
             const collection = modal.kind === 'wish' ? 'wishes' : 'expenses';
-
-            // Track if we're editing the currently active wish so we can re-point
-            // activeWishId to the newly created item's UUID after DELETE + POST.
             const wasActiveWish =
                 modal.kind === 'wish' && modal.item?.id === items.activeWishId;
+            const wasActiveFavExpense =
+                modal.kind === 'expense' && modal.item?.id === items.activeFavoriteExpenseId;
 
             setPendingModal(true);
             try {
                 if (modal.item) {
-                    // No PATCH endpoint — emulate edit via DELETE + POST.
-                    // Capture the new ID immediately to fix the activeWishId bug:
-                    // before this fix, the ID was lost and the UI silently switched
-                    // to whichever wish happened to be first after the reload.
                     await itemApi.remove(auth.session.userId, collection, modal.item.id);
                     const { id: newId } = await itemApi.add(auth.session.userId, collection, payload);
                     await items.refresh(auth.session);
                     setCalcIndex(0);
-                    if (wasActiveWish) {
-                        items.setActiveWishId(newId);
-                    }
+                    setShuffle({ wish: null, equivalent: null });
+                    if (wasActiveWish) items.setActiveWishId(newId);
+                    if (wasActiveFavExpense) items.setActiveFavoriteExpenseId(newId);
                 } else {
                     await itemApi.add(auth.session.userId, collection, payload);
                     await items.refresh(auth.session);
                     setCalcIndex(0);
+                    setShuffle({ wish: null, equivalent: null });
                 }
                 showMessage(modal.item ? 'Запись обновлена' : 'Запись добавлена', 'ok');
                 setModal(null);
-                setShuffledPair(null);
             } catch (error) {
                 showMessage(
                     error instanceof Error ? error.message : 'Не удалось сохранить запись',
@@ -149,19 +145,39 @@ export function App() {
         [auth.session, modal, items, showMessage],
     );
 
-    // ── Wish selection ─────────────────────────────────────────────────────────
-
+    // ── Wish selection — stays on wishes screen, no redirect ─────────────────
     const selectWish = useCallback(
         (id: string) => {
             items.setActiveWishId(id);
-            setShuffledPair(null);
-            setScreen('home');
+            // Clear only the shuffled wish slot; expense slot stays
+            setShuffle((prev) => ({ ...prev, wish: null }));
+            showMessage('Цель выбрана', 'ok');
         },
-        [items.setActiveWishId],
+        [items.setActiveWishId, showMessage],
     );
 
-    // ── Shuffle (home screen orange block) ─────────────────────────────────────
+    // ── Expense selection (favourite) — stays on expenses screen ─────────────
+    const selectExpense = useCallback(
+        (id: string) => {
+            items.setActiveFavoriteExpenseId(id);
+            // Clear only the shuffled expense slot; wish slot stays
+            setShuffle((prev) => ({ ...prev, equivalent: null }));
+            showMessage('Любимая трата выбрана', 'ok');
+        },
+        [items.setActiveFavoriteExpenseId, showMessage],
+    );
 
+    // ── Restore wish only (clears shuffled wish, keeps shuffled expense) ──────
+    const handleRestoreWish = useCallback(() => {
+        setShuffle((prev) => ({ ...prev, wish: null }));
+    }, []);
+
+    // ── Restore expense only (clears shuffled expense, keeps shuffled wish) ───
+    const handleRestoreExpense = useCallback(() => {
+        setShuffle((prev) => ({ ...prev, equivalent: null }));
+    }, []);
+
+    // ── Shuffle: pick random wish AND random expense independently ────────────
     const shuffledCandidates = useMemo(
         () =>
             items.calcData?.wishes
@@ -175,15 +191,14 @@ export function App() {
 
     const shuffleOrange = useCallback(() => {
         if (!shuffledCandidates.length) return;
-        const wishEntry = shuffledCandidates[Math.floor(Math.random() * shuffledCandidates.length)];
+        const wishEntry =
+            shuffledCandidates[Math.floor(Math.random() * shuffledCandidates.length)];
         const equivalent =
             wishEntry.equivalents[Math.floor(Math.random() * wishEntry.equivalents.length)];
-        setShuffledPair({ wish: wishEntry.wish, equivalent });
+        setShuffle({ wish: wishEntry.wish, equivalent });
     }, [shuffledCandidates]);
 
-    // ── Render ─────────────────────────────────────────────────────────────────
-
-    // Narrow the type: below this guard auth.session is AuthSession (not null).
+    // ── Render ────────────────────────────────────────────────────────────────
     const session = auth.session;
 
     if (!session || screen === 'auth') {
@@ -205,9 +220,12 @@ export function App() {
                     wishes={items.wishes}
                     expenses={items.expenses}
                     activeWishId={items.activeWishId}
+                    activeFavoriteExpenseId={items.activeFavoriteExpenseId}
                     calcData={items.calcData}
-                    shuffledPair={shuffledPair}
+                    shuffle={shuffle}
                     onShuffle={shuffleOrange}
+                    onRestoreWish={handleRestoreWish}
+                    onRestoreExpense={handleRestoreExpense}
                     onNavigate={setScreen}
                 />
             )}
@@ -217,6 +235,7 @@ export function App() {
                     kind="wish"
                     items={items.wishes}
                     activeWishId={items.activeWishId}
+                    activeFavoriteExpenseId={items.activeFavoriteExpenseId}
                     loading={items.loading}
                     deletingId={deletingId}
                     onBack={() => setScreen('home')}
@@ -224,6 +243,7 @@ export function App() {
                     onEdit={(item) => setModal({ kind: 'wish', item })}
                     onDelete={(item) => requestDelete('wish', item)}
                     onSelectWish={selectWish}
+                    onSelectExpense={selectExpense}
                 />
             )}
 
@@ -232,6 +252,7 @@ export function App() {
                     kind="expense"
                     items={items.expenses}
                     activeWishId={items.activeWishId}
+                    activeFavoriteExpenseId={items.activeFavoriteExpenseId}
                     loading={items.loading}
                     deletingId={deletingId}
                     onBack={() => setScreen('home')}
@@ -239,6 +260,7 @@ export function App() {
                     onEdit={(item) => setModal({ kind: 'expense', item })}
                     onDelete={(item) => requestDelete('expense', item)}
                     onSelectWish={selectWish}
+                    onSelectExpense={selectExpense}
                 />
             )}
 

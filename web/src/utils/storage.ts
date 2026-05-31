@@ -6,6 +6,7 @@ const keys = {
     firstName: 'mp_firstName',
     secondName: 'mp_secondName',
     activeWish: 'mp_activeWish',
+    activeFavoriteExpense: 'mp_activeFavExpense',
     defaultCurrency: 'mp_defCurrency',
 } as const;
 
@@ -38,6 +39,12 @@ export const storage = {
     },
     setActiveWishId(id: string): void {
         set(keys.activeWish, id || null);
+    },
+    getActiveFavoriteExpenseId(): string {
+        return get(keys.activeFavoriteExpense);
+    },
+    setActiveFavoriteExpenseId(id: string): void {
+        set(keys.activeFavoriteExpense, id || null);
     },
     getDefaultCurrency(): string {
         return get(keys.defaultCurrency) || 'RUB';

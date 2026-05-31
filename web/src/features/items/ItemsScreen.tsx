@@ -7,6 +7,7 @@ interface ItemsScreenProps {
     kind: ItemKind;
     items: Item[];
     activeWishId: string;
+    activeFavoriteExpenseId: string;
     loading: boolean;
     deletingId: string | null;
     onBack: () => void;
@@ -14,6 +15,7 @@ interface ItemsScreenProps {
     onEdit: (item: Item) => void;
     onDelete: (item: Item) => void;
     onSelectWish: (id: string) => void;
+    onSelectExpense: (id: string) => void;
 }
 
 const ITEMS_PER_PAGE = 7;
@@ -22,6 +24,7 @@ export function ItemsScreen({
                                 kind,
                                 items,
                                 activeWishId,
+                                activeFavoriteExpenseId,
                                 loading,
                                 deletingId,
                                 onBack,
@@ -29,6 +32,7 @@ export function ItemsScreen({
                                 onEdit,
                                 onDelete,
                                 onSelectWish,
+                                onSelectExpense,
                             }: ItemsScreenProps) {
     const [page, setPage] = useState(1);
 
@@ -49,20 +53,22 @@ export function ItemsScreen({
     }, [page, totalPages]);
 
     const startIndex = (page - 1) * ITEMS_PER_PAGE;
+    const visibleItems = items.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
-    const visibleItems = items.slice(
-        startIndex,
-        startIndex + ITEMS_PER_PAGE,
-    );
+    const handleRowClick = (item: Item) => {
+        if (isWish) {
+            onSelectWish(item.id);
+        } else {
+            onSelectExpense(item.id);
+        }
+    };
 
     return (
         <main className="screen list-screen">
             <TopBar title={title} onBack={onBack} />
 
             <div className="list-scroll">
-                {loading && (
-                    <p className="list-loading">Загружаем…</p>
-                )}
+                {loading && <p className="list-loading">Загружаем…</p>}
 
                 {!loading && items.length === 0 && (
                     <div className="list-empty">
@@ -73,54 +79,34 @@ export function ItemsScreen({
 
                 {!loading &&
                     visibleItems.map((item) => {
-                        const active =
-                            isWish && item.id === activeWishId;
+                        const isActiveWish = isWish && item.id === activeWishId;
+                        const isActiveFavExpense = !isWish && item.id === activeFavoriteExpenseId;
+                        const isActive = isActiveWish || isActiveFavExpense;
                         const isDeleting = deletingId === item.id;
 
                         return (
-                            <article
-                                className="list-item"
-                                key={item.id}
-                            >
+                            <article className="list-item" key={item.id}>
                                 <button
                                     className="li-info as-link"
                                     type="button"
-                                    onClick={() =>
-                                        isWish
-                                            ? onSelectWish(item.id)
-                                            : onEdit(item)
-                                    }
+                                    onClick={() => handleRowClick(item)}
                                 >
-                                    <span
-                                        className={`li-name ${
-                                            active
-                                                ? 'active-goal'
-                                                : ''
-                                        }`}
-                                    >
+                                    <span className={`li-name ${isActive ? 'active-goal' : ''}`}>
                                         {item.title}
                                     </span>
-
-                                    <span className="li-date">
-                                        {formatDate(
-                                            item.created_at,
-                                        )}
-                                    </span>
+                                    <span className="li-date">{formatDate(item.created_at)}</span>
                                 </button>
 
                                 <div className="li-right">
-                                    {active && (
+                                    {isActive && (
                                         <span
-                                            className="active-badge"
-                                            title="Активная цель"
+                                            className={`active-badge ${isActiveFavExpense ? 'active-badge--expense' : ''}`}
+                                            title={isWish ? 'Активная цель' : 'Любимая трата'}
                                         />
                                     )}
 
                                     <span className="li-price">
-                                        {formatMoney(
-                                            item.price,
-                                            item.currency,
-                                        )}
+                                        {formatMoney(item.price, item.currency)}
                                     </span>
 
                                     <button
@@ -141,11 +127,7 @@ export function ItemsScreen({
                                         aria-busy={isDeleting}
                                         disabled={!!deletingId}
                                     >
-                                        {isDeleting ? (
-                                            <span className="spin-xs" />
-                                        ) : (
-                                            '×'
-                                        )}
+                                        {isDeleting ? <span className="spin-xs" /> : '×'}
                                     </button>
                                 </div>
                             </article>
@@ -153,11 +135,7 @@ export function ItemsScreen({
                     })}
 
                 {!loading && (
-                    <button
-                        className="add-row"
-                        type="button"
-                        onClick={onAdd}
-                    >
+                    <button className="add-row" type="button" onClick={onAdd}>
                         <span className="add-plus">+</span>
                         {addLabel}
                     </button>
@@ -171,24 +149,19 @@ export function ItemsScreen({
                             <button
                                 type="button"
                                 className="pagination-btn"
-                                onClick={() =>
-                                    setPage((p) => p - 1)
-                                }
+                                onClick={() => setPage((p) => p - 1)}
                                 aria-label="Предыдущая страница"
                             >
                                 ‹
                             </button>
                         )}
                     </div>
-
                     <div className="pagination-side pagination-side-right">
                         {page < totalPages && (
                             <button
                                 type="button"
                                 className="pagination-btn"
-                                onClick={() =>
-                                    setPage((p) => p + 1)
-                                }
+                                onClick={() => setPage((p) => p + 1)}
                                 aria-label="Следующая страница"
                             >
                                 ›

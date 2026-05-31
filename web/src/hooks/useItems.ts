@@ -9,14 +9,17 @@ export interface UseItemsReturn {
     currencies: string[];
     calcData: CalculateResult | null;
     activeWishId: string;
+    activeFavoriteExpenseId: string;
     loading: boolean;
     error: string | null;
     /** Changes active wish without triggering a data reload. */
     setActiveWishId: (id: string) => void;
+    /** Changes active favourite expense without triggering a data reload. */
+    setActiveFavoriteExpenseId: (id: string) => void;
     /**
      * Reloads all data from the server.
      * Stable reference — safe to put in useEffect deps without causing loops,
-     * because activeWishId is read from a ref rather than captured in a closure.
+     * because activeWishId / activeFavoriteExpenseId are read from refs.
      */
     refresh: (session: AuthSession) => Promise<void>;
     clearItems: () => void;
@@ -33,10 +36,13 @@ export function useItems(): UseItemsReturn {
     const [error, setError] = useState<string | null>(null);
 
     // Dual storage: state for renders, ref for stable closures.
-    // Without the ref, putting activeWishId in useCallback deps would mean
-    // refresh() changes identity on every wish selection → useEffect re-fires → 3 extra HTTP requests.
     const [activeWishId, setActiveWishIdState] = useState<string>(() => storage.getActiveWishId());
     const activeWishIdRef = useRef<string>(storage.getActiveWishId());
+
+    const [activeFavoriteExpenseId, setActiveFavoriteExpenseIdState] = useState<string>(
+        () => storage.getActiveFavoriteExpenseId(),
+    );
+    const activeFavoriteExpenseIdRef = useRef<string>(storage.getActiveFavoriteExpenseId());
 
     const setActiveWishId = useCallback((id: string) => {
         activeWishIdRef.current = id;
@@ -44,9 +50,13 @@ export function useItems(): UseItemsReturn {
         storage.setActiveWishId(id);
     }, []);
 
+    const setActiveFavoriteExpenseId = useCallback((id: string) => {
+        activeFavoriteExpenseIdRef.current = id;
+        setActiveFavoriteExpenseIdState(id);
+        storage.setActiveFavoriteExpenseId(id);
+    }, []);
+
     // Empty deps [] → stable reference across renders.
-    // Reads activeWishId via ref so it always sees the latest value without
-    // needing to appear in the dependency array.
     const refresh = useCallback(async (session: AuthSession) => {
         setLoading(true);
         setError(null);
@@ -63,14 +73,23 @@ export function useItems(): UseItemsReturn {
             setWishes(wishesResponse.items);
             setExpenses(expensesResponse.items);
 
-            // Normalize activeWishId: keep stored value if still present, else fall back to first.
-            const nextId = wishesResponse.items.some((w) => w.id === activeWishIdRef.current)
+            // Normalize activeWishId
+            const nextWishId = wishesResponse.items.some((w) => w.id === activeWishIdRef.current)
                 ? activeWishIdRef.current
                 : wishesResponse.items[0]?.id ?? '';
+            activeWishIdRef.current = nextWishId;
+            setActiveWishIdState(nextWishId);
+            storage.setActiveWishId(nextWishId);
 
-            activeWishIdRef.current = nextId;
-            setActiveWishIdState(nextId);
-            storage.setActiveWishId(nextId);
+            // Normalize activeFavoriteExpenseId: keep if still exists, else reset (don't auto-pick)
+            const favStillExists = expensesResponse.items.some(
+                (e) => e.id === activeFavoriteExpenseIdRef.current,
+            );
+            if (!favStillExists) {
+                activeFavoriteExpenseIdRef.current = '';
+                setActiveFavoriteExpenseIdState('');
+                storage.setActiveFavoriteExpenseId('');
+            }
 
             if (wishesResponse.items.length && expensesResponse.items.length) {
                 const calc = await itemApi.calculate(session.userId, 'RUB');
@@ -83,7 +102,7 @@ export function useItems(): UseItemsReturn {
         } finally {
             setLoading(false);
         }
-    }, []); // ← intentionally empty: reads activeWishId via ref
+    }, []); // ← intentionally empty: reads via refs
 
     const clearItems = useCallback(() => {
         setWishes([]);
@@ -94,6 +113,9 @@ export function useItems(): UseItemsReturn {
         activeWishIdRef.current = '';
         setActiveWishIdState('');
         storage.setActiveWishId('');
+        activeFavoriteExpenseIdRef.current = '';
+        setActiveFavoriteExpenseIdState('');
+        storage.setActiveFavoriteExpenseId('');
     }, []);
 
     return {
@@ -102,9 +124,11 @@ export function useItems(): UseItemsReturn {
         currencies,
         calcData,
         activeWishId,
+        activeFavoriteExpenseId,
         loading,
         error,
         setActiveWishId,
+        setActiveFavoriteExpenseId,
         refresh,
         clearItems,
     };

@@ -4,15 +4,23 @@ import { formatMoney } from '../../utils/format';
 
 type HomeNavTarget = 'wishes' | 'expenses' | 'calculator' | 'settings';
 
+export interface ShuffleState {
+    wish: WishEquivalent | null;
+    equivalent: Equivalent | null;
+}
+
 interface HomeScreenProps {
     firstName: string;
     wishes: Item[];
     expenses: Item[];
     activeWishId: string;
+    activeFavoriteExpenseId: string;
     calcData: CalculateResult | null;
+    shuffle: ShuffleState;
     onNavigate: (screen: HomeNavTarget) => void;
     onShuffle: () => void;
-    shuffledPair: { wish: WishEquivalent; equivalent: Equivalent } | null;
+    onRestoreWish: () => void;
+    onRestoreExpense: () => void;
 }
 
 export function HomeScreen({
@@ -20,15 +28,14 @@ export function HomeScreen({
                                wishes,
                                expenses,
                                activeWishId,
+                               activeFavoriteExpenseId,
                                calcData,
+                               shuffle,
                                onNavigate,
                                onShuffle,
-                               shuffledPair,
+                               onRestoreWish,
+                               onRestoreExpense,
                            }: HomeScreenProps) {
-    // flashKey is incremented on each shuffle.
-    // Changing the `key` prop on a JSX element forces React to unmount the old
-    // node and mount a fresh one — this is the idiomatic React equivalent of the
-    // vanilla `void el.offsetWidth` reflow trick that restarts CSS animations.
     const [flashKey, setFlashKey] = useState(0);
 
     const handleShuffle = () => {
@@ -36,76 +43,101 @@ export function HomeScreen({
         onShuffle();
     };
 
-    const activeWish = wishes.find((w) => w.id === activeWishId) ?? wishes[0];
-    const calcWish =
-        shuffledPair?.wish ??
-        calcData?.wishes.find((w) => w.wish_title === activeWish?.title);
-    const equivalents = calcWish?.equivalents.filter((eq) => eq.count > 0) ?? [];
-    const bestEquivalent =
-        shuffledPair?.equivalent ??
-        equivalents.find((eq) => eq.is_best) ??
-        equivalents[0];
+    // ── Active wish (user pick) ───────────────────────────────────────────────
+    const activeWish = wishes.find((w) => w.id === activeWishId) ?? wishes[0] ?? null;
 
-    const displayTitle = shuffledPair?.wish.wish_title ?? activeWish?.title;
-    const displayPrice = shuffledPair?.wish
-        ? formatMoney(shuffledPair.wish.wish_price, shuffledPair.wish.wish_currency)
+    // ── Favourite expense (user pick) ─────────────────────────────────────────
+    const activeFavExpense = expenses.find((e) => e.id === activeFavoriteExpenseId) ?? null;
+
+    // ── Display wish: shuffle overrides only the wish slot ────────────────────
+    const displayWish = shuffle.wish ?? null;
+    const displayTitle = displayWish?.wish_title ?? activeWish?.title;
+    const displayPrice = displayWish
+        ? formatMoney(displayWish.wish_price, displayWish.wish_currency)
         : activeWish
             ? formatMoney(activeWish.price_base || activeWish.price, activeWish.currency)
             : '';
 
-    const favExpense = bestEquivalent?.expense_title;
+    // ── Display equiv: shuffle overrides only the expense slot ────────────────
+    // When not shuffled, prefer fav expense's calc row, then is_best, then first.
+    const baseCalcWish =
+        calcData?.wishes.find((w) => w.wish_title === (displayWish?.wish_title ?? activeWish?.title)) ??
+        null;
+
+    let displayEquiv: Equivalent | undefined;
+    if (shuffle.equivalent) {
+        displayEquiv = shuffle.equivalent;
+    } else if (baseCalcWish) {
+        const pos = baseCalcWish.equivalents.filter((eq) => eq.count > 0);
+        displayEquiv = activeFavExpense
+            ? (pos.find((eq) => eq.expense_title === activeFavExpense.title) ??
+                pos.find((eq) => eq.is_best) ??
+                pos[0])
+            : (pos.find((eq) => eq.is_best) ?? pos[0]);
+    }
+
+    // Restore-wish button: visible only when wish slot is shuffled
+    const wishIsShuffled = !!shuffle.wish;
+    const canRestoreWish = !!activeWish;
+
+    // Restore-expense: visible only when expense slot is shuffled
+    const expenseIsShuffled = !!shuffle.equivalent;
 
     return (
         <main className="screen home-screen">
-            {/* ── Header ─────────────────────────────────────────────────── */}
+            {/* ── Header ──────────────────────────────────────────────────── */}
             <section className="home-title-area">
                 <div>
-                    <div className="home-logo">
-                        Могу <span>Позволить</span>
-                    </div>
+                    <div className="home-logo">Могу <span>Позволить</span></div>
                     <p className="home-user">{firstName ? `Привет, ${firstName}` : 'Привет!'}</p>
                 </div>
-                {/* No logout button here — accessible from Settings */}
                 <button
                     className="settings-btn"
                     type="button"
                     aria-label="Настройки"
-                    title="Настройки"
                     onClick={() => onNavigate('settings')}
-                >
-                    ⚙
-                </button>
+                >⚙</button>
             </section>
 
-            {/* ── Active wish title ───────────────────────────────────────── */}
-            {/* key={"goal-" + flashKey} remounts the h2, restarting the CSS animation */}
+            {/* ── "Цель сейчас" label ──────────────────────────────────────── */}
             <p className="goal-label">Цель сейчас</p>
-            <h2
-                key={`goal-${flashKey}`}
-                className={`goal-name${displayTitle ? '' : ' empty'}${flashKey > 0 ? ' ob-flash' : ''}`}
-            >
-                {displayTitle || (wishes.length ? 'Выберите цель' : 'Пока нет целей')}
-            </h2>
 
-            {/* ── Orange block ────────────────────────────────────────────── */}
+            {/* ── Goal name + restore-wish button (inline right) ───────────── */}
+            <div className="goal-name-row">
+                <h2
+                    key={`goal-${flashKey}`}
+                    className={`goal-name${displayTitle ? '' : ' empty'}${flashKey > 0 ? ' ob-flash' : ''}`}
+                >
+                    {displayTitle || (wishes.length ? 'Выберите цель' : 'Пока нет целей')}
+                </h2>
+
+                {/* 📍 restore-wish: visible when wish is shuffled, restores only wish */}
+                <button
+                    className={`restore-wish-btn${wishIsShuffled && canRestoreWish ? '' : ' restore-wish-btn--hidden'}`}
+                    type="button"
+                    disabled={!canRestoreWish}
+                    onClick={onRestoreWish}
+                    aria-label="Вернуться к выбранной цели"
+                    title="Вернуться к выбранной цели"
+                >📍</button>
+            </div>
+
+            {/* ── Orange block ─────────────────────────────────────────────── */}
             <section className="orange-block">
                 {activeWish ? (
-                    // key remount restarts ob-flash animation on the entire price block
                     <div key={flashKey} className={flashKey > 0 ? 'ob-flash' : undefined}>
                         <div className="ob-price">{displayPrice}</div>
-                        {bestEquivalent ? (
+                        {displayEquiv ? (
                             <>
                                 <button
                                     className="ob-or-btn"
                                     type="button"
                                     onClick={handleShuffle}
                                     aria-label="Показать случайный расчёт"
-                                >
-                                    — или —
-                                </button>
+                                >— или —</button>
                                 <div className="ob-equiv">
-                                    {bestEquivalent.count.toLocaleString('ru-RU')}{' '}
-                                    {bestEquivalent.expense_title}
+                                    {displayEquiv.count.toLocaleString('ru-RU')}{' '}
+                                    {displayEquiv.expense_title}
                                 </div>
                             </>
                         ) : (
@@ -113,48 +145,48 @@ export function HomeScreen({
                         )}
                     </div>
                 ) : (
-                    <div className="ob-empty">
-                        Добавьте цель и трату, чтобы увидеть расчёт
-                    </div>
+                    <div className="ob-empty">Добавьте цель и трату, чтобы увидеть расчёт</div>
                 )}
             </section>
 
-            {/* ── Favourite expense ───────────────────────────────────────── */}
-            {favExpense && (
-                <p className="fav-row">
+            {/* ── Favourite expense row — click restores only the expense slot ─ */}
+            {activeFavExpense && (
+                <button
+                    className={`fav-row fav-row--btn${expenseIsShuffled ? ' fav-row--shuffled' : ''}`}
+                    type="button"
+                    onClick={onRestoreExpense}
+                    aria-label="Показать любимую трату"
+                    title={expenseIsShuffled ? 'Вернуться к любимой трате' : undefined}
+                >
                     <span className="fav-label">Любимая трата</span>
-                    <span className="fav-name">{favExpense}</span>
-                </p>
+                    <span className="fav-name">{activeFavExpense.title}</span>
+                    <span className="fav-price">
+                        {formatMoney(activeFavExpense.price, activeFavExpense.currency)}
+                    </span>
+                    {expenseIsShuffled && (
+                        <span className="fav-restore-hint" aria-hidden>↩</span>
+                    )}
+                </button>
             )}
 
-            {/* ── Navigation rows ─────────────────────────────────────────── */}
-            <button
-                className="nav-row divrow"
-                type="button"
-                onClick={() => onNavigate('wishes')}
-            >
+            {/* ── Navigation rows ──────────────────────────────────────────── */}
+            <button className="nav-row divrow" type="button" onClick={() => onNavigate('wishes')}>
                 <span className="nav-row-label">Добавить цели</span>
                 <span className="dot dot-orange" />
             </button>
-            <button
-                className="nav-row divrow"
-                type="button"
-                onClick={() => onNavigate('expenses')}
-            >
+            <button className="nav-row divrow" type="button" onClick={() => onNavigate('expenses')}>
                 <span className="nav-row-label">Добавить траты</span>
                 <span className="dot dot-green" />
             </button>
 
-            {/* ── Primary CTA ─────────────────────────────────────────────── */}
+            {/* ── Primary CTA ──────────────────────────────────────────────── */}
             <div className="calc-btn-wrap">
                 <button
                     className="btn-stamp"
                     type="button"
                     disabled={!wishes.length || !expenses.length}
                     onClick={() => onNavigate('calculator')}
-                >
-                    Расчёт
-                </button>
+                >Расчёт</button>
             </div>
         </main>
     );

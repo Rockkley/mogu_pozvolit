@@ -366,3 +366,203 @@ button:disabled { cursor: not-allowed; opacity: .55; }
     bottom: 0;
     z-index: 10;
 }
+.goal-name-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 16px 16px 24px; /* matches original .goal-name padding, minus right */
+    min-width: 0;
+}
+
+/* Override .goal-name's standalone padding — the row wrapper owns it now */
+.goal-name-row .goal-name {
+    padding: 0;
+    margin: 0;
+    flex: 1;
+    min-width: 0;
+}
+
+/* ── Restore-wish button (🎯) right of the goal title ──────────────────────── */
+.restore-wish-btn {
+    appearance: none;
+    flex: none;
+    border: 0;
+    background: transparent;
+    padding: 2px 4px;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: transform .15s, opacity .15s;
+    opacity: 0.9;
+    /* Keep layout stable so the h2 doesn't shift when button appears/disappears */
+    visibility: visible;
+}
+.restore-wish-btn:hover:not(:disabled) {
+    transform: scale(1.2);
+    opacity: 1;
+}
+.restore-wish-btn:active:not(:disabled) {
+    transform: scale(.88);
+}
+/* Hidden but still occupies space so the h2 doesn't jump */
+.restore-wish-btn--hidden {
+    visibility: hidden;
+    pointer-events: none;
+}
+
+/* ── Fav row as a button with hover effect ─────────────────────────────────── */
+.fav-row--btn {
+    /* Reset button defaults */
+    appearance: none;
+    border: 0;
+    width: 100%;
+    text-align: left;
+    /* Inherit the fav-row layout */
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 10px 24px 14px;
+    background: transparent;
+    cursor: pointer;
+    /* Smooth hover */
+    transition: background .14s ease;
+    border-radius: 0;
+}
+.fav-row--btn:hover {
+    background: color-mix(in srgb, var(--green) 8%, var(--white));
+}
+.fav-row--btn:active {
+    background: color-mix(in srgb, var(--green) 14%, var(--white));
+}
+
+/* ── Favourite expense price ────────────────────────────────────────────────── */
+.fav-price {
+    margin-left: auto;
+    padding-left: 8px;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--ink);
+    white-space: nowrap;
+    flex: none;
+}
+
+/* ── Green badge for active favourite expense ───────────────────────────────── */
+.active-badge--expense {
+    background: var(--green);
+}
+/* ── Patch: append to END of web/src/style/main.css ──────────────────────────
+
+   Changes in this revision:
+   - Favourite expense badge uses --orange (not green) to match palette
+   - .fav-row--btn: button reset + hover uses warm paper tint, not green
+   - .fav-row--shuffled: subtle indicator that expense slot is overridden
+   - .fav-restore-hint: ↩ icon that appears when expense is shuffled
+   - .goal-name-row: h2 + restore-wish button on same line
+   - .restore-wish-btn: 📍, hidden via visibility when not applicable
+   ────────────────────────────────────────────────────────────────────────── */
+
+/* ── Goal name + restore-wish button on one line ──────────────────────────── */
+.goal-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 14px 16px 24px;
+    min-width: 0;
+}
+
+.goal-name-row .goal-name {
+    padding: 0;
+    margin: 0;
+    flex: 1;
+    min-width: 0;
+}
+
+/* ── Restore-wish button (📍) ─────────────────────────────────────────────── */
+.restore-wish-btn {
+    appearance: none;
+    flex: none;
+    border: 0;
+    background: transparent;
+    padding: 2px 4px;
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+    border-radius: 6px;
+    opacity: 0.88;
+    transition: transform .14s, opacity .14s;
+    /* Always reserve space so h2 doesn't shift */
+    visibility: visible;
+}
+.restore-wish-btn:hover:not(:disabled) {
+    transform: scale(1.22);
+    opacity: 1;
+}
+.restore-wish-btn:active:not(:disabled) {
+    transform: scale(.88);
+}
+.restore-wish-btn--hidden {
+    visibility: hidden;
+    pointer-events: none;
+}
+
+/* ── Fav row as interactive button ───────────────────────────────────────── */
+.fav-row--btn {
+    appearance: none;
+    border: 0;
+    width: 100%;
+    text-align: left;
+    /* Inherit fav-row layout */
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    /* Match original .fav-row padding */
+    padding: 0 24px 20px;
+    background: transparent;
+    cursor: pointer;
+    transition: background .14s ease;
+}
+.fav-row--btn:hover {
+    /* Warm paper tint — fits the existing --paper/#f7f4ef palette */
+    background: color-mix(in srgb, var(--orange) 6%, var(--white));
+}
+.fav-row--btn:active {
+    background: color-mix(in srgb, var(--orange) 11%, var(--white));
+}
+
+/* When expense slot is overridden by shuffle, dim the row slightly */
+.fav-row--shuffled {
+    opacity: 0.6;
+}
+.fav-row--shuffled:hover {
+    opacity: 1;
+}
+
+/* ↩ restore hint — appears next to price when shuffled */
+.fav-restore-hint {
+    flex: none;
+    margin-left: 4px;
+    font-size: 14px;
+    color: var(--orange);
+    font-weight: 900;
+    line-height: 1;
+    /* Align with baseline of .fav-price */
+    align-self: baseline;
+}
+
+/* ── Price in fav row ────────────────────────────────────────────────────── */
+.fav-price {
+    margin-left: auto;
+    padding-left: 8px;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--ink);
+    white-space: nowrap;
+    flex: none;
+}
+
+/* ── Active badge for favourite expense: orange, not green ──────────────── */
+/* (The wish badge stays orange too — same palette, distinction via placement) */
+.active-badge--expense {
+    background: var(--purple);
+}
