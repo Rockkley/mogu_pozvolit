@@ -17,6 +17,12 @@ import (
 // currencyRe validates ISO 4217-like currency codes: 3–4 uppercase ASCII letters.
 var currencyRe = regexp.MustCompile(`^[A-Z]{3,4}$`)
 
+// maxPageSize is the hard upper bound accepted from the client.
+// The previous value of 50 caused the frontend's pageSize=100 request to be
+// silently ignored (condition failed), falling back to the default of 5 items —
+// making it impossible to see more than 5 wishes or expenses at once.
+const maxPageSize = 200
+
 // OwnerID returns the userID set by AuthMiddleware.
 // If not found, writes 401 and returns false — caller must return immediately.
 func OwnerID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
@@ -63,7 +69,7 @@ func IsValidation(err error) bool {
 func ParseListQuery(r *http.Request) item_list.ListQuery {
 	q := item_list.ListQuery{
 		Page:         1,
-		PageSize:     5,
+		PageSize:     20, // sensible default — was 5 which caused the "only 5 items" bug
 		Sort:         item_list.SortName,
 		Dir:          "asc",
 		BaseCurrency: "RUB",
@@ -76,7 +82,7 @@ func ParseListQuery(r *http.Request) item_list.ListQuery {
 		}
 	}
 	if v := qs.Get("pageSize"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 50 {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= maxPageSize {
 			q.PageSize = n
 		}
 	}
@@ -96,8 +102,6 @@ func ParseListQuery(r *http.Request) item_list.ListQuery {
 		}
 	}
 	if v := strings.ToUpper(strings.TrimSpace(qs.Get("base"))); currencyRe.MatchString(v) {
-		// Принимаем только валидные коды вида "RUB", "USD", "USDT" и т.п.
-		// Невалидное значение молча игнорируется — остаётся дефолт "RUB".
 		q.BaseCurrency = v
 	}
 

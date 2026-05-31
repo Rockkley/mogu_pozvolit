@@ -9,6 +9,7 @@
     --divider: #d6d0c8;
     --orange: #e8490a;
     --red: #dc2626;
+    --red-dark: #b91c1c;
     --green: #16a34a;
     --purple: #7c3aed;
     --shadow: rgba(28, 25, 23, .12);
@@ -27,12 +28,42 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .app-shell { width: 100%; max-width: 500px; min-height: 100vh; background: var(--white); position: relative; overflow: hidden; }
 .screen, .auth-screen { min-height: 100vh; display: flex; flex-direction: column; animation: fade-in .18s ease; }
 @keyframes fade-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-.toast { position: fixed; top: 16px; left: 50%; z-index: 20; max-width: 320px; padding: 10px 18px; border-radius: 999px; color: #fff; background: var(--ink); transform: translate(-50%, -80px); transition: transform .2s ease; font-size: 13px; font-weight: 800; text-align: center; }
+
+/* ── Toast ─────────────────────────────────────────────────────────────────── */
+/* Semi-transparent with blur so underlying content is still readable */
+.toast {
+    position: fixed; top: 16px; left: 50%; z-index: 20;
+    max-width: 320px; padding: 10px 18px; border-radius: 999px;
+    color: #fff;
+    background: rgba(28, 25, 23, .48);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transform: translate(-50%, -80px);
+    transition: transform .22s cubic-bezier(.34,1.56,.64,1);
+    font-size: 13px; font-weight: 800; text-align: center;
+    pointer-events: none;
+}
 .toast.show { transform: translate(-50%, 0); }
-.toast.ok { background: var(--green); }
-.toast.err { background: var(--red); }
+.toast.ok  { background: rgba(22, 163, 74, .42); }
+.toast.err { background: rgba(220, 38, 38, .42); }
+
+/* ── Orange-block shuffle animation ────────────────────────────────────────── */
+/* Applied via React key-prop remount trick: changing key unmounts + remounts   */
+/* the element, which restarts the CSS animation from 0% on every shuffle tap.  */
+@keyframes ob-flash {
+    0%   { opacity: 1;  transform: scale(1);    }
+    20%  { opacity: 0;  transform: scale(.97);  }
+    55%  { opacity: 0;  transform: scale(.97);  }
+    100% { opacity: 1;  transform: scale(1);    }
+}
+.ob-flash { animation: ob-flash .38s ease; }
+
+/* ── Auth ───────────────────────────────────────────────────────────────────── */
 .auth-screen { padding: 48px 32px 32px; }
-.auth-logo, .home-logo, .goal-name, .ob-price, .ob-equiv, .btn-stamp, .screen-top h1, .calc-wish-names, .calc-count, .calc-equiv-count { font-family: var(--ff-h); letter-spacing: -.02em; }
+.auth-logo, .home-logo, .goal-name, .ob-price, .ob-equiv, .btn-stamp,
+.screen-top h1, .calc-wish-names, .calc-count, .calc-equiv-count {
+    font-family: var(--ff-h); letter-spacing: -.02em;
+}
 .auth-logo { font-size: 30px; font-weight: 950; line-height: 1.05; margin-bottom: 10px; }
 .auth-logo span, .home-logo span { color: var(--orange); }
 .auth-subtitle { margin: 0 0 38px; color: var(--muted); font-size: 14px; font-weight: 700; }
@@ -40,63 +71,103 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .auth-tab { flex: 1; padding: 10px 4px 12px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -2px; background: transparent; color: var(--muted); font-weight: 900; }
 .auth-tab.active { color: var(--ink); border-bottom-color: var(--orange); }
 .auth-form, .settings-form { display: flex; flex-direction: column; gap: 18px; }
+
+/* ── Form fields ────────────────────────────────────────────────────────────── */
 .f-label { display: block; margin-bottom: 5px; color: var(--muted); font-size: 10px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
 .f-input { width: 100%; padding: 12px 0; border: 0; border-bottom: 2px solid var(--divider); border-radius: 0; outline: 0; background: transparent; color: var(--ink); font-size: 16px; transition: border-color .15s; }
 .f-input:focus { border-bottom-color: var(--orange); }
 .f-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .price-row { grid-template-columns: minmax(0, 1fr) 150px; }
 .price-input { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-.btn-main { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; padding: 16px; border: 0; background: var(--ink); color: #fff; font-size: 13px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; transition: background .15s, transform .15s; }
+
+/* ── Buttons ────────────────────────────────────────────────────────────────── */
+.btn-main {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    margin-top: 8px; padding: 16px;
+    border: 0; background: var(--ink); color: #fff;
+    font-size: 13px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase;
+    transition: background .15s;
+}
 .btn-main:hover:not(:disabled) { background: #332f2b; }
-.btn-main.secondary { margin: 0; padding: 12px 14px; font-size: 12px; }
+.btn-main.secondary { margin: 0; padding: 14px 20px; background: var(--paper); color: var(--ink); }
+.btn-main.secondary:hover:not(:disabled) { background: var(--divider); }
+.btn-main.danger { margin: 0; padding: 14px 20px; background: var(--red); }
+.btn-main.danger:hover:not(:disabled) { background: var(--red-dark); }
+
+/* ── Spinners ───────────────────────────────────────────────────────────────── */
 .spin { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.45); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; }
+.spin-xs { display: inline-block; width: 10px; height: 10px; border: 1.5px solid rgba(255,255,255,.45); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: middle; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Screen top bar ─────────────────────────────────────────────────────────── */
 .screen-top { min-height: 72px; display: grid; grid-template-columns: 36px 1fr 36px; align-items: center; gap: 12px; padding: 18px 28px; border-bottom: 1.5px solid var(--divider); }
 .screen-top h1 { margin: 0; text-align: center; font-size: 18px; font-weight: 950; letter-spacing: .02em; }
 .top-actions { display: flex; align-items: center; justify-content: flex-end; gap: 22px; padding-top: 4px; }
+
+/* ── Dot buttons ────────────────────────────────────────────────────────────── */
 .dot { position: relative; width: 24px; height: 24px; border: 0; border-radius: 999px; flex: none; transition: transform .12s; }
 .dot:hover { transform: scale(1.12); }
 .dot-back { background: var(--muted); }
 .dot-back::after { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: translate(-35%, -50%) rotate(45deg); }
-.dot-red { background: var(--red); }
-.dot-green { background: var(--green); }
+.dot-red    { background: var(--red);    }
+.dot-green  { background: var(--green);  }
 .dot-purple { background: var(--purple); }
 .dot-orange { background: var(--orange); }
+
+/* ── Home screen ────────────────────────────────────────────────────────────── */
 .home-title-area { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 24px 24px 20px; border-bottom: 1.5px solid var(--divider); }
 .home-logo { font-size: 22px; font-weight: 900; line-height: 1.1; }
 .home-user { margin: 4px 0 0; color: var(--muted); font-size: 12px; font-weight: 700; }
 .settings-btn { appearance: none; width: auto; height: auto; border: 0; background: transparent; color: var(--divider); font-size: 18px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 4px; transition: color .15s, transform .4s ease; }
 .settings-btn:hover { color: var(--ink); transform: rotate(60deg); }
-.logout-btn { appearance: none; border: 0; background: transparent; color: var(--divider); font-size: 18px; line-height: 1; padding: 4px 0 0 4px; transition: color .15s; }
-.logout-btn:hover { color: var(--red); }
 .goal-label { padding: 18px 24px 6px; margin: 0; color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .goal-name { margin: 0; padding: 0 24px 16px; font-size: 18px; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .goal-name.empty { color: var(--muted); font-family: inherit; font-size: 14px; font-weight: 800; }
+
+/* ── Orange block ───────────────────────────────────────────────────────────── */
 .orange-block { margin: 0 24px 20px; padding: 18px 20px; border: 2.5px solid var(--orange); }
-.ob-content { transform-origin: center center; }
 .ob-price { font-size: 22px; font-weight: 700; }
 .ob-or, .ob-empty { padding: 10px 0; color: var(--muted); font-size: 12px; font-weight: 900; letter-spacing: .1em; text-align: center; text-transform: uppercase; }
 .ob-empty { letter-spacing: 0; text-transform: none; }
-.ob-or-btn { appearance: none; position: relative; display: block; width: 100%; padding: 12px 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 900; letter-spacing: .1em; text-align: center; user-select: none; transition: color .15s; }
-.ob-or-btn::after { content: '↻'; position: absolute; left: 50%; top: 50%; width: 72px; height: 72px; display: flow; align-items: center; justify-content: center; transform: translate(-50%, -50%) rotate(0deg); transform-origin: center center; font-family: var(--ff-b); font-size: 64px; font-weight: 400; letter-spacing: 0; color: rgba(232, 73, 10, .12); transition: transform .5s ease, color .25s; pointer-events: none; line-height: 1; }
+.ob-or-btn {
+    appearance: none; position: relative; display: block; width: 100%;
+    padding: 12px 0; border: 0; background: transparent;
+    color: var(--muted); font-size: 12px; font-weight: 900;
+    letter-spacing: .1em; text-align: center; user-select: none;
+    transition: color .15s;
+}
+/* The large rotating arrow rendered via ::after */
+.ob-or-btn::after {
+    content: '↻';
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%) rotate(0deg);
+    font-size: 64px; font-weight: 400; letter-spacing: 0;
+    color: rgba(232, 73, 10, .12);
+    transition: transform .5s ease, color .25s;
+    pointer-events: none; line-height: 1;
+}
 .ob-or-btn:hover { color: var(--orange); }
 .ob-or-btn:hover::after { transform: translate(-50%, -50%) rotate(180deg); color: rgba(232, 73, 10, .28); }
-@keyframes obFlash { 0% { opacity: 1; transform: scale(1); } 30% { opacity: 0; transform: scale(.97); } 60% { opacity: 0; transform: scale(.97); } 100% { opacity: 1; transform: scale(1); } }
-.ob-flash { animation: obFlash .32s ease; }
 .ob-equiv { font-size: 20px; font-weight: 700; text-align: right; }
 .fav-row { display: flex; align-items: baseline; gap: 6px; margin: 0; padding: 0 24px 20px; }
 .fav-label { color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
-.fav-name { font-size: 15px; font-weight: 800; }
+.fav-name  { font-size: 15px; font-weight: 800; }
+
+/* ── Nav rows ───────────────────────────────────────────────────────────────── */
 .divrow { border-top: 1.5px solid var(--divider); }
 .nav-row { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 18px 24px; border: 0; background: var(--white); text-align: left; transition: background .12s; }
 .nav-row:hover:not(:disabled) { background: var(--paper); }
 .nav-row:disabled { color: var(--muted); cursor: not-allowed; opacity: .55; }
 .nav-row.divrow { border-top: 1.5px solid var(--divider); }
 .nav-row-label { font-size: 15px; font-weight: 700; }
+
+/* ── Stamp button ───────────────────────────────────────────────────────────── */
 .calc-btn-wrap { margin-top: auto; padding: 24px; }
-.btn-stamp { width: 100%; padding: 20px; border: 0; background: var(--ink); color: #fff; box-shadow: 4px 4px 0 var(--orange); font-size: 16px; font-weight: 900; letter-spacing: .06em; transition: all .13s; }
+.btn-stamp { width: 100%; padding: 20px; border: 0; background: var(--ink); color: #fff; box-shadow: 4px 4px 0 var(--orange); font-size: 16px; font-weight: 900; letter-spacing: .06em; font-family: var(--ff-h); transition: all .13s; }
 .btn-stamp:hover:not(:disabled) { box-shadow: 6px 6px 0 var(--orange); transform: translate(-1px, -1px); }
 .btn-stamp:active:not(:disabled) { box-shadow: 2px 2px 0 var(--orange); transform: translate(1px, 1px); }
+
+/* ── List screen ────────────────────────────────────────────────────────────── */
 .list-screen { background: var(--white); }
 .list-scroll { flex: 1; overflow-y: auto; }
 .list-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 28px; border-bottom: 1.5px solid var(--divider); }
@@ -108,14 +179,16 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .li-right { display: flex; align-items: center; gap: 10px; flex: none; }
 .li-price { font-size: 14px; font-weight: 900; white-space: nowrap; }
 .active-badge { width: 8px; height: 8px; border-radius: 999px; background: var(--orange); }
-.icon-btn { width: 28px; height: 28px; border: 0; border-radius: 999px; background: var(--paper); color: var(--muted); font-weight: 950; }
-.icon-btn.danger:hover { color: #fff; background: var(--red); }
+.icon-btn { width: 28px; height: 28px; border: 0; border-radius: 999px; background: var(--paper); color: var(--muted); font-weight: 950; display: inline-flex; align-items: center; justify-content: center; }
+.icon-btn.danger:hover:not(:disabled) { color: #fff; background: var(--red); }
 .list-empty { flex: 1; min-height: 360px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 60px 32px; }
 .list-empty-icon { font-size: 42px; }
 .list-empty p, .list-loading { color: var(--muted); font-size: 14px; font-weight: 800; text-align: center; }
 .list-loading { padding: 48px 32px; }
 .add-row { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: auto; padding: 20px 28px; border: 0; border-top: 1.5px solid var(--divider); background: var(--white); color: var(--muted); font-size: 15px; font-weight: 850; }
 .add-plus { font-size: 22px; line-height: 1; }
+
+/* ── Calculator screen ──────────────────────────────────────────────────────── */
 .calc-top { grid-template-columns: 28px 1fr 28px; }
 .calc-top h1 { text-align: left; text-transform: uppercase; }
 .calc-content { flex: 1; display: flex; flex-direction: column; }
@@ -146,11 +219,122 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .calc-equiv-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 800; }
 .calc-equiv-price { color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .calc-no-expense { padding: 40px 28px; color: var(--muted); font-size: 14px; font-weight: 800; text-align: center; }
+
+/* ── Settings screen ────────────────────────────────────────────────────────── */
 .settings-form { padding: 28px; }
+.settings-section-label {
+    margin: 0 0 4px;
+    color: var(--muted);
+    font-size: 10px; font-weight: 900;
+    letter-spacing: .08em; text-transform: uppercase;
+    /* add a top separator except for the very first label */
+}
+.settings-form .settings-section-label:not(:first-child) {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1.5px solid var(--divider);
+}
 .logout-row { margin-top: auto; color: var(--red); border-top: 1.5px solid var(--divider); }
+
+/* ── Modal (shared base) ────────────────────────────────────────────────────── */
 .modal-backdrop { position: fixed; inset: 0; z-index: 15; display: flex; align-items: flex-end; justify-content: center; background: rgba(28, 25, 23, .32); padding: 16px; }
 .modal { width: min(100%, 640px); padding: 22px; background: var(--white); box-shadow: 0 -12px 36px var(--shadow); }
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
 .modal-head h2 { margin: 0; font-size: 19px; }
-.modal-close { width: 32px; height: 32px; border: 0; border-radius: 999px; background: var(--paper); font-size: 22px; line-height: 1; }
-@media (min-width: 540px) { .app-shell { margin: 0 auto; } .modal-backdrop { align-items: center; } .modal { border-radius: 24px; } }
+.modal-close { width: 32px; height: 32px; border: 0; border-radius: 999px; background: var(--paper); font-size: 22px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+
+/* ── Confirm modal ──────────────────────────────────────────────────────────── */
+.confirm-modal { padding: 28px 24px 24px; }
+.confirm-message { margin: 0 0 24px; font-size: 16px; font-weight: 700; line-height: 1.5; }
+.confirm-actions { display: flex; gap: 12px; justify-content: flex-end; }
+@media (max-width: 360px) {
+    .confirm-actions { flex-direction: column-reverse; }
+    .confirm-actions .btn-main { width: 100%; }
+}
+
+/* ── Responsive ─────────────────────────────────────────────────────────────── */
+@media (min-width: 540px) {
+    .app-shell { margin: 0 auto; }
+    .modal-backdrop { align-items: center; }
+    .modal { border-radius: 24px; }
+}
+
+.pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    padding: 18px 28px;
+    border-top: 1.5px solid var(--divider);
+    background: var(--white);
+}
+
+.pagination-side {
+    width: 48px;
+    display: flex;
+}
+
+.pagination-side-right {
+    justify-content: flex-end;
+}
+
+.pagination-btn {
+    width: 42px;
+    height: 42px;
+
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+
+    background: var(--white);
+    color: var(--ink);
+
+    font-size: 22px;
+    font-weight: 900;
+    line-height: 1;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    transition:
+            background .15s,
+            border-color .15s,
+            color .15s,
+            transform .15s;
+}
+
+.pagination-btn:hover {
+    background: var(--orange);
+    border-color: var(--orange);
+    color: #fff;
+    transform: translateY(-1px);
+}
+
+.pagination-btn:active {
+    transform: scale(.92);
+}
+.list-screen {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+}
+
+.list-scroll {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+/* кнопка всегда внизу контента, но внутри скролла */
+.add-row {
+    margin-top: auto;
+}
+
+/* ПАГИНАЦИЯ ПРИЛИПАЕТ К НИЗУ ЭКРАНА */
+.pagination {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+}

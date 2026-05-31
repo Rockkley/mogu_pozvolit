@@ -1,5 +1,12 @@
 import { apiClient } from './client';
-import type { AuthSession, CalculateResult, CurrencyResponse, Item, ListResponse, UserProfile } from '../types/api';
+import type {
+    AuthSession,
+    CalculateResult,
+    CurrencyResponse,
+    Item,
+    ListResponse,
+    UserProfile,
+} from '../types/api';
 
 export interface RegisterPayload {
     firstName: string;
@@ -14,11 +21,25 @@ export interface ItemPayload {
     currency: string;
 }
 
+/** Fields that may be PATCHed on a user profile. All are optional. */
+export interface UpdateUserPayload {
+    first_name?: string;
+    second_name?: string;
+    email?: string;
+    /** Monthly salary amount; 0 means "not set". */
+    salary?: number;
+    /** ISO 4217 currency code for the salary field. */
+    salary_currency?: string;
+}
+
 interface LoginResponse {
     token: string;
     user_id: string;
     first_name: string;
 }
+
+// Maximum items per page — must match maxPageSize in internal/transport/handlers/helpers.go
+const PAGE_SIZE = 200;
 
 export const authApi = {
     async login(email: string, password: string): Promise<AuthSession> {
@@ -37,7 +58,7 @@ export const userApi = {
     profile(userId: string): Promise<UserProfile> {
         return apiClient.get(`/users/${userId}/`);
     },
-    update(userId: string, payload: Partial<{ first_name: string; second_name: string; email: string }>): Promise<void> {
+    update(userId: string, payload: UpdateUserPayload): Promise<void> {
         return apiClient.patch(`/users/${userId}/`, payload);
     },
 };
@@ -47,7 +68,9 @@ export const itemApi = {
         return apiClient.get(`/currencies?base=${encodeURIComponent(base)}`);
     },
     list(userId: string, kind: 'wishes' | 'expenses', base = 'RUB'): Promise<ListResponse<Item>> {
-        return apiClient.get(`/users/${userId}/${kind}?pageSize=100&sort=date&dir=desc&base=${encodeURIComponent(base)}`);
+        return apiClient.get(
+            `/users/${userId}/${kind}?pageSize=${PAGE_SIZE}&sort=date&dir=desc&base=${encodeURIComponent(base)}`,
+        );
     },
     add(userId: string, kind: 'wishes' | 'expenses', payload: ItemPayload): Promise<{ id: string }> {
         return apiClient.post(`/users/${userId}/${kind}`, payload);
@@ -56,6 +79,8 @@ export const itemApi = {
         return apiClient.delete(`/users/${userId}/${kind}/${itemId}`);
     },
     calculate(userId: string, base = 'RUB'): Promise<CalculateResult> {
-        return apiClient.get(`/users/${userId}/calculate?pageSize=100&base=${encodeURIComponent(base)}`);
+        return apiClient.get(
+            `/users/${userId}/calculate?pageSize=${PAGE_SIZE}&base=${encodeURIComponent(base)}`,
+        );
     },
 };

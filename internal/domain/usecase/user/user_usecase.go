@@ -30,11 +30,13 @@ func (u *UserUsecase) CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid
 	}
 
 	usr := entity.User{
-		ID:           uuid.New(),
-		FirstName:    d.FirstName,
-		SecondName:   d.SecondName,
-		Email:        d.Email,
-		PasswordHash: hash,
+		ID:             uuid.New(),
+		FirstName:      d.FirstName,
+		SecondName:     d.SecondName,
+		Email:          d.Email,
+		PasswordHash:   hash,
+		Salary:         0,
+		SalaryCurrency: "RUB",
 	}
 
 	if err = u.repo.CreateUser(ctx, usr); err != nil {
@@ -50,7 +52,8 @@ func (u *UserUsecase) UpdateUserProfile(ctx context.Context, userID uuid.UUID, d
 	}
 
 	// No fields provided — nothing to update, not an error.
-	if d.FirstName == nil && d.SecondName == nil && d.Email == nil {
+	if d.FirstName == nil && d.SecondName == nil && d.Email == nil &&
+		d.Salary == nil && d.SalaryCurrency == nil {
 		return nil
 	}
 
@@ -68,6 +71,12 @@ func (u *UserUsecase) UpdateUserProfile(ctx context.Context, userID uuid.UUID, d
 	if d.Email != nil {
 		usr.Email = *d.Email
 	}
+	if d.Salary != nil {
+		usr.Salary = *d.Salary
+	}
+	if d.SalaryCurrency != nil {
+		usr.SalaryCurrency = *d.SalaryCurrency
+	}
 
 	return u.repo.UpdateUser(ctx, usr)
 }
@@ -77,12 +86,7 @@ func (u *UserUsecase) GetUserByEmail(ctx context.Context, email string) (dto.Use
 	if err != nil {
 		return dto.UserProfileDTO{}, err
 	}
-	return dto.UserProfileDTO{
-		ID:         usr.ID,
-		FirstName:  usr.FirstName,
-		SecondName: usr.SecondName,
-		Email:      usr.Email,
-	}, nil
+	return userToDTO(usr), nil
 }
 
 func (u *UserUsecase) GetUserByID(ctx context.Context, id uuid.UUID) (dto.UserProfileDTO, error) {
@@ -90,14 +94,22 @@ func (u *UserUsecase) GetUserByID(ctx context.Context, id uuid.UUID) (dto.UserPr
 	if err != nil {
 		return dto.UserProfileDTO{}, err
 	}
-	return dto.UserProfileDTO{
-		ID:         usr.ID,
-		FirstName:  usr.FirstName,
-		SecondName: usr.SecondName,
-		Email:      usr.Email,
-	}, nil
+	return userToDTO(usr), nil
 }
 
 func (u *UserUsecase) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 	return u.repo.DeleteUser(ctx, userID)
+}
+
+// userToDTO maps entity.User → dto.UserProfileDTO.
+// Centralised here so any new fields are added in one place.
+func userToDTO(usr entity.User) dto.UserProfileDTO {
+	return dto.UserProfileDTO{
+		ID:             usr.ID,
+		FirstName:      usr.FirstName,
+		SecondName:     usr.SecondName,
+		Email:          usr.Email,
+		Salary:         usr.Salary,
+		SalaryCurrency: usr.SalaryCurrency,
+	}
 }

@@ -11,6 +11,10 @@ export interface UserProfile {
     first_name: string;
     second_name: string;
     email: string;
+    /** Monthly salary amount in salary_currency units. 0 = not set. */
+    salary: number;
+    /** ISO 4217 currency code for salary. Default: 'RUB'. */
+    salary_currency: string;
 }
 
 export interface Item {
