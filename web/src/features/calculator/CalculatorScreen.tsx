@@ -51,7 +51,7 @@ export function CalculatorScreen({ data, index, onIndexChange, onBack }: Calcula
                     <section className="calc-or-block" aria-label="Переключение текущей цели">
                         <div className="calc-arrows">
                             <button className="arrow-btn" type="button" disabled={safeIndex <= 0} onClick={() => onIndexChange(safeIndex - 1)} aria-label="Предыдущая цель">←</button>
-                            <span className="or-badge">или</span>
+                            <span className="or-badge" >или</span>
                             <button className="arrow-btn" type="button" disabled={safeIndex >= wishes.length - 1} onClick={() => onIndexChange(safeIndex + 1)} aria-label="Следующая цель">→</button>
                         </div>
                     </section>
