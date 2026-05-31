@@ -153,7 +153,7 @@ export function HomeScreen({
                     disabled={!wishes.length || !expenses.length}
                     onClick={() => onNavigate('calculator')}
                 >
-                    Посчитать
+                    Расчёт
                 </button>
             </div>
         </main>

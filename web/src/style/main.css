@@ -25,7 +25,10 @@ body { display: flex; justify-content: center; align-items: flex-start; font-fam
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .55; }
-.app-shell { width: 100%; max-width: 500px; min-height: 100vh; background: var(--white); position: relative; overflow: hidden; }
+.app-shell { width: 100%; max-width: 500px; min-height: 100vh; background: var(--white); position: relative; overflow: hidden;  box-shadow:
+        0 0 0 1px rgba(0,0,0,.03),
+        0 12px 40px rgba(0,0,0,.08),
+        0 32px 80px rgba(0,0,0,.06);}
 .screen, .auth-screen { min-height: 100vh; display: flex; flex-direction: column; animation: fade-in .18s ease; }
 @keyframes fade-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
@@ -118,15 +121,18 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .home-title-area { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 24px 24px 20px; border-bottom: 1.5px solid var(--divider); }
 .home-logo { font-size: 22px; font-weight: 900; line-height: 1.1; }
 .home-user { margin: 4px 0 0; color: var(--muted); font-size: 12px; font-weight: 700; }
-.settings-btn { appearance: none; width: auto; height: auto; border: 0; background: transparent; color: var(--divider); font-size: 18px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 4px; transition: color .15s, transform .4s ease; }
+.settings-btn { appearance: none; width: auto; height: auto; border: 0; background: transparent; color: var(--divider); font-size: 28px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 4px; transition: color .15s, transform .4s ease; }
 .settings-btn:hover { color: var(--ink); transform: rotate(60deg); }
 .goal-label { padding: 18px 24px 6px; margin: 0; color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .goal-name { margin: 0; padding: 0 24px 16px; font-size: 18px; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .goal-name.empty { color: var(--muted); font-family: inherit; font-size: 14px; font-weight: 800; }
 
 /* ── Orange block ───────────────────────────────────────────────────────────── */
-.orange-block { margin: 0 24px 20px; padding: 18px 20px; border: 2.5px solid var(--orange); }
-.ob-price { font-size: 22px; font-weight: 700; }
+.orange-block { margin: 0 24px 20px;  border-radius:6px;padding:28px;
+    background:#fff;
+    box-shadow:0 20px 30px rgba(232,73,10,.08); border: 3px solid var(--orange); }
+
+.ob-price { font-size: 32px; font-weight: 700; }
 .ob-or, .ob-empty { padding: 10px 0; color: var(--muted); font-size: 12px; font-weight: 900; letter-spacing: .1em; text-align: center; text-transform: uppercase; }
 .ob-empty { letter-spacing: 0; text-transform: none; }
 .ob-or-btn {
@@ -141,29 +147,41 @@ button:disabled { cursor: not-allowed; opacity: .55; }
     content: '↻';
     position: absolute; left: 50%; top: 50%;
     transform: translate(-50%, -50%) rotate(0deg);
-    font-size: 64px; font-weight: 400; letter-spacing: 0;
+    font-size: 64px; font-weight: 900; letter-spacing: 0;
     color: rgba(232, 73, 10, .12);
     transition: transform .5s ease, color .25s;
     pointer-events: none; line-height: 1;
 }
 .ob-or-btn:hover { color: var(--orange); }
 .ob-or-btn:hover::after { transform: translate(-50%, -50%) rotate(180deg); color: rgba(232, 73, 10, .28); }
-.ob-equiv { font-size: 20px; font-weight: 700; text-align: right; }
+.ob-equiv { font-size: 28px; font-weight: 700; text-align: right; }
 .fav-row { display: flex; align-items: baseline; gap: 6px; margin: 0; padding: 0 24px 20px; }
 .fav-label { color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
 .fav-name  { font-size: 15px; font-weight: 800; }
 
 /* ── Nav rows ───────────────────────────────────────────────────────────────── */
 .divrow { border-top: 1.5px solid var(--divider); }
-.nav-row { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 18px 24px; border: 0; background: var(--white); text-align: left; transition: background .12s; }
+.nav-row { display: flex; position: relative; overflow: hidden; align-items: center; justify-content: space-between; width: 100%; padding: 18px 24px; border: 0; background: var(--white); text-align: left; transition: background .12s; }
 .nav-row:hover:not(:disabled) { background: var(--paper); }
 .nav-row:disabled { color: var(--muted); cursor: not-allowed; opacity: .55; }
 .nav-row.divrow { border-top: 1.5px solid var(--divider); }
 .nav-row-label { font-size: 15px; font-weight: 700; }
+.nav-row::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,.03);
 
+    opacity: 0;
+    transition: opacity .15s ease;
+}
+.nav-row:active::after {
+    opacity: 1;
+}
 /* ── Stamp button ───────────────────────────────────────────────────────────── */
 .calc-btn-wrap { margin-top: auto; padding: 24px; }
-.btn-stamp { width: 100%; padding: 20px; border: 0; background: var(--ink); color: #fff; box-shadow: 4px 4px 0 var(--orange); font-size: 16px; font-weight: 900; letter-spacing: .06em; font-family: var(--ff-h); transition: all .13s; }
+
+.btn-stamp { width: 100%; border-radius:6px; padding: 20px; border: 0; background: var(--ink); color: #fff; box-shadow: 4px 4px 0 var(--orange); font-size: 16px; font-weight: 900; letter-spacing: .06em; font-family: var(--ff-h); transition: all .13s; }
 .btn-stamp:hover:not(:disabled) { box-shadow: 6px 6px 0 var(--orange); transform: translate(-1px, -1px); }
 .btn-stamp:active:not(:disabled) { box-shadow: 2px 2px 0 var(--orange); transform: translate(1px, 1px); }
 
@@ -254,7 +272,8 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 
 /* ── Responsive ─────────────────────────────────────────────────────────────── */
 @media (min-width: 540px) {
-    .app-shell { margin: 0 auto; }
+
+    .app-shell { margin: 0 auto;   border-radius: 24px;}
     .modal-backdrop { align-items: center; }
     .modal { border-radius: 24px; }
 }
