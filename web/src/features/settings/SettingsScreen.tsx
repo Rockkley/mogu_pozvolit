@@ -120,46 +120,66 @@ export function SettingsScreen({
                     {/* ── Profile ─────────────────────────────────────────── */}
                     <p className="settings-section-label">Профиль</p>
 
-                    <label>
-                        <span className="f-label">Имя</span>
-                        <input
-                            className="f-input"
-                            name="firstName"
-                            defaultValue={profile?.first_name ?? session.firstName}
-                        />
-                    </label>
-                    <label>
-                        <span className="f-label">Фамилия</span>
-                        <input
-                            className="f-input"
-                            name="secondName"
-                            // Always sourced from server profile — not localStorage.
-                            // This fixes the bug where secondName disappeared after re-login.
-                            defaultValue={profile?.second_name ?? ''}
-                        />
-                    </label>
-
-                    {/* ── Salary ──────────────────────────────────────────── */}
-                    <p className="settings-section-label">Зарплата</p>
-
-                    <div className="f-row price-row">
-                        <label>
-                            <span className="f-label">Сумма в месяц</span>
+                    <div className="f-row">
+                        <label className="f-col">
+                            <span className="f-label">Имя</span>
                             <input
-                                className="f-input price-input"
-                                name="salary"
-                                inputMode="decimal"
-                                value={salaryText}
-                                onChange={(e) => setSalaryText(formatPriceInput(e.target.value))}
-                                placeholder="0"
+                                className="f-input"
+                                name="firstName"
+                                defaultValue={profile?.first_name ?? session.firstName}
                             />
                         </label>
                         <label>
-                            <span className="f-label">Валюта</span>
+                            <span className="f-label">Фамилия</span>
+                            <input
+                                className="f-input"
+                                name="secondName"
+                                // Always sourced from server profile — not localStorage.
+                                // This fixes the bug where secondName disappeared after re-login.
+                                defaultValue={profile?.second_name ?? ''}
+                            />
+                        </label>
+                    </div>
+                        {/* ── Salary ──────────────────────────────────────────── */}
+                        <p className="settings-section-label">Зарплата</p>
+
+                        <div className="f-row price-row">
+                            <label>
+                                <span className="f-label">Сумма в месяц</span>
+                                <input
+                                    className="f-input price-input"
+                                    name="salary"
+                                    inputMode="decimal"
+                                    value={salaryText}
+                                    onChange={(e) => setSalaryText(formatPriceInput(e.target.value))}
+                                    placeholder="0"
+                                />
+                            </label>
+                            <label>
+                                <span className="f-label">Валюта</span>
+                                <select
+                                    className="f-input"
+                                    name="salaryCurrency"
+                                    defaultValue={profile?.salary_currency ?? 'RUB'}
+                                >
+                                    {currencies.map((c) => (
+                                        <option key={c} value={c}>
+                                            {c}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                        </div>
+
+                        {/* ── App preferences ─────────────────────────────────── */}
+                        <p className="settings-section-label">Приложение</p>
+
+                        <label>
+                            <span className="f-label">Валюта по умолчанию</span>
                             <select
                                 className="f-input"
-                                name="salaryCurrency"
-                                defaultValue={profile?.salary_currency ?? 'RUB'}
+                                name="currency"
+                                defaultValue={defaultCurrency}
                             >
                                 {currencies.map((c) => (
                                     <option key={c} value={c}>
@@ -168,31 +188,12 @@ export function SettingsScreen({
                                 ))}
                             </select>
                         </label>
-                    </div>
 
-                    {/* ── App preferences ─────────────────────────────────── */}
-                    <p className="settings-section-label">Приложение</p>
-
-                    <label>
-                        <span className="f-label">Валюта по умолчанию</span>
-                        <select
-                            className="f-input"
-                            name="currency"
-                            defaultValue={defaultCurrency}
-                        >
-                            {currencies.map((c) => (
-                                <option key={c} value={c}>
-                                    {c}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-
-                    <button className="btn-main" disabled={pending}>
-                        {pending ? <span className="spin" /> : 'Сохранить'}
-                    </button>
+                        <button className="btn-main" disabled={pending}>
+                            {pending ? <span className="spin"/> : 'Сохранить'}
+                        </button>
                 </form>
-            )}
+                )}
 
             {/* ── Logout — always visible ──────────────────────────────────── */}
             <button className="nav-row logout-row" type="button" onClick={onLogout}>
