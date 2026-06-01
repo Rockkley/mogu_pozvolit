@@ -59,10 +59,10 @@ export function HomeScreen({
             : '';
 
     // ── Display equiv: shuffle overrides only the expense slot ────────────────
-    // When not shuffled, prefer fav expense's calc row, then is_best, then first.
     const baseCalcWish =
-        calcData?.wishes.find((w) => w.wish_title === (displayWish?.wish_title ?? activeWish?.title)) ??
-        null;
+        calcData?.wishes.find(
+            (w) => w.wish_title === (displayWish?.wish_title ?? activeWish?.title),
+        ) ?? null;
 
     let displayEquiv: Equivalent | undefined;
     if (shuffle.equivalent) {
@@ -76,11 +76,8 @@ export function HomeScreen({
             : (pos.find((eq) => eq.is_best) ?? pos[0]);
     }
 
-    // Restore-wish button: visible only when wish slot is shuffled
     const wishIsShuffled = !!shuffle.wish;
     const canRestoreWish = !!activeWish;
-
-    // Restore-expense: visible only when expense slot is shuffled
     const expenseIsShuffled = !!shuffle.equivalent;
 
     return (
@@ -100,10 +97,10 @@ export function HomeScreen({
             </section>
 
             {/* ── "Цель сейчас" label ──────────────────────────────────────── */}
-            <p className="goal-label">Цель сейчас</p>
+            {/* ── Goal title embedded into orange block border ─────────────── */}
+            <span className="goal-label">Цель сейчас:</span>
+            <div className="goal-frame-title">
 
-            {/* ── Goal name + restore-wish button (inline right) ───────────── */}
-            <div className="goal-name-row">
                 <h2
                     key={`goal-${flashKey}`}
                     className={`goal-name${displayTitle ? '' : ' empty'}${flashKey > 0 ? ' ob-flash' : ''}`}
@@ -111,7 +108,6 @@ export function HomeScreen({
                     {displayTitle || (wishes.length ? 'Выберите цель' : 'Пока нет целей')}
                 </h2>
 
-                {/* 📍 restore-wish: visible when wish is shuffled, restores only wish */}
                 <button
                     className={`restore-wish-btn${wishIsShuffled && canRestoreWish ? '' : ' restore-wish-btn--hidden'}`}
                     type="button"
@@ -119,14 +115,24 @@ export function HomeScreen({
                     onClick={onRestoreWish}
                     aria-label="Вернуться к выбранной цели"
                     title="Вернуться к выбранной цели"
-                >📍</button>
+                >
+                    📍
+                </button>
             </div>
 
-            {/* ── Orange block ─────────────────────────────────────────────── */}
+            {/* ── Orange block: two-tone split ─────────────────────────────── */}
             <section className="orange-block">
                 {activeWish ? (
-                    <div key={flashKey} className={flashKey > 0 ? 'ob-flash' : undefined}>
-                        <div className="ob-price">{displayPrice}</div>
+                    <>
+                        {/* Top half — wish price on paper background */}
+                        <div
+                            key={`top-${flashKey}`}
+                            className={`ob-top${flashKey > 0 ? ' ob-flash' : ''}`}
+                        >
+                            <div className="ob-price">{displayPrice}</div>
+                        </div>
+
+                        {/* Divider / shuffle button */}
                         {displayEquiv ? (
                             <>
                                 <button
@@ -135,21 +141,28 @@ export function HomeScreen({
                                     onClick={handleShuffle}
                                     aria-label="Показать случайный расчёт"
                                 >— или —</button>
-                                <div className="ob-equiv">
-                                    {displayEquiv.count.toLocaleString('ru-RU')}{' '}
-                                    {displayEquiv.expense_title}
+
+                                {/* Bottom half — expense count on warm cream */}
+                                <div
+                                    key={`bot-${flashKey}`}
+                                    className={`ob-bottom${flashKey > 0 ? ' ob-flash' : ''}`}
+                                >
+                                    <div className="ob-equiv">
+                                        {displayEquiv.count.toLocaleString('ru-RU')}{' '}
+                                        {displayEquiv.expense_title}
+                                    </div>
                                 </div>
                             </>
                         ) : (
                             <div className="ob-or">Добавьте траты для расчёта</div>
                         )}
-                    </div>
+                    </>
                 ) : (
                     <div className="ob-empty">Добавьте цель и трату, чтобы увидеть расчёт</div>
                 )}
             </section>
 
-            {/* ── Favourite expense row — click restores only the expense slot ─ */}
+            {/* ── Favourite expense row ────────────────────────────────────── */}
             {activeFavExpense && (
                 <button
                     className={`fav-row fav-row--btn${expenseIsShuffled ? ' fav-row--shuffled' : ''}`}

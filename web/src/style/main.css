@@ -407,8 +407,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 }
 /* Hidden but still occupies space so the h2 doesn't jump */
 .restore-wish-btn--hidden {
-    visibility: hidden;
-    pointer-events: none;
+    display: none;
 }
 
 /* ── Fav row as a button with hover effect ─────────────────────────────────── */
@@ -565,4 +564,569 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 /* (The wish badge stays orange too — same palette, distinction via placement) */
 .active-badge--expense {
     background: var(--purple);
+}
+/* ── Patch: append to END of web/src/style/main.css ────────────────────────*/
+
+/* ── Goal name row ──────────────────────────────────────────────────────── */
+.goal-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 14px 16px 24px;
+    min-width: 0;
+}
+.goal-name-row .goal-name {
+    padding: 0;
+    margin: 0;
+    flex: 1;
+    min-width: 0;
+}
+
+/* ── Restore-wish button (📍) ────────────────────────────────────────────── */
+.restore-wish-btn {
+    appearance: none;
+    flex: none;
+    border: 0;
+    background: transparent;
+    padding: 2px 4px;
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+    border-radius: 6px;
+    opacity: 0.88;
+    transition: transform .14s, opacity .14s;
+    visibility: visible;
+}
+.restore-wish-btn:hover:not(:disabled) { transform: scale(1.22); opacity: 1; }
+.restore-wish-btn:active:not(:disabled) { transform: scale(.88); }
+.restore-wish-btn--hidden { visibility: hidden; pointer-events: none; }
+
+/* ── Two-tone orange block — CSS Grid layout ─────────────────────────────── */
+/*
+   Grid rows:
+     1fr  → ob-top   (wish price)
+     auto → ob-or-btn / ob-or  (the "или" label — minimal height)
+     1fr  → ob-bottom (expense count)
+
+   The colour split happens at the ob-top / ob-or boundary.
+   No border between rows — gradient via background colours only.
+*/
+.orange-block {
+    padding: 0 !important;
+    overflow: hidden;
+    display: grid !important;
+    grid-template-rows: 1fr auto 1fr;
+    border: 2.5px solid var(--orange);
+    border-radius: 6px;
+    min-height: 200px;         /* ensures halves are visually substantial */
+}
+
+/* Top half — very light warm white */
+.ob-top {
+    background: #FDF9F5;
+    display: flex;
+    align-items: center;
+    padding: 24px 24px 16px;
+}
+
+/* Bottom half — slightly warmer apricot tint */
+.ob-bottom {
+    background: #FAF0E6;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 16px 24px 24px;
+}
+
+/* "или" button — sits in the middle grid row, no border, inherits split look */
+.orange-block .ob-or-btn {
+    grid-row: 2;
+    /* Top part of button = top colour, bottom = bottom colour.
+       We fake this with a linear-gradient background */
+    background: linear-gradient(
+            to bottom,
+            #FDF9F5 50%,
+            #FAF0E6 50%
+    ) !important;
+    border: none !important;
+    border-radius: 0;
+    padding: 0;
+    width: 100%;
+    /* The ↻ pseudo-element is already centred via the existing .ob-or-btn::after */
+}
+
+/* Override font size to keep the label small and centred */
+.orange-block .ob-or-btn {
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: .12em;
+    color: var(--muted);
+    line-height: 28px;        /* visible height of the "или" row */
+}
+
+/* Prices */
+.ob-top .ob-price {
+    font-size: 32px;
+    line-height: 1.1;
+    width: 100%;
+}
+
+.ob-bottom .ob-equiv {
+    font-size: 26px;
+    line-height: 1.2;
+    text-align: right;
+    width: 100%;
+}
+
+/* Plain "или" text when no expenses */
+.orange-block .ob-or {
+    grid-row: 2;
+    background: linear-gradient(to bottom, #FDF9F5 50%, #FAF0E6 50%);
+    border: none;
+    text-align: center;
+    padding: 4px 24px;
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 900;
+    letter-spacing: .12em;
+    line-height: 28px;
+}
+
+/* Empty state — single cell, no grid split */
+.orange-block:has(.ob-empty) {
+    display: flex !important;
+    grid-template-rows: unset;
+}
+.orange-block .ob-empty {
+    background: #FDF9F5;
+    padding: 32px 24px;
+    text-align: center;
+    width: 100%;
+}
+
+/* ── Fav row as interactive button ──────────────────────────────────────── */
+.fav-row--btn {
+    appearance: none;
+    border: 0;
+    width: 100%;
+    text-align: left;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 0 24px 20px;
+    background: transparent;
+    cursor: pointer;
+    transition: background .14s ease;
+}
+.fav-row--btn:hover {
+    background: color-mix(in srgb, var(--orange) 6%, var(--white));
+}
+.fav-row--btn:active {
+    background: color-mix(in srgb, var(--orange) 11%, var(--white));
+}
+.fav-row--shuffled { opacity: 0.6; }
+.fav-row--shuffled:hover { opacity: 1; }
+
+.fav-restore-hint {
+    flex: none;
+    margin-left: 4px;
+    font-size: 14px;
+    color: var(--orange);
+    font-weight: 900;
+    line-height: 1;
+    align-self: baseline;
+}
+
+/* ── Fav price ───────────────────────────────────────────────────────────── */
+.fav-price {
+    margin-left: auto;
+    padding-left: 8px;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--ink);
+    white-space: nowrap;
+    flex: none;
+}
+
+/* ── Active badge for favourite expense ─────────────────────────────────── */
+.active-badge--expense { background: var(--purple); }
+
+/* ── Patch: append to END of web/src/style/main.css ────────────────────────*/
+
+/* ── Goal name row ──────────────────────────────────────────────────────── */
+.goal-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 14px 16px 24px;
+    min-width: 0;
+}
+.goal-name-row .goal-name {
+    padding: 0;
+    margin: 0;
+    flex: 1;
+    min-width: 0;
+}
+
+/* ── Restore-wish button (📍) ────────────────────────────────────────────── */
+.restore-wish-btn {
+    appearance: none;
+    flex: none;
+    border: 0;
+    background: transparent;
+    padding: 2px 4px;
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+    border-radius: 6px;
+    opacity: 0.88;
+    transition: transform .14s, opacity .14s;
+    visibility: visible;
+}
+.restore-wish-btn:hover:not(:disabled) { transform: scale(1.22); opacity: 1; }
+.restore-wish-btn:active:not(:disabled) { transform: scale(.88); }
+.restore-wish-btn--hidden { visibility: hidden; pointer-events: none; }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   TWO-TONE ORANGE BLOCK — gradient border via ::before pseudo-element
+   Technique: position the block relatively, ::before fills it with a
+   gradient and sits behind the content layer which has its own background.
+   ════════════════════════════════════════════════════════════════════════ */
+.orange-block {
+    position: relative;
+    margin: 0 20px 20px !important;
+    padding: 0 !important;
+    overflow: hidden;
+    display: grid !important;
+    grid-template-rows: 1fr auto 1fr;
+    min-height: 210px;
+
+    /* No border — handled by ::before */
+    border: none !important;
+    border-radius: 20px !important;
+    background: transparent !important;
+
+    /* Ambient glow only — no ring shadow */
+    box-shadow:
+            0 8px 28px rgba(232, 73, 10, 0.13),
+            0 2px 8px  rgba(28,  25, 23, 0.05);
+}
+
+/*
+  ::before draws the gradient border:
+  - fills the full block including border area (inset -2.5px)
+  - gradient goes: light orange top → vivid orange middle → light orange bottom
+  - sits behind everything via z-index: -1 on the content cells
+*/
+.orange-block::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 20px;
+    padding: 2.5px;
+
+    background: linear-gradient(
+            to bottom,
+            rgba(232,73,10,.25) 0%,
+            rgba(232,73,10,.70) 42%,
+            rgba(232,73,10,.85) 50%,
+            rgba(232,73,10,.70) 58%,
+            rgba(232,73,10,.25) 100%
+    );
+
+    -webkit-mask:
+            linear-gradient(#fff 0 0) content-box,
+            linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+
+    pointer-events: none;
+
+    /* БЫЛО z-index: 1 */
+    z-index: 10;
+}
+
+/* Content cells need their own background so ::before gradient shows only
+   at the edges (the pseudo clips it away from content area) */
+
+/* ── Top half: pure white → light peach ─────────────────────────────────── */
+.ob-top {
+    background: linear-gradient(210deg,
+    #ffffff  0%,
+    #ffFfff 75%,
+    #FDF2E8 100%
+    );
+    display: flex;
+    align-items: center;
+    padding: 28px 28px 18px;
+    border-radius: 18px 18px 0 0;   /* 20 - 2.5px border ≈ 18 */
+    position: relative;
+    z-index: 0;
+}
+
+/* ── Bottom half: warm cream → saturated apricot ────────────────────────── */
+.ob-bottom {
+    background: linear-gradient(30deg,
+    #ffffff  0%,
+    #ffffff 35%,
+    #FEF2E8 100%
+    );
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 18px 28px 28px;
+    border-radius: 0 0 18px 18px;
+    position: relative;
+    z-index: 0;
+    box-shadow: inset 0 6px 20px rgba(232, 73, 10, 0.07);
+}
+
+/* ── "или" gradient bridge ───────────────────────────────────────────────── */
+.orange-block .ob-or-btn {
+    grid-row: 2;
+    background: linear-gradient(
+            to bottom,
+            #FEF2E8  0%,
+            #FDEBD8 100%
+    ) !important;
+    border: none !important;
+    border-radius: 0;
+    padding: 2px 0;
+    width: 100%;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: .18em;
+    color: rgba(120, 113, 108, 0.65);
+    line-height: 26px;
+    text-transform: uppercase;
+    position: relative;
+    z-index: 0;
+    box-shadow:
+            inset 0  5px 12px rgba(232, 73, 10, 0.06),
+            inset 0 -5px 12px rgba(232, 73, 10, 0.05);
+}
+
+/* ── Prices ──────────────────────────────────────────────────────────────── */
+.ob-top .ob-price {
+    font-size: 34px;
+    line-height: 1.1;
+    width: 100%;
+    text-shadow: 0 1px 0 rgba(255,255,255,.9);
+}
+
+.ob-bottom .ob-equiv {
+    font-size: 26px;
+    line-height: 1.2;
+    text-align: right;
+    width: 100%;
+    color: #2a1f14;
+}
+
+/* ── Plain "или" (no expenses yet) ──────────────────────────────────────── */
+.orange-block .ob-or {
+    grid-row: 2;
+    background: linear-gradient(to bottom, #FEF2E8, #FDEBD8);
+    border: none;
+    text-align: center;
+    padding: 4px 24px;
+    font-size: 10px;
+    letter-spacing: .14em;
+    color: rgba(120, 113, 108, 0.65);
+    font-weight: 900;
+    line-height: 26px;
+    text-transform: uppercase;
+    position: relative;
+    z-index: 0;
+}
+
+/* ── Empty state ─────────────────────────────────────────────────────────── */
+.orange-block:has(.ob-empty) {
+    display: flex !important;
+    grid-template-rows: unset;
+    min-height: unset;
+}
+.orange-block .ob-empty {
+    background: linear-gradient(145deg, #ffffff, #FEF2E8);
+    padding: 36px 28px;
+    text-align: center;
+    width: 100%;
+    border-radius: 18px;
+    position: relative;
+    z-index: 0;
+}
+
+/* ── Fav row as interactive button ──────────────────────────────────────── */
+.fav-row--btn {
+    appearance: none;
+    border: 0;
+    width: 100%;
+    text-align: left;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 0 24px 20px;
+    background: transparent;
+    cursor: pointer;
+    transition: background .14s ease;
+}
+.fav-row--btn:hover {
+    background: color-mix(in srgb, var(--orange) 6%, var(--white));
+}
+.fav-row--btn:active {
+    background: color-mix(in srgb, var(--orange) 11%, var(--white));
+}
+.fav-row--shuffled { opacity: 0.6; }
+.fav-row--shuffled:hover { opacity: 1; }
+
+.fav-restore-hint {
+    flex: none;
+    margin-left: 4px;
+    font-size: 14px;
+    color: var(--orange);
+    font-weight: 900;
+    line-height: 1;
+    align-self: baseline;
+}
+
+/* ── Fav price ───────────────────────────────────────────────────────────── */
+.fav-price {
+    margin-left: auto;
+    padding-left: 8px;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--ink);
+    white-space: nowrap;
+    flex: none;
+}
+
+/* ── Active badge for favourite expense ──────────────────────────────────── */
+.active-badge--expense { background: var(--purple); }
+/* ── Goal title on orange-block border ─────────────────────────── */
+
+.goal-frame-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    width: fit-content;
+    max-width: calc(100% - 48px);
+
+    margin: 6px 0 -14px 40px;
+    padding: 0 12px;
+
+    background: var(--white);
+    position: relative;
+    z-index: 5;
+}
+
+.goal-frame-title .goal-label {
+    padding: 0;
+    margin: 0;
+
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+
+    white-space: nowrap;
+}
+
+.goal-frame-title .goal-name {
+    padding: 0;
+    margin: 0;
+
+    font-size: 18px;
+    font-weight: 900;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.goal-frame-title .goal-name.empty {
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.goal-frame-title .restore-wish-btn {
+    margin-left: 2px;
+}
+
+/* чуть опускаем карточку, чтобы заголовок сел на рамку */
+.orange-block {
+    margin-top: 0 !important;
+}
+/* кнопка-переключатель всегда выше обеих половинок */
+.orange-block .ob-or-btn {
+    position: relative;
+    z-index: 20;
+    overflow: visible;
+}
+
+.orange-block .ob-or-btn::after {
+    z-index: 21;
+    pointer-events: none;
+}
+
+/* половинки карточки ниже стрелки */
+.ob-top,
+.ob-bottom {
+    position: relative;
+    z-index: 1;
+}
+/* верхняя и нижняя части */
+.ob-top,
+.ob-bottom {
+    position: relative;
+    z-index: 2;
+}
+
+/* центральная полоска */
+.orange-block .ob-or-btn,
+.orange-block .ob-or {
+    position: relative;
+    z-index: 2;
+}
+
+/* сама рамка */
+.orange-block::before {
+    z-index: 10;
+}
+
+/* только стрелка поверх рамки */
+.orange-block .ob-or-btn::after {
+    z-index: 20;
+    pointer-events: none;
+}
+.goal-frame-title {
+    background: var(--white);
+    position: relative;
+    z-index: 30;
+}
+
+/* верх и низ */
+.ob-top,
+.ob-bottom {
+    position: relative;
+    z-index: 1;
+}
+
+/* центральная полоса */
+.orange-block .ob-or-btn,
+.orange-block .ob-or {
+    position: relative;
+    z-index: 15;
+}
+
+/* рамка */
+.orange-block::before {
+    z-index: 17;
+}
+
+/* стрелка */
+.orange-block .ob-or-btn::after {
+    z-index: 16;
+    pointer-events: none;
 }
