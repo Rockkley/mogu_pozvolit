@@ -1,0 +1,53 @@
+// src/style/mixins.scss
+
+// Кнопка-иконка в круге
+@mixin circle-btn($size: 28px, $bg: $paper, $color: $muted) {
+  width: $size;
+  height: $size;
+  border: 0;
+  border-radius: 50%;
+  background: $bg;
+  color: $color;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+// Основная кнопка
+@mixin btn-base($bg: $ink, $color: #fff) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  border: 0;
+  background: $bg;
+  color: $color;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  transition: background .15s;
+}
+
+// Градиент границы оранжевого блока
+@mixin orange-border-gradient {
+  background: linear-gradient(
+                  to bottom,
+                  rgba($orange, .25) 0%,
+                  rgba($orange, .70) 42%,
+                  rgba($orange, .85) 50%,
+                  rgba($orange, .70) 58%,
+                  rgba($orange, .25) 100%
+  );
+}
+
+// Градиент центральной полосы оранжевого блока
+@mixin orange-center-gradient {
+  background: linear-gradient(to top, #fff6e6 0%, #fde5ca 50%, #fff6e6 100%);
+}
+
+// Тень оранжевого блока
+@mixin orange-shadow {
+  box-shadow: 0 8px 28px rgba($orange, 0.13), 0 2px 8px rgba($ink, 0.05);
+}

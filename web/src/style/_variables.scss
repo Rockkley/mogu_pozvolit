@@ -1,0 +1,41 @@
+// ═══════════════════════════════════════════════
+// SCSS‑переменные (используются в вычислениях)
+// ═══════════════════════════════════════════════
+$paper:    #f7f4ef;
+$white:    #ffffff;
+$ink:      #1c1917;
+$muted:    #78716c;
+$backbtn:  #9e9f9e;
+$divider:  #d6d0c8;
+$orange:   #e8490a;
+$red:      #dc2626;
+$red-dark: #b91c1c;
+$green:    #16a34a;
+$purple:   #7c3aed;
+
+// Шрифты
+$ff-h: "Unbounded", ui-rounded, "Arial Rounded MT Bold", Inter, system-ui, sans-serif;
+$ff-b: "Mulish", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+// ── Кастомные свойства (остаются для динамики и JS) ──
+:root {
+  --paper:    #{$paper};
+  --white:    #{$white};
+  --ink:      #{$ink};
+  --muted:    #{$muted};
+  --backbtn:  #{$backbtn};
+  --divider:  #{$divider};
+  --orange:   #{$orange};
+  --red:      #{$red};
+  --red-dark: #{$red-dark};
+  --green:    #{$green};
+  --purple:   #{$purple};
+  --shadow:   #{rgba($ink, .12)};
+  --ff-h:     #{$ff-h};
+  --ff-b:     #{$ff-b};
+
+  font-family: var(--ff-b);
+  color: var(--ink);
+  background: var(--paper);
+  user-select: none;
+}

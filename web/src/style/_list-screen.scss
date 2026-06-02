@@ -1,0 +1,133 @@
+.list-screen {
+    background: var(--white);
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+}
+
+.list-scroll {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.list-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 20px 28px;
+    border-bottom: 1.5px solid var(--divider);
+}
+
+.li-info { min-width: 0; flex: 1; }
+
+.as-link {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    text-align: left;
+}
+
+.li-name {
+    max-width: 420px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 15px;
+    font-weight: 850;
+
+    &.active-goal { font-weight: 950; }
+}
+
+.li-date { margin-top: 2px; color: var(--muted); font-size: 12px; }
+
+.li-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: none;
+}
+
+.li-price { font-size: 14px; font-weight: 900; white-space: nowrap; }
+
+.active-badge {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--orange);
+
+    &--expense { background: var(--purple); }
+}
+
+.list-empty {
+    flex: 1;
+    min-height: 360px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 60px 32px;
+
+    &-icon { font-size: 42px; }
+
+    p { color: var(--muted); font-size: 14px; font-weight: 800; text-align: center; }
+}
+
+.list-loading {
+    padding: 48px 32px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 800;
+    text-align: center;
+}
+
+.add-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin-top: auto;
+    padding: 20px 28px;
+    border: 0;
+    border-top: 1.5px solid var(--divider);
+    background: var(--white);
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 850;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s, transform .15s;
+
+    &:hover {
+        background: var(--orange);
+        border-color: var(--orange);
+        color: #fff;
+        transform: translateY(-1px);
+    }
+}
+
+.add-plus { font-size: 22px; line-height: 1; }
+
+.pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 28px;
+    border-top: 1.5px solid var(--divider);
+    background: var(--white);
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+
+    &-side {
+        width: 48px;
+        display: flex;
+        &-right { justify-content: flex-end; }
+    }
+}

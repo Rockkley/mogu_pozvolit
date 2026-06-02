@@ -1,0 +1,34 @@
+.settings-form { padding: 28px; }
+
+.settings-section-label {
+    margin: 0 0 4px;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    &::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        border: 4px dashed var(--muted);
+        background: transparent;
+        flex-shrink: 0;
+    }
+}
+
+.settings-form .settings-section-label:not(:first-child) {
+    margin-top: 4px;
+    padding-top: 20px;
+}
+
+.logout-row {
+    margin-top: auto;
+    color: var(--red);
+    border-top: 1.5px solid var(--divider);
+}

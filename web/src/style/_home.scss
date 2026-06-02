@@ -1,0 +1,112 @@
+.home-title-area {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 24px 24px 20px;
+    border-bottom: 1.5px solid var(--divider);
+}
+
+.home-logo {
+    font-size: 22px;
+    font-weight: 900;
+    line-height: 1.1;
+}
+
+.home-user {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+// Обычный заголовок цели
+.goal-label {
+    padding: 18px 24px 6px;
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.goal-name {
+    margin: 0;
+    padding: 0 24px 16px;
+    font-size: 18px;
+    font-weight: 900;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &.empty {
+        color: var(--muted);
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 800;
+    }
+}
+
+// Строка с кнопкой восстановления (без изменений)
+.goal-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 14px 16px 24px;
+    min-width: 0;
+
+    .goal-name {
+        padding: 0;
+        margin: 0;
+        flex: 1;
+        min-width: 0;
+    }
+}
+
+// Заголовок, сидящий на границе оранжевого блока
+.goal-frame-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: fit-content;
+    max-width: calc(100% - 48px);
+    margin: 6px 0 -14px 40px;
+    padding: 0 12px;
+    background: var(--white);
+    position: relative;          // оставляем relative на всякий случай
+    z-index: 20;
+
+    .goal-label {
+        padding: 0;
+        margin: 0;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .goal-name {
+        padding: 0;
+        margin: 0;
+        font-size: 18px;
+        font-weight: 900;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+
+        &.empty {
+            color: var(--muted);
+            font-size: 14px;
+            font-weight: 800;
+        }
+    }
+
+    // Кнопка восстановления – теперь обычный flex-элемент, скрывается через display: none
+    .restore-wish-btn {
+        flex: none;               // не растягивается
+        margin-left: 2px;         // небольшой отступ от названия
+    }
+}

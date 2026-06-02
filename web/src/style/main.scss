@@ -1,0 +1,18 @@
+@import url("https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Mulish:wght@400;600;700;800&display=swap");
+
+// Порядок важен: переменные и миксины должны быть первыми
+@import 'variables';
+@import 'mixins';
+@import 'reset';
+@import 'base';
+@import 'buttons';
+@import 'forms';
+@import 'orange-block';
+@import 'nav-row';
+@import 'home';
+@import 'list-screen';
+@import 'calculator';
+@import 'settings';
+@import 'modal';
+@import 'favorite-row';
+@import 'responsive';

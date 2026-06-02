@@ -1,0 +1,115 @@
+.app-shell {
+    width: 100%;
+    max-width: 500px;
+    min-height: 100vh;
+    background: var(--white);
+    position: relative;
+    overflow: hidden;
+    box-shadow:
+            0 0 0 1px rgba(0, 0, 0, .03),
+            0 12px 40px rgba(0, 0, 0, .08),
+            0 32px 80px rgba(0, 0, 0, .06);
+}
+
+.screen, .auth-screen {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    animation: fade-in .18s ease;
+}
+
+@keyframes fade-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+// Toast
+.toast {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    z-index: 20;
+    max-width: 320px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    color: #fff;
+    background: rgba($ink, .48);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transform: translate(-50%, -80px);
+    transition: transform .22s cubic-bezier(.34, 1.56, .64, 1);
+    font-size: 13px;
+    font-weight: 800;
+    text-align: center;
+    pointer-events: none;
+
+    &.show { transform: translate(-50%, 0); }
+    &.ok   { background: rgba($green, .42); }
+    &.err  { background: rgba($red, .42); }
+}
+
+// Orange‑block shuffle animation
+@keyframes ob-flash {
+    0%   { opacity: 1; transform: scale(1); }
+    20%  { opacity: 0; transform: scale(.97); }
+    55%  { opacity: 0; transform: scale(.97); }
+    100% { opacity: 1; transform: scale(1); }
+}
+
+.ob-flash {
+    animation: ob-flash .38s ease;
+    // Небольшой will-change помогает браузеру сгладить анимацию
+    will-change: transform, opacity;
+}
+
+// Spinners
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.spin {
+    width: 18px;
+    height: 18px;
+    border: 2px solid rgba(255, 255, 255, .45);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+}
+
+.spin-xs {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border: 1.5px solid rgba(255, 255, 255, .45);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+    vertical-align: middle;
+}
+
+// Screen top bar
+.screen-top {
+    min-height: 72px;
+    display: grid;
+    grid-template-columns: 36px 1fr 36px;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 28px;
+    border-bottom: 1.5px solid var(--divider);
+
+    h1 {
+        margin: 0;
+        text-align: center;
+        font-size: 18px;
+        font-weight: 950;
+        letter-spacing: .02em;
+    }
+}
+
+.top-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 22px;
+    padding-top: 4px;
+}

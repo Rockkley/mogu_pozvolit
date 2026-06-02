@@ -1,0 +1,236 @@
+// Основная кнопка
+.btn-main {
+    @include btn-base;
+    margin-top: 8px;
+
+    &:hover:not(:disabled) { background: lighten($ink, 8%); }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: 2px;
+        border-radius: 4px;
+    }
+
+    &.secondary {
+        margin: 0;
+        padding: 14px 20px;
+        background: var(--paper);
+        color: var(--ink);
+        &:hover:not(:disabled) { background: var(--divider); }
+    }
+
+    &.danger {
+        margin: 0;
+        padding: 14px 20px;
+        background: var(--red);
+        &:hover:not(:disabled) { background: var(--red-dark); }
+    }
+}
+
+// Точечные кнопки
+.dot {
+    position: relative;
+    width: 24px;
+    height: 24px;
+    border: 0;
+    border-radius: 999px;
+    flex: none;
+    transition: transform .12s;
+
+    &:hover { transform: scale(1.12); }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: 2px;
+    }
+
+    &-back {
+        background: var(--muted);
+        width: 64px;
+        height: 34px;
+
+        &::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 8px;
+            height: 8px;
+            border-left: 2px solid #fff;
+            border-bottom: 2px solid #fff;
+            transform: translate(-35%, -50%) rotate(45deg);
+        }
+    }
+
+    &-red    { background: var(--red); }
+    &-green  { background: var(--green); }
+    &-purple { background: var(--purple); }
+    &-orange { background: var(--orange); }
+}
+
+// Иконка-кнопка
+.icon-btn {
+    @include circle-btn;
+    font-weight: 950;
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: 2px;
+    }
+
+    &.danger:hover:not(:disabled) {
+        color: #fff;
+        background: var(--red);
+    }
+}
+
+// Пагинация
+.pagination-btn {
+    @include circle-btn(42px, var(--white), var(--ink));
+    border: 2px solid var(--ink);
+    font-size: 22px;
+    font-weight: 900;
+    line-height: 1;
+    transition: background .15s, border-color .15s, color .15s, transform .15s;
+
+    &:hover {
+        background: var(--orange);
+        border-color: var(--orange);
+        color: #fff;
+        transform: translateY(-1px);
+    }
+    &:active { transform: scale(.92); }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: 2px;
+        border-radius: 50%;
+    }
+}
+
+// Стрелки в калькуляторе
+.arrow-btn {
+    @include circle-btn(44px, transparent, inherit);
+    border: 2px solid var(--ink);
+    font-size: 18px;
+    font-weight: 950;
+    transition: all .13s;
+
+    &:hover:not(:disabled) { background: var(--ink); color: #fff; }
+    &:active:not(:disabled) { transform: scale(.9); }
+    &:disabled { opacity: .25; pointer-events: none; }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: 2px;
+        border-radius: 50%;
+    }
+}
+
+// Штамп-кнопка
+.btn-stamp {
+    width: 100%;
+    border-radius: 6px;
+    padding: 20px;
+    border: 0;
+    background: var(--ink);
+    color: #fff;
+    box-shadow: 4px 4px 0 var(--orange);
+    font: {
+        size: 16px;
+        weight: 900;
+        family: var(--ff-h);
+    }
+    letter-spacing: .06em;
+    transition: all .13s;
+
+    &:hover:not(:disabled) {
+        box-shadow: 6px 6px 0 var(--orange);
+        transform: translate(-1px, -1px);
+    }
+    &:active:not(:disabled) {
+        box-shadow: 2px 2px 0 var(--orange);
+        transform: translate(1px, 1px);
+    }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: 2px;
+        border-radius: 6px;
+    }
+}
+
+// Шестерёнка настроек
+.settings-btn {
+    appearance: none;
+    width: auto;
+    height: auto;
+    border: 0;
+    background: transparent;
+    color: var(--divider);
+    font-size: 28px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    transition: color .15s, transform .4s ease;
+
+    &:hover {
+        color: var(--ink);
+        transform: rotate(60deg);
+    }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: 2px;
+        border-radius: 4px;
+    }
+}
+
+// Кнопка сортировки в калькуляторе
+.calc-sort-btn {
+    @include circle-btn(28px, rgba($orange, .12), $orange);
+    font-size: .95rem;
+    font-weight: 900;
+    cursor: pointer;
+    transition: transform .18s ease, background .18s ease;
+
+    &:hover  { background: rgba($orange, .2); transform: scale(1.08); }
+    &:active { transform: scale(.95); }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: 2px;
+        border-radius: 50%;
+    }
+}
+
+// Кнопка восстановления желания
+.restore-wish-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    padding: 2px 4px;
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+    border-radius: 6px;
+    opacity: 0.88;
+    transition: transform .14s, opacity .14s;
+    visibility: visible;
+
+    &:hover:not(:disabled) { transform: scale(1.22); opacity: 1; }
+    &:active:not(:disabled) { transform: scale(.88); }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: 2px;
+        border-radius: 6px;
+    }
+
+    &--hidden {
+        display: none;
+        pointer-events: none;
+    }
+}

@@ -1,0 +1,50 @@
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba($ink, .32);
+    padding: 16px;
+}
+
+.modal {
+    width: min(100%, 640px);
+    padding: 22px;
+    background: var(--white);
+    box-shadow: 0 -12px 36px var(--shadow);
+
+    &-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+
+        h2 { margin: 0; font-size: 19px; }
+    }
+
+    &-close {
+        @include circle-btn(32px, var(--paper), inherit);
+        font-size: 22px;
+        line-height: 1;
+    }
+}
+
+.confirm-modal {
+    padding: 28px 24px 24px;
+}
+
+.confirm-message {
+    margin: 0 0 24px;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.confirm-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+}

@@ -1,0 +1,100 @@
+// Общие семейства шрифтов для заголовков
+%font-heading {
+    font-family: var(--ff-h);
+    letter-spacing: -.02em;
+}
+
+.auth-logo, .home-logo, .goal-name, .ob-price, .ob-equiv, .btn-stamp,
+.screen-top h1, .calc-wish-names, .calc-count, .calc-equiv-count {
+    @extend %font-heading;
+}
+
+// Экран авторизации
+.auth-screen {
+    padding: 48px 32px 32px;
+}
+
+.auth-logo {
+    font-size: 30px;
+    font-weight: 950;
+    line-height: 1.05;
+    margin-bottom: 10px;
+
+    span { color: var(--orange); }
+}
+
+.home-logo span { color: var(--orange); }
+
+.auth-subtitle {
+    margin: 0 0 38px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.auth-tabs {
+    display: flex;
+    border-bottom: 2px solid var(--divider);
+    margin-bottom: 28px;
+}
+
+.auth-tab {
+    flex: 1;
+    padding: 10px 4px 12px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -2px;
+    background: transparent;
+    color: var(--muted);
+    font-weight: 900;
+
+    &.active {
+        color: var(--ink);
+        border-bottom-color: var(--orange);
+    }
+}
+
+.auth-form, .settings-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.f-label {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.f-input {
+    width: 100%;
+    padding: 12px 0;
+    border: 0;
+    border-bottom: 2px solid var(--divider);
+    border-radius: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 16px;
+    transition: border-color .15s;
+
+    &:focus { border-bottom-color: var(--orange); }
+}
+
+.f-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    align-items: flex-end;
+}
+
+.price-row { grid-template-columns: minmax(0, 1fr) 150px; }
+
+.price-input {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .02em;
+}
