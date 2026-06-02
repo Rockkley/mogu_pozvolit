@@ -24,27 +24,38 @@
 
 .calc-wish-entry { display: inline; }
 
-.calc-wish-current, .calc-wish-dimmed {
+.calc-wish-current,
+.calc-wish-dimmed {
     border: 0;
     background: transparent;
     padding: 0;
-    text-align: left;
     font: inherit;
     letter-spacing: inherit;
 
-    &:hover { color: var(--orange); }
+    transition:
+            color .2s ease,
+            opacity .2s ease,
+            transform .2s ease;
+
+    &:hover {
+        color: var(--orange);
+    }
 }
 
 .calc-wish-current {
     color: var(--ink);
     font-size: 16px;
     font-weight: 950;
+    opacity: 1;
+    transform: scale(1);
 }
 
 .calc-wish-dimmed {
     color: var(--muted);
-    font-size: 12px;
+    font-size: 16px; // одинаковый размер
     font-weight: 900;
+    opacity: .65;
+    transform: scale(.92);
 }
 
 .calc-slash { color: var(--ink); font-size: 14px; font-weight: 950; }
@@ -188,3 +199,4 @@
 }
 
 .calc-btn-wrap { margin-top: auto; padding: 24px; }
+
