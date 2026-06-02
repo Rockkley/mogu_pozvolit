@@ -28,7 +28,7 @@ func (r *ItemRepository) AddItem(ctx context.Context, item entity.Item) error {
 	_, err := r.db.ExecContext(ctx,
 		`INSERT INTO items
 		   (id, user_id, title, price, currency, created_at, item_type,
-		    expense_kind, category, period, period_days)
+		    expense_kind, category, period_code, period_days)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		item.ID.String(),
 		item.UserID.String(),
@@ -57,7 +57,7 @@ func (r *ItemRepository) ListItemsByUserAndType(
 ) ([]entity.Item, error) {
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT id, user_id, title, price, currency, created_at, item_type,
-		        expense_kind, category, period, period_days
+		        expense_kind, category, period_code, period_days
 		 FROM items
 		 WHERE user_id = ? AND item_type = ?`,
 		userID.String(), string(typ),

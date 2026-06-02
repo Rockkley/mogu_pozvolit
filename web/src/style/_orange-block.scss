@@ -187,3 +187,12 @@
 .screen .orange-block {
     margin-top: 0;
 }
+
+.ob-or-btn::after {
+    content: '↻';
+    transform:
+            translate(-50%, -50%)
+            rotate(var(--arrow-rotate, 0deg));
+
+    transition: transform .5s ease;
+}

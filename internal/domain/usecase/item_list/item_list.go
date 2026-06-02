@@ -49,13 +49,17 @@ func (u *ItemListUsecase) addItem(ctx context.Context, userID uuid.UUID, d dto.A
 	id := uuid.New()
 
 	item := entity.Item{
-		ID:        id,
-		UserID:    userID,
-		Title:     d.Title,
-		Price:     d.Price,
-		Currency:  d.Currency,
-		CreatedAt: time.Now().UTC(),
-		Type:      typ,
+		ID:          id,
+		UserID:      userID,
+		Title:       d.Title,
+		Price:       d.Price,
+		Currency:    d.Currency,
+		CreatedAt:   time.Now().UTC(),
+		Type:        typ,
+		ExpenseKind: d.ExpenseKind,
+		Category:    d.Category,
+		Period:      d.Period,
+		PeriodDays:  d.PeriodDays,
 	}
 
 	if err := u.items.AddItem(ctx, item); err != nil {
@@ -75,9 +79,6 @@ func (u *ItemListUsecase) DeleteExpense(ctx context.Context, userID uuid.UUID, i
 	return u.deleteItem(ctx, userID, itemID)
 }
 
-// deleteItem does NOT call requireUser: the DELETE query already filters by
-// user_id, so a missing item and a wrong owner both surface as ErrItemNotFound.
-// An extra SELECT for user existence would be a redundant round-trip.
 func (u *ItemListUsecase) deleteItem(ctx context.Context, userID uuid.UUID, itemID uuid.UUID) error {
 	if err := u.items.DeleteItem(ctx, userID, itemID); err != nil {
 		if errors.Is(err, apperrors.ErrItemNotFound) {
@@ -106,8 +107,6 @@ type ListQuery struct {
 	BaseCurrency string
 }
 
-// ItemResult pairs an item with its price converted to the requested base currency.
-// Enrichment is done in the usecase — transport layer only maps to JSON.
 type ItemResult struct {
 	Item      entity.Item
 	PriceBase float64
@@ -187,16 +186,27 @@ func (u *ItemListUsecase) list(ctx context.Context, userID uuid.UUID, typ entity
 
 // ── Calculate ────────────────────────────────────────────────────────────────
 
+// ExpenseTab controls which expenses are included in the Calculate result.
+type ExpenseTab string
+
+const (
+	TabAll       ExpenseTab = "all"
+	TabOneTime   ExpenseTab = "one_time"
+	TabRecurring ExpenseTab = "recurring"
+)
+
 type Equivalent struct {
 	ExpenseTitle     string  `json:"expense_title"`
 	ExpensePrice     float64 `json:"expense_price"`
 	ExpenseCurrency  string  `json:"expense_currency"`
 	ExpensePriceBase float64 `json:"expense_price_base"`
 	ExpenseCreatedAt int64   `json:"expense_created_at"`
+	ExpenseKind      string  `json:"expense_kind"`
+	Category         string  `json:"category"`
+	Period           string  `json:"period"`
+	PeriodDays       int     `json:"period_days,omitempty"`
 	Count            int64   `json:"count"`
-	// IsBest marks the expense with the highest count for this wish,
-	// i.e. the cheapest regular expense relative to the wish price.
-	IsBest bool `json:"is_best"`
+	IsBest           bool    `json:"is_best"`
 }
 
 type WishEquivalent struct {
@@ -208,21 +218,47 @@ type WishEquivalent struct {
 	Equivalents   []Equivalent `json:"equivalents"`
 }
 
+// ExpenseSummary is the aggregated totals shown at the bottom of each tab.
+type ExpenseSummary struct {
+	// TotalBase is the sum of all expense prices in base currency.
+	// For one_time: simple sum.
+	// For recurring: sum of monthly equivalents (normalised to 30-day month).
+	TotalBase    float64 `json:"total_base"`
+	TotalMonthly float64 `json:"total_monthly"` // recurring: sum of monthly-normalised prices
+	TotalWeekly  float64 `json:"total_weekly"`  // recurring: total_monthly / 30 * 7
+	BaseCurrency string  `json:"base_currency"`
+}
+
 type CalculateResult struct {
 	BaseCurrency string           `json:"base_currency"`
+	Tab          string           `json:"tab"`
 	Wishes       []WishEquivalent `json:"wishes"`
 	Page         int              `json:"page"`
 	PageSize     int              `json:"page_size"`
 	TotalWishes  int              `json:"total_wishes"`
 	HasNext      bool             `json:"has_next"`
+	Summary      ExpenseSummary   `json:"summary"`
+}
+
+// CalculateQuery extends ListQuery with the expense tab filter.
+type CalculateQuery struct {
+	ListQuery
+	Tab ExpenseTab
 }
 
 func (u *ItemListUsecase) Calculate(ctx context.Context, userID uuid.UUID, q ListQuery) (*CalculateResult, error) {
+	return u.CalculateWithTab(ctx, userID, CalculateQuery{ListQuery: q, Tab: TabAll})
+}
+
+func (u *ItemListUsecase) CalculateWithTab(ctx context.Context, userID uuid.UUID, q CalculateQuery) (*CalculateResult, error) {
 	if err := u.requireUser(ctx, userID); err != nil {
 		return nil, err
 	}
 
-	q = normalizeQuery(q)
+	q.ListQuery = normalizeQuery(q.ListQuery)
+	if q.Tab == "" {
+		q.Tab = TabAll
+	}
 
 	rates, _, err := u.fx.GetRates(ctx, q.BaseCurrency)
 	if err != nil {
@@ -234,10 +270,20 @@ func (u *ItemListUsecase) Calculate(ctx context.Context, userID uuid.UUID, q Lis
 		return nil, err
 	}
 
-	expenses, err := u.items.ListItemsByUserAndType(ctx, userID, entity.Expense)
+	allExpenses, err := u.items.ListItemsByUserAndType(ctx, userID, entity.Expense)
 	if err != nil {
 		return nil, err
 	}
+
+	// Filter expenses by tab
+	expenses := filterExpensesByTab(allExpenses, q.Tab)
+
+	// Build summary from the *filtered* expense set
+	summary, err := buildSummary(expenses, q.BaseCurrency, rates)
+	if err != nil {
+		return nil, err
+	}
+	summary.BaseCurrency = q.BaseCurrency
 
 	rows, err := u.buildWishRows(wishes, expenses, q.BaseCurrency, rates)
 	if err != nil {
@@ -258,11 +304,13 @@ func (u *ItemListUsecase) Calculate(ctx context.Context, userID uuid.UUID, q Lis
 
 	out := &CalculateResult{
 		BaseCurrency: q.BaseCurrency,
+		Tab:          string(q.Tab),
 		Wishes:       make([]WishEquivalent, 0, end-start),
 		Page:         q.Page,
 		PageSize:     q.PageSize,
 		TotalWishes:  totalWishes,
 		HasNext:      q.Page*q.PageSize < totalWishes,
+		Summary:      summary,
 	}
 
 	for _, row := range rows[start:end] {
@@ -270,6 +318,53 @@ func (u *ItemListUsecase) Calculate(ctx context.Context, userID uuid.UUID, q Lis
 	}
 
 	return out, nil
+}
+
+// filterExpensesByTab returns the subset of expenses for the given tab.
+func filterExpensesByTab(expenses []entity.Item, tab ExpenseTab) []entity.Item {
+	if tab == TabAll {
+		return expenses
+	}
+	out := expenses[:0:0]
+	for _, e := range expenses {
+		if tab == TabOneTime && e.ExpenseKind == entity.ExpenseKindOneTime {
+			out = append(out, e)
+		} else if tab == TabRecurring && e.ExpenseKind == entity.ExpenseKindRecurring {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// buildSummary calculates totals for the given expense set in base currency.
+func buildSummary(expenses []entity.Item, base string, rates map[string]float64) (ExpenseSummary, error) {
+	var totalOneTime, totalMonthly float64
+
+	for _, e := range expenses {
+		pb, err := currency.ConvertToBase(e.Price, e.Currency, base, rates)
+		if err != nil {
+			return ExpenseSummary{}, err
+		}
+
+		switch e.ExpenseKind {
+		case entity.ExpenseKindOneTime:
+			totalOneTime += pb
+		case entity.ExpenseKindRecurring:
+			days := e.DaysPerPeriod()
+			if days > 0 {
+				totalMonthly += pb * 30.0 / float64(days)
+			}
+		default:
+			// Legacy items with empty kind — count as one-time
+			totalOneTime += pb
+		}
+	}
+
+	return ExpenseSummary{
+		TotalBase:    totalOneTime + totalMonthly,
+		TotalMonthly: totalMonthly,
+		TotalWeekly:  totalMonthly / 30.0 * 7.0,
+	}, nil
 }
 
 // ── Calculate helpers ─────────────────────────────────────────────────────────
@@ -286,7 +381,6 @@ type calcWish struct {
 	equivs    []calcEquiv
 }
 
-// buildWishRows pairs every wish with its list of expense equivalents.
 func (u *ItemListUsecase) buildWishRows(
 	wishes, expenses []entity.Item,
 	base string,
@@ -311,8 +405,6 @@ func (u *ItemListUsecase) buildWishRows(
 	return rows, nil
 }
 
-// buildEquivs converts each expense to base currency and computes how many
-// units of that expense equal the wish price.
 func buildEquivs(
 	wishPriceBase float64,
 	expenses []entity.Item,
@@ -394,6 +486,10 @@ func buildWishEquivalent(row calcWish, key SortKey, dir string) WishEquivalent {
 			ExpenseCurrency:  e.expense.Currency,
 			ExpensePriceBase: e.priceBase,
 			ExpenseCreatedAt: e.expense.CreatedAt.Unix(),
+			ExpenseKind:      string(e.expense.ExpenseKind),
+			Category:         string(e.expense.Category),
+			Period:           string(e.expense.Period),
+			PeriodDays:       e.expense.PeriodDays,
 			Count:            e.count,
 			IsBest:           isBest,
 		})
@@ -431,8 +527,6 @@ func (u *ItemListUsecase) requireUser(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-// normalizeQuery returns q with every unset or out-of-range field replaced
-// by its default. Returning by value keeps callers' originals unchanged.
 func normalizeQuery(q ListQuery) ListQuery {
 	if q.Page < 1 {
 		q.Page = 1
@@ -452,10 +546,6 @@ func normalizeQuery(q ListQuery) ListQuery {
 	return q
 }
 
-// itemLess is the single sort comparator shared by list(), sortWishRows(), and
-// buildWishEquivalent(). Previously the same switch block was duplicated three times.
-//
-// Tie-breaker: older items first (stable, deterministic).
 func itemLess(
 	aTitle, bTitle string,
 	aPrice, bPrice float64,
@@ -474,12 +564,11 @@ func itemLess(
 		if !aDate.Equal(bDate) {
 			return aDate.Before(bDate) == asc
 		}
-	default: // SortName
+	default:
 		if aTitle != bTitle {
 			return (aTitle < bTitle) == asc
 		}
 	}
 
-	// Stable tie-breaker: older item wins regardless of direction.
 	return aDate.Before(bDate)
 }

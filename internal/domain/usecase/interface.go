@@ -22,8 +22,6 @@ type UserService interface {
 }
 
 type AuthService interface {
-	// Login returns the session token, the authenticated user's ID, and their
-	// first name so the caller does not need a second round-trip to /users/{id}.
 	Login(ctx context.Context, d dto.LoginDTO) (token string, userID uuid.UUID, firstName string, err error)
 	Logout(ctx context.Context, token string) error
 	ValidateToken(ctx context.Context, token string) (uuid.UUID, error)
@@ -36,6 +34,9 @@ type ItemListService interface {
 	ListExpenses(ctx context.Context, userID uuid.UUID, q itemUC.ListQuery) (itemUC.ListResult, error)
 	DeleteWish(ctx context.Context, userID uuid.UUID, itemID uuid.UUID) error
 	DeleteExpense(ctx context.Context, userID uuid.UUID, itemID uuid.UUID) error
+	// Calculate uses TabAll for backwards compatibility (home screen orange block).
 	Calculate(ctx context.Context, userID uuid.UUID, q itemUC.ListQuery) (*itemUC.CalculateResult, error)
+	// CalculateWithTab filters equivalents by expense tab (all/one_time/recurring).
+	CalculateWithTab(ctx context.Context, userID uuid.UUID, q itemUC.CalculateQuery) (*itemUC.CalculateResult, error)
 	SupportedCurrencies(ctx context.Context, base string) ([]string, error)
 }

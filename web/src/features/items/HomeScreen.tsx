@@ -37,6 +37,32 @@ export function HomeScreen({
                                onRestoreExpense,
                            }: HomeScreenProps) {
     const [flashKey, setFlashKey] = useState(0);
+    const [arrowRotation, setArrowRotation] = useState(0);
+    const [pressed, setPressed] = useState(false);
+    const rotate180 = () => {
+        setArrowRotation((r) => r + 180);
+    };
+
+    const handleMouseDown = () => {
+        rotate180();
+        setPressed(true);
+    };
+
+    const handleMouseUp = () => {
+        if (!pressed) return;
+
+        rotate180();
+        setPressed(false);
+    };
+
+    const handleMouseLeave = (e: React.MouseEvent<HTMLButtonElement>) => {
+        if (!(e.buttons & 1)) return; // левая кнопка уже не зажата
+
+        if (!pressed) return;
+
+        rotate180();
+        setPressed(false);
+    };
 
 
     const handleShuffle = () => {
@@ -140,8 +166,15 @@ export function HomeScreen({
                                     className="ob-or-btn"
                                     type="button"
                                     onClick={handleShuffle}
-                                    aria-label="Показать случайный расчёт"
-                                >— или —</button>
+                                    onMouseDown={handleMouseDown}
+                                    onMouseUp={handleMouseUp}
+                                    onMouseLeave={handleMouseLeave}
+                                    style={{
+                                        '--arrow-rotate': `${arrowRotation}deg`,
+                                    } as React.CSSProperties}
+                                >
+                                    — или —
+                                </button>
 
                                 {/* Bottom half — expense count on warm cream */}
                                 <div

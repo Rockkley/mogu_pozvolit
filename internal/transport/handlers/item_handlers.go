@@ -40,12 +40,12 @@ func (h *ItemHandlers) addItem(
 ) {
 	userID, ok := OwnerID(w, r)
 	if !ok {
-		return // OwnerID уже записал ответ
+		return
 	}
 
 	var body dto.AddItemDTO
 	if !ReadJSON(w, r, &body) {
-		return // ReadJSON уже записал 400
+		return
 	}
 
 	id, err := fn(r.Context(), userID, body)
@@ -81,7 +81,7 @@ func (h *ItemHandlers) listItems(
 ) {
 	userID, ok := OwnerID(w, r)
 	if !ok {
-		return // OwnerID уже записал ответ
+		return
 	}
 
 	q := ParseListQuery(r)
@@ -93,14 +93,18 @@ func (h *ItemHandlers) listItems(
 	}
 
 	outs := make([]response.ItemOut, len(res.Items))
-	for i, it := range res.Items { // 'it' вместо 'r' — не затеняем параметр запроса
+	for i, it := range res.Items {
 		outs[i] = response.ItemOut{
-			ID:        it.Item.ID.String(),
-			Title:     it.Item.Title,
-			Price:     it.Item.Price,
-			Currency:  it.Item.Currency,
-			CreatedAt: it.Item.CreatedAt.Unix(),
-			PriceBase: it.PriceBase,
+			ID:          it.Item.ID.String(),
+			Title:       it.Item.Title,
+			Price:       it.Item.Price,
+			Currency:    it.Item.Currency,
+			CreatedAt:   it.Item.CreatedAt.Unix(),
+			PriceBase:   it.PriceBase,
+			ExpenseKind: string(it.Item.ExpenseKind),
+			Category:    string(it.Item.Category),
+			Period:      string(it.Item.Period),
+			PeriodDays:  it.Item.PeriodDays,
 		}
 	}
 
@@ -128,7 +132,7 @@ func (h *ItemHandlers) deleteItem(
 ) {
 	userID, ok := OwnerID(w, r)
 	if !ok {
-		return // OwnerID уже записал ответ
+		return
 	}
 
 	itemIDStr := chi.URLParam(r, "itemID")
@@ -158,11 +162,16 @@ func (h *ItemHandlers) deleteItem(
 func (h *ItemHandlers) Calculate(w http.ResponseWriter, r *http.Request) {
 	userID, ok := OwnerID(w, r)
 	if !ok {
-		return // OwnerID уже записал ответ
+		return
 	}
 
 	q := ParseListQuery(r)
-	res, err := h.itemUseCase.Calculate(r.Context(), userID, q)
+	tab := parseExpenseTab(r)
+
+	res, err := h.itemUseCase.CalculateWithTab(r.Context(), userID, item_list.CalculateQuery{
+		ListQuery: q,
+		Tab:       tab,
+	})
 	if err != nil {
 		HandleItemError(w, r, err, "calculate")
 		return
@@ -185,4 +194,16 @@ func (h *ItemHandlers) Currencies(w http.ResponseWriter, r *http.Request) {
 	}
 
 	Json(w, http.StatusOK, map[string]any{"currencies": codes, "base": base})
+}
+
+// parseExpenseTab reads the ?tab= query param, defaulting to "all".
+func parseExpenseTab(r *http.Request) item_list.ExpenseTab {
+	switch strings.ToLower(r.URL.Query().Get("tab")) {
+	case string(item_list.TabOneTime):
+		return item_list.TabOneTime
+	case string(item_list.TabRecurring):
+		return item_list.TabRecurring
+	default:
+		return item_list.TabAll
+	}
 }
