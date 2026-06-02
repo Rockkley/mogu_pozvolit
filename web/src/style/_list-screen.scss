@@ -13,6 +13,9 @@
     flex-direction: column;
 }
 
+.list-item:hover {
+    background: rgba(255, 60, 0, 0.02);
+}
 .list-item {
     display: flex;
     align-items: center;
