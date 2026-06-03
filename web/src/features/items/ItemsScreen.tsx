@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { TopBar } from '../../components/TopBar';
-import type { Item, ItemKind } from '../../types/api';
+import type { Item, ItemKind, RecurringPeriod } from '../../types/api';
+import { categoryEmoji, categoryLabel, periodLabel } from '../../utils/categories';
 import { formatDate, formatMoney } from '../../utils/format';
 
 interface ItemsScreenProps {
@@ -47,20 +48,15 @@ export function ItemsScreen({
     const totalPages = Math.max(1, Math.ceil(items.length / ITEMS_PER_PAGE));
 
     useEffect(() => {
-        if (page > totalPages) {
-            setPage(totalPages);
-        }
+        if (page > totalPages) setPage(totalPages);
     }, [page, totalPages]);
 
     const startIndex = (page - 1) * ITEMS_PER_PAGE;
     const visibleItems = items.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
     const handleRowClick = (item: Item) => {
-        if (isWish) {
-            onSelectWish(item.id);
-        } else {
-            onSelectExpense(item.id);
-        }
+        if (isWish) onSelectWish(item.id);
+        else onSelectExpense(item.id);
     };
 
     return (
@@ -77,62 +73,75 @@ export function ItemsScreen({
                     </div>
                 )}
 
-                {!loading &&
-                    visibleItems.map((item) => {
-                        const isActiveWish = isWish && item.id === activeWishId;
-                        const isActiveFavExpense = !isWish && item.id === activeFavoriteExpenseId;
-                        const isActive = isActiveWish || isActiveFavExpense;
-                        const isDeleting = deletingId === item.id;
+                {!loading && visibleItems.map((item) => {
+                    const isActiveWish = isWish && item.id === activeWishId;
+                    const isActiveFav  = !isWish && item.id === activeFavoriteExpenseId;
+                    const isActive     = isActiveWish || isActiveFav;
+                    const isDeleting   = deletingId === item.id;
 
-                        return (
-                            <article className="list-item" key={item.id}>
-                                <button
-                                    className="li-info as-link"
-                                    type="button"
-                                    onClick={() => handleRowClick(item)}
-                                >
-                                    <span className={`li-name ${isActive ? 'active-goal' : ''}`}>
-                                        {item.title}
-                                    </span>
+                    const catEmoji  = !isWish && item.category ? categoryEmoji(item.category) : '';
+                    const catText   = !isWish && item.category ? categoryLabel(item.category) : '';
+                    const pLabel    = !isWish && item.period
+                        ? periodLabel(item.period as RecurringPeriod, item.period_days)
+                        : '';
+
+                    return (
+                        <article className="list-item" key={item.id}>
+                            <button
+                                className="li-info as-link"
+                                type="button"
+                                onClick={() => handleRowClick(item)}
+                            >
+                                <span className={`li-name${isActive ? ' active-goal' : ''}`}>
+                                    {item.title}
+                                </span>
+                                <div className="li-meta">
                                     <span className="li-date">{formatDate(item.created_at)}</span>
-                                </button>
-
-                                <div className="li-right">
-                                    {isActive && (
-                                        <span
-                                            className={`active-badge ${isActiveFavExpense ? 'active-badge--expense' : ''}`}
-                                            title={isWish ? 'Активная цель' : 'Любимая трата'}
-                                        />
+                                    {catText && (
+                                        <span className="li-category">
+                                            {catEmoji && <span>{catEmoji}</span>}
+                                            {catText}
+                                        </span>
                                     )}
-
-                                    <span className="li-price">
-                                        {formatMoney(item.price, item.currency)}
-                                    </span>
-
-                                    <button
-                                        className="icon-btn"
-                                        type="button"
-                                        onClick={() => onEdit(item)}
-                                        aria-label={`Редактировать ${item.title}`}
-                                        disabled={!!deletingId}
-                                    >
-                                        ✎
-                                    </button>
-
-                                    <button
-                                        className="icon-btn danger"
-                                        type="button"
-                                        onClick={() => onDelete(item)}
-                                        aria-label={`Удалить ${item.title}`}
-                                        aria-busy={isDeleting}
-                                        disabled={!!deletingId}
-                                    >
-                                        {isDeleting ? <span className="spin-xs" /> : '×'}
-                                    </button>
+                                    {pLabel && (
+                                        <span className="li-period">{pLabel}</span>
+                                    )}
                                 </div>
-                            </article>
-                        );
-                    })}
+                            </button>
+
+                            <div className="li-right">
+                                {isActive && (
+                                    <span
+                                        className={`active-badge${isActiveFav ? ' active-badge--expense' : ''}`}
+                                        title={isWish ? 'Активная цель' : 'Любимая трата'}
+                                    />
+                                )}
+                                <span className="li-price">
+                                    {formatMoney(item.price, item.currency)}
+                                </span>
+                                <button
+                                    className="icon-btn"
+                                    type="button"
+                                    onClick={() => onEdit(item)}
+                                    aria-label={`Редактировать ${item.title}`}
+                                    disabled={!!deletingId}
+                                >
+                                    ✎
+                                </button>
+                                <button
+                                    className="icon-btn danger"
+                                    type="button"
+                                    onClick={() => onDelete(item)}
+                                    aria-label={`Удалить ${item.title}`}
+                                    aria-busy={isDeleting}
+                                    disabled={!!deletingId}
+                                >
+                                    {isDeleting ? <span className="spin-xs" /> : '×'}
+                                </button>
+                            </div>
+                        </article>
+                    );
+                })}
 
                 {!loading && (
                     <button className="add-row" type="button" onClick={onAdd}>
@@ -151,9 +160,7 @@ export function ItemsScreen({
                                 className="pagination-btn"
                                 onClick={() => setPage((p) => p - 1)}
                                 aria-label="Предыдущая страница"
-                            >
-                                ‹
-                            </button>
+                            >‹</button>
                         )}
                     </div>
                     <div className="pagination-side pagination-side-right">
@@ -163,9 +170,7 @@ export function ItemsScreen({
                                 className="pagination-btn"
                                 onClick={() => setPage((p) => p + 1)}
                                 aria-label="Следующая страница"
-                            >
-                                ›
-                            </button>
+                            >›</button>
                         )}
                     </div>
                 </div>

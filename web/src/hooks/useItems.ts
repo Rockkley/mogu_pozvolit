@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { itemApi } from '../api/services';
-import type { AuthSession, CalculateResult, Item } from '../types/api';
+import type { AuthSession, CalculateResult, ExpenseTab, Item } from '../types/api';
 import { storage } from '../utils/storage';
 
 export interface UseItemsReturn {
@@ -22,6 +22,11 @@ export interface UseItemsReturn {
      * because activeWishId / activeFavoriteExpenseId are read from refs.
      */
     refresh: (session: AuthSession) => Promise<void>;
+    /**
+     * Fetches calculate data for a specific tab.
+     * Stable reference, used by CalculatorScreen to load per-tab data.
+     */
+    fetchTab: (session: AuthSession, tab: ExpenseTab) => Promise<CalculateResult | null>;
     clearItems: () => void;
 }
 
@@ -36,7 +41,9 @@ export function useItems(): UseItemsReturn {
     const [error, setError] = useState<string | null>(null);
 
     // Dual storage: state for renders, ref for stable closures.
-    const [activeWishId, setActiveWishIdState] = useState<string>(() => storage.getActiveWishId());
+    const [activeWishId, setActiveWishIdState] = useState<string>(
+        () => storage.getActiveWishId(),
+    );
     const activeWishIdRef = useRef<string>(storage.getActiveWishId());
 
     const [activeFavoriteExpenseId, setActiveFavoriteExpenseIdState] = useState<string>(
@@ -60,21 +67,26 @@ export function useItems(): UseItemsReturn {
     const refresh = useCallback(async (session: AuthSession) => {
         setLoading(true);
         setError(null);
+        const base = storage.getDefaultCurrency() || 'RUB';
         try {
             const [currencyResponse, wishesResponse, expensesResponse] = await Promise.all([
-                itemApi.currencies('RUB').catch(() => ({ base: 'RUB', currencies: FALLBACK_CURRENCIES })),
-                itemApi.list(session.userId, 'wishes', 'RUB'),
-                itemApi.list(session.userId, 'expenses', 'RUB'),
+                itemApi.currencies(base).catch(() => ({ base, currencies: FALLBACK_CURRENCIES })),
+                itemApi.list(session.userId, 'wishes', base),
+                itemApi.list(session.userId, 'expenses', base),
             ]);
 
             setCurrencies(
-                currencyResponse.currencies.length ? currencyResponse.currencies : FALLBACK_CURRENCIES,
+                currencyResponse.currencies.length
+                    ? currencyResponse.currencies
+                    : FALLBACK_CURRENCIES,
             );
             setWishes(wishesResponse.items);
             setExpenses(expensesResponse.items);
 
-            // Normalize activeWishId
-            const nextWishId = wishesResponse.items.some((w) => w.id === activeWishIdRef.current)
+            // Normalize activeWishId: keep if still exists, else fall back to first
+            const nextWishId = wishesResponse.items.some(
+                (w) => w.id === activeWishIdRef.current,
+            )
                 ? activeWishIdRef.current
                 : wishesResponse.items[0]?.id ?? '';
             activeWishIdRef.current = nextWishId;
@@ -92,7 +104,7 @@ export function useItems(): UseItemsReturn {
             }
 
             if (wishesResponse.items.length && expensesResponse.items.length) {
-                const calc = await itemApi.calculate(session.userId, 'RUB');
+                const calc = await itemApi.calculate(session.userId, base, 'all');
                 setCalcData(calc);
             } else {
                 setCalcData(null);
@@ -102,7 +114,20 @@ export function useItems(): UseItemsReturn {
         } finally {
             setLoading(false);
         }
-    }, []); // ← intentionally empty: reads via refs
+    }, []); // ← intentionally empty: reads via refs and storage
+
+    // Stable: no deps that change during the session.
+    const fetchTab = useCallback(
+        async (session: AuthSession, tab: ExpenseTab): Promise<CalculateResult | null> => {
+            const base = storage.getDefaultCurrency() || 'RUB';
+            try {
+                return await itemApi.calculate(session.userId, base, tab);
+            } catch {
+                return null;
+            }
+        },
+        [],
+    );
 
     const clearItems = useCallback(() => {
         setWishes([]);
@@ -130,6 +155,7 @@ export function useItems(): UseItemsReturn {
         setActiveWishId,
         setActiveFavoriteExpenseId,
         refresh,
+        fetchTab,
         clearItems,
     };
 }

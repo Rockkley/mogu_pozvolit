@@ -1,4 +1,11 @@
 export type ItemKind = 'wish' | 'expense';
+export type ExpenseKind = 'one_time' | 'recurring' | '';
+export type ExpenseCategory =
+    | 'food' | 'transport' | 'clothing' | 'entertainment' | 'health' | 'gifts'
+    | 'loan' | 'subscription' | 'utilities' | 'internet' | 'rent' | 'insurance'
+    | 'gym' | 'education' | 'other' | '';
+export type RecurringPeriod = 'weekly' | 'monthly' | 'every_n_days' | '';
+export type ExpenseTab = 'all' | 'one_time' | 'recurring';
 
 export interface AuthSession {
     token: string;
@@ -24,6 +31,10 @@ export interface Item {
     currency: string;
     created_at: number;
     price_base: number;
+    expense_kind: ExpenseKind;
+    category: ExpenseCategory;
+    period: RecurringPeriod;
+    period_days?: number;
 }
 
 export interface ListResponse<T> {
@@ -40,6 +51,10 @@ export interface Equivalent {
     expense_currency: string;
     expense_price_base: number;
     expense_created_at: number;
+    expense_kind: ExpenseKind;
+    category: ExpenseCategory;
+    period: RecurringPeriod;
+    period_days?: number;
     count: number;
     is_best: boolean;
 }
@@ -53,13 +68,22 @@ export interface WishEquivalent {
     equivalents: Equivalent[];
 }
 
+export interface ExpenseSummary {
+    total_base: number;
+    total_monthly: number;
+    total_weekly: number;
+    base_currency: string;
+}
+
 export interface CalculateResult {
     base_currency: string;
+    tab: ExpenseTab;
     wishes: WishEquivalent[];
     page: number;
     page_size: number;
     total_wishes: number;
     has_next: boolean;
+    summary: ExpenseSummary;
 }
 
 export interface CurrencyResponse {

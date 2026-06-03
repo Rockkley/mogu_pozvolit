@@ -39,6 +39,7 @@ export function HomeScreen({
     const [flashKey, setFlashKey] = useState(0);
     const [arrowRotation, setArrowRotation] = useState(0);
     const [pressed, setPressed] = useState(false);
+
     const rotate180 = () => {
         setArrowRotation((r) => r + 180);
     };
@@ -50,20 +51,16 @@ export function HomeScreen({
 
     const handleMouseUp = () => {
         if (!pressed) return;
-
         rotate180();
         setPressed(false);
     };
 
     const handleMouseLeave = (e: React.MouseEvent<HTMLButtonElement>) => {
-        if (!(e.buttons & 1)) return; // левая кнопка уже не зажата
-
+        if (!(e.buttons & 1)) return;
         if (!pressed) return;
-
         rotate180();
         setPressed(false);
     };
-
 
     const handleShuffle = () => {
         setFlashKey((k) => k + 1);
@@ -85,27 +82,64 @@ export function HomeScreen({
             ? formatMoney(activeWish.price_base || activeWish.price, activeWish.currency)
             : '';
 
-    // ── Display equiv: shuffle overrides only the expense slot ────────────────
+    // ── Display equiv ─────────────────────────────────────────────────────────
+    // Находим данные для текущей отображаемой цели (displayTitle) в calcData
     const baseCalcWish =
         calcData?.wishes.find(
             (w) => w.wish_title === (displayWish?.wish_title ?? activeWish?.title),
         ) ?? null;
 
     let displayEquiv: Equivalent | undefined;
+
+    // Функция для поиска эквивалента в данных цели
+    const findEquiv = (
+        targetEquivalents: Equivalent[],
+        preferTitle?: string | null,
+    ): Equivalent | undefined => {
+        const positives = targetEquivalents.filter((eq) => eq.count > 0);
+        if (preferTitle) {
+            const matched = positives.find((eq) => eq.expense_title === preferTitle);
+            if (matched) return matched;
+        }
+        if (activeFavExpense) {
+            const fav = positives.find((eq) => eq.expense_title === activeFavExpense.title);
+            if (fav) return fav;
+        }
+        return positives.find((eq) => eq.is_best) ?? positives[0];
+    };
+
     if (shuffle.equivalent) {
-        displayEquiv = shuffle.equivalent;
+        // Есть случайная трата – пытаемся найти её в данных для текущей цели,
+        // чтобы автоматически пересчитать количество
+        const preferredTitle = shuffle.equivalent.expense_title;
+        displayEquiv = baseCalcWish
+            ? findEquiv(baseCalcWish.equivalents, preferredTitle)
+            : undefined;
     } else if (baseCalcWish) {
-        const pos = baseCalcWish.equivalents.filter((eq) => eq.count > 0);
-        displayEquiv = activeFavExpense
-            ? (pos.find((eq) => eq.expense_title === activeFavExpense.title) ??
-                pos.find((eq) => eq.is_best) ??
-                pos[0])
-            : (pos.find((eq) => eq.is_best) ?? pos[0]);
+        displayEquiv = findEquiv(baseCalcWish.equivalents);
     }
 
+    // ── Условия показа кнопок восстановления ─────────────────────────────────
     const wishIsShuffled = !!shuffle.wish;
+    const wishDiffers =
+        wishIsShuffled &&
+        activeWish !== null &&
+        displayWish?.wish_title !== activeWish.title;
     const canRestoreWish = !!activeWish;
-    const expenseIsShuffled = !!shuffle.equivalent;
+
+    // Кнопка восстановления траты появляется только если:
+    // - есть случайная трата (shuffle.equivalent)
+    // - задана любимая трата
+    // - название случайной траты отличается от любимой
+    const expenseIsShuffled =
+        !!shuffle.equivalent &&
+        activeFavExpense !== null &&
+        shuffle.equivalent.expense_title !== activeFavExpense.title;
+
+    // Обработчик восстановления цели (только цель, трата пересчитается сама)
+    const handleRestoreWish = () => {
+        onRestoreWish();
+    };
 
     return (
         <main className="screen home-screen">
@@ -124,10 +158,8 @@ export function HomeScreen({
             </section>
 
             {/* ── "Цель сейчас" label ──────────────────────────────────────── */}
-            {/* ── Goal title embedded into orange block border ─────────────── */}
             <span className="goal-label">Цель сейчас:</span>
             <div className="goal-frame-title">
-
                 <h2
                     key={`goal-${flashKey}`}
                     className={`goal-name${displayTitle ? '' : ' empty'}${flashKey > 0 ? ' ob-flash' : ''}`}
@@ -136,10 +168,12 @@ export function HomeScreen({
                 </h2>
 
                 <button
-                    className={`restore-wish-btn${wishIsShuffled && canRestoreWish ? '' : ' restore-wish-btn--hidden'}`}
+                    className={`restore-wish-btn${
+                        wishDiffers && canRestoreWish ? '' : ' restore-wish-btn--hidden'
+                    }`}
                     type="button"
                     disabled={!canRestoreWish}
-                    onClick={onRestoreWish}
+                    onClick={handleRestoreWish}
                     aria-label="Вернуться к выбранной цели"
                     title="Вернуться к выбранной цели"
                 >
@@ -151,7 +185,6 @@ export function HomeScreen({
             <section className="orange-block">
                 {activeWish ? (
                     <>
-                        {/* Top half — wish price on paper background */}
                         <div
                             key={`top-${flashKey}`}
                             className={`ob-top${flashKey > 0 ? ' ob-flash' : ''}`}
@@ -159,7 +192,6 @@ export function HomeScreen({
                             <div className="ob-price">{displayPrice}</div>
                         </div>
 
-                        {/* Divider / shuffle button */}
                         {displayEquiv ? (
                             <>
                                 <button
@@ -176,7 +208,6 @@ export function HomeScreen({
                                     — или —
                                 </button>
 
-                                {/* Bottom half — expense count on warm cream */}
                                 <div
                                     key={`bot-${flashKey}`}
                                     className={`ob-bottom${flashKey > 0 ? ' ob-flash' : ''}`}
@@ -201,8 +232,13 @@ export function HomeScreen({
                 <button
                     className={`fav-row fav-row--btn${expenseIsShuffled ? ' fav-row--shuffled' : ''}`}
                     type="button"
-                    onClick={onRestoreExpense}
-                    aria-label="Показать любимую трату"
+                    disabled={!expenseIsShuffled}
+                    onClick={expenseIsShuffled ? onRestoreExpense : undefined}
+                    aria-label={
+                        expenseIsShuffled
+                            ? 'Вернуться к любимой трате'
+                            : 'Любимая трата (выбрана)'
+                    }
                     title={expenseIsShuffled ? 'Вернуться к любимой трате' : undefined}
                 >
                     <span className="fav-label">Любимая трата</span>

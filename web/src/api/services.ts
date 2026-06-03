@@ -3,6 +3,7 @@ import type {
     AuthSession,
     CalculateResult,
     CurrencyResponse,
+    ExpenseTab,
     Item,
     ListResponse,
     UserProfile,
@@ -19,6 +20,10 @@ export interface ItemPayload {
     title: string;
     price: number;
     currency: string;
+    expense_kind?: string;
+    category?: string;
+    period?: string;
+    period_days?: number;
 }
 
 /** Fields that may be PATCHed on a user profile. All are optional. */
@@ -78,9 +83,9 @@ export const itemApi = {
     remove(userId: string, kind: 'wishes' | 'expenses', itemId: string): Promise<void> {
         return apiClient.delete(`/users/${userId}/${kind}/${itemId}`);
     },
-    calculate(userId: string, base = 'RUB'): Promise<CalculateResult> {
+    calculate(userId: string, base = 'RUB', tab: ExpenseTab = 'all'): Promise<CalculateResult> {
         return apiClient.get(
-            `/users/${userId}/calculate?pageSize=${PAGE_SIZE}&base=${encodeURIComponent(base)}`,
+            `/users/${userId}/calculate?pageSize=${PAGE_SIZE}&base=${encodeURIComponent(base)}&tab=${tab}`,
         );
     },
 };

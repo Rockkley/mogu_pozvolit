@@ -7,11 +7,60 @@
     }
 }
 
-.calc-content { flex: 1; display: flex; flex-direction: column; }
+.calc-content { flex: 1; display: flex; flex-direction: column; overflow-y: auto; min-height: 0; scrollbar-width: none}
 
+// ── Tabs ─────────────────────────────────────────────────────────────────────
+.calc-tabs {
+    display: flex;
+    border-bottom: 1.5px solid var(--divider);
+    background: var(--white);
+    flex-shrink: 0;
+}
+
+.calc-tab {
+    flex: 1;
+    padding: 13px 4px 14px;
+    border: 0;
+    border-bottom: 2.5px solid transparent;
+    margin-bottom: -1.5px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: .02em;
+    cursor: pointer;
+    transition: color .15s, border-color .15s;
+
+    &.active {
+        color: var(--ink);
+        border-bottom-color: var(--purple);
+    }
+
+    &:hover:not(.active) { color: var(--ink); }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: -2px;
+    }
+}
+
+// ── Loading ───────────────────────────────────────────────────────────────────
+.calc-loading {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 32px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 800;
+}
+
+// ── Wish nav ──────────────────────────────────────────────────────────────────
 .calc-wish-nav {
     padding: 20px 28px;
     border-bottom: 1.5px solid var(--divider);
+    flex-shrink: 0;
 }
 
 .calc-wish-names {
@@ -31,28 +80,20 @@
     padding: 0;
     font: inherit;
     letter-spacing: inherit;
+    transition: color .2s ease, opacity .2s ease, transform .2s ease;
 
-    transition:
-            color .2s ease,
-            opacity .2s ease,
-            transform .2s ease;
-
-    &:hover {
-        color: var(--orange);
-    }
+    &:hover { color: var(--orange); }
 }
 
 .calc-wish-current {
     color: var(--ink);
     font-size: 16px;
     font-weight: 950;
-    opacity: 1;
-    transform: scale(1);
 }
 
 .calc-wish-dimmed {
     color: var(--muted);
-    font-size: 16px; // одинаковый размер
+    font-size: 16px;
     font-weight: 900;
     opacity: .65;
     transform: scale(.92);
@@ -60,12 +101,14 @@
 
 .calc-slash { color: var(--ink); font-size: 14px; font-weight: 950; }
 
+// ── Arrow nav ─────────────────────────────────────────────────────────────────
 .calc-or-block {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     padding: 32px 28px 0;
+    flex-shrink: 0;
 }
 
 .calc-arrows {
@@ -85,13 +128,15 @@
     padding: 0 12px;
 }
 
-// Результат с анимацией
+// ── Result block with slide animation ────────────────────────────────────────
 .calc-result-block {
     text-align: center;
     padding: 0 28px 32px;
-    transition: transform .12s cubic-bezier(.22, .13, .36, 1),
-    opacity .08s ease,
-    filter .08s ease;
+    flex-shrink: 0;
+    transition:
+            transform .12s cubic-bezier(.22, .13, .36, 1),
+            opacity .08s ease,
+            filter .08s ease;
 
     &.updating {
         will-change: transform, opacity, filter;
@@ -100,12 +145,7 @@
 
         .calc-count,
         .calc-expense-name { color: rgba(120, 120, 120, .65); }
-    }
 
-    &.left  { transform: translateX(16px); }
-    &.right { transform: translateX(-16px); }
-
-    &.updating {
         &.left  { transform: translateX(-24px); }
         &.right { transform: translateX(24px); }
     }
@@ -115,6 +155,9 @@
         opacity: 1;
         filter: blur(0);
     }
+
+    &.left  { transform: translateX(16px); }
+    &.right { transform: translateX(-16px); }
 }
 
 .calc-count {
@@ -131,10 +174,45 @@
     font-weight: 800;
 }
 
+// ── Category emoji ────────────────────────────────────────────────────────────
+.calc-cat-emoji {
+    margin-right: 6px;
+    font-style: normal;
+}
+
+.calc-equiv-cat {
+    font-size: 16px;
+    flex: none;
+    line-height: 1;
+}
+
+// ── Period badge ──────────────────────────────────────────────────────────────
+.calc-period-badge {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--purple) 12%, var(--white));
+    color: var(--purple);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .03em;
+    white-space: nowrap;
+    vertical-align: middle;
+
+    &--sm {
+        font-size: 10px;
+        padding: 1px 5px;
+        margin-left: 4px;
+    }
+}
+
+// ── All equivalents list ──────────────────────────────────────────────────────
 .calc-all {
-    margin: 0 28px 28px;
+    margin: 0 28px;
     border-top: 1.5px solid var(--divider);
     padding-top: 16px;
+    padding-bottom: 16px;
 
     &-head {
         display: flex;
@@ -156,7 +234,7 @@
 .calc-equiv-row {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
     padding: 10px 0;
     border-bottom: 1px solid var(--divider);
 
@@ -169,6 +247,7 @@
     font-size: 20px;
     line-height: 1;
     font-weight: 950;
+    flex: none;
 
     &.best { color: var(--orange); }
 }
@@ -188,6 +267,7 @@
     font-size: 12px;
     font-weight: 700;
     white-space: nowrap;
+    flex: none;
 }
 
 .calc-no-expense {
@@ -198,6 +278,51 @@
     text-align: center;
 }
 
-.calc-btn-wrap { margin-top: auto; padding: 24px; }
+// ── Summary footer — sticky at bottom ────────────────────────────────────────
+.calc-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 28px;
+    border-top: 1.5px solid var(--divider);
+    background: var(--white);
+    box-shadow: 0 -4px 16px rgba($ink, .05);
+    flex-shrink: 0;
 
+    // Two-row layouts
+    &--all,
+    &--recurring {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+        padding: 12px 28px;
+    }
+}
 
+.calc-summary-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.calc-summary-label {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.calc-summary-value {
+    font-family: var(--ff-h);
+    font-size: 17px;
+    font-weight: 900;
+    color: var(--ink);
+    white-space: nowrap;
+}
+
+// ── Misc ──────────────────────────────────────────────────────────────────────
+.calc-btn-wrap { padding: 24px; flex-shrink: 0; margin-top: auto;}

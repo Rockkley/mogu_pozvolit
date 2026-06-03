@@ -48,3 +48,67 @@
     gap: 12px;
     justify-content: flex-end;
 }
+
+// ── Extra spacing for the item modal form ─────────────────────────────────────
+.item-modal-form {
+    gap: 20px;
+}
+
+// ── Expense kind toggle (Разовая / Регулярная) ────────────────────────────────
+.kind-toggle {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+
+.kind-toggle-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border: 2px solid var(--divider);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-top: 6px;
+}
+
+.kind-btn {
+    padding: 11px 8px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background .13s, color .13s;
+    text-align: center;
+
+    & + & { border-left: 2px solid var(--divider); }
+
+    &.active {
+        background: var(--ink);
+        color: #fff;
+    }
+
+    &:hover:not(.active) {
+        background: var(--paper);
+        color: var(--ink);
+    }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: -2px;
+    }
+}
+
+// ── Period row (периодичность + N дней) ───────────────────────────────────────
+.period-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 16px;
+    align-items: flex-end;
+}
+
+.period-days-label {
+    width: 88px;
+    flex: none;
+}

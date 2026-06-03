@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiClient } from './api/client';
 import { itemApi } from './api/services';
+import type { ItemPayload } from './api/services';
 import { ConfirmModal } from './components/ConfirmModal';
 import { Toast } from './components/Toast';
 import { AuthScreen } from './features/auth/AuthScreen';
@@ -12,7 +13,7 @@ import { SettingsScreen } from './features/settings/SettingsScreen';
 import { useAuth } from './hooks/useAuth';
 import { useItems } from './hooks/useItems';
 import { useToast } from './hooks/useToast';
-import type { AuthSession, Equivalent, Item, ItemKind, WishEquivalent } from './types/api';
+import type { AuthSession, Equivalent, ExpenseTab, Item, ItemKind, WishEquivalent } from './types/api';
 import { storage } from './utils/storage';
 
 type Screen = 'auth' | 'home' | 'wishes' | 'expenses' | 'calculator' | 'settings';
@@ -34,7 +35,6 @@ export function App() {
     const { toast, showMessage } = useToast();
 
     const [screen, setScreen] = useState<Screen>(() => (auth.session ? 'home' : 'auth'));
-    const [calcIndex, setCalcIndex] = useState(0);
     const [modal, setModal] = useState<ModalState | null>(null);
     const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
     const [pendingModal, setPendingModal] = useState(false);
@@ -56,7 +56,7 @@ export function App() {
     // ── Data loading ──────────────────────────────────────────────────────────
     useEffect(() => {
         if (auth.session) {
-            void items.refresh(auth.session).then(() => setCalcIndex(0));
+            void items.refresh(auth.session);
         } else {
             items.clearItems();
         }
@@ -95,11 +95,13 @@ export function App() {
                 item.id,
             );
             await items.refresh(auth.session);
-            setCalcIndex(0);
             setShuffle({ wish: null, equivalent: null });
             showMessage('Запись удалена', 'ok');
         } catch (error) {
-            showMessage(error instanceof Error ? error.message : 'Не удалось удалить запись', 'err');
+            showMessage(
+                error instanceof Error ? error.message : 'Не удалось удалить запись',
+                'err',
+            );
         } finally {
             setDeletingId(null);
         }
@@ -107,7 +109,7 @@ export function App() {
 
     // ── Add / Edit flow ───────────────────────────────────────────────────────
     const submitModal = useCallback(
-        async (payload: { title: string; price: number; currency: string }) => {
+        async (payload: ItemPayload) => {
             if (!auth.session || !modal) return;
             const collection = modal.kind === 'wish' ? 'wishes' : 'expenses';
             const wasActiveWish =
@@ -118,17 +120,20 @@ export function App() {
             setPendingModal(true);
             try {
                 if (modal.item) {
+                    // Edit: delete old + create new (no PATCH for items)
                     await itemApi.remove(auth.session.userId, collection, modal.item.id);
-                    const { id: newId } = await itemApi.add(auth.session.userId, collection, payload);
+                    const { id: newId } = await itemApi.add(
+                        auth.session.userId,
+                        collection,
+                        payload,
+                    );
                     await items.refresh(auth.session);
-                    setCalcIndex(0);
                     setShuffle({ wish: null, equivalent: null });
                     if (wasActiveWish) items.setActiveWishId(newId);
                     if (wasActiveFavExpense) items.setActiveFavoriteExpenseId(newId);
                 } else {
                     await itemApi.add(auth.session.userId, collection, payload);
                     await items.refresh(auth.session);
-                    setCalcIndex(0);
                     setShuffle({ wish: null, equivalent: null });
                 }
                 showMessage(modal.item ? 'Запись обновлена' : 'Запись добавлена', 'ok');
@@ -145,11 +150,10 @@ export function App() {
         [auth.session, modal, items, showMessage],
     );
 
-    // ── Wish selection — stays on wishes screen, no redirect ─────────────────
+    // ── Wish selection — stays on wishes screen ───────────────────────────────
     const selectWish = useCallback(
         (id: string) => {
             items.setActiveWishId(id);
-            // Clear only the shuffled wish slot; expense slot stays
             setShuffle((prev) => ({ ...prev, wish: null }));
             showMessage('Цель выбрана', 'ok');
         },
@@ -160,24 +164,22 @@ export function App() {
     const selectExpense = useCallback(
         (id: string) => {
             items.setActiveFavoriteExpenseId(id);
-            // Clear only the shuffled expense slot; wish slot stays
             setShuffle((prev) => ({ ...prev, equivalent: null }));
             showMessage('Любимая трата выбрана', 'ok');
         },
         [items.setActiveFavoriteExpenseId, showMessage],
     );
 
-    // ── Restore wish only (clears shuffled wish, keeps shuffled expense) ──────
+    // ── Restore slots independently ───────────────────────────────────────────
     const handleRestoreWish = useCallback(() => {
         setShuffle((prev) => ({ ...prev, wish: null }));
     }, []);
 
-    // ── Restore expense only (clears shuffled expense, keeps shuffled wish) ───
     const handleRestoreExpense = useCallback(() => {
         setShuffle((prev) => ({ ...prev, equivalent: null }));
     }, []);
 
-    // ── Shuffle: pick random wish AND random expense independently ────────────
+    // ── Shuffle ───────────────────────────────────────────────────────────────
     const shuffledCandidates = useMemo(
         () =>
             items.calcData?.wishes
@@ -198,9 +200,18 @@ export function App() {
         setShuffle({ wish: wishEntry.wish, equivalent });
     }, [shuffledCandidates]);
 
-    // ── Render ────────────────────────────────────────────────────────────────
+    // ── fetchTab callback — stable, bound to current session ─────────────────
     const session = auth.session;
 
+    const handleFetchTab = useCallback(
+        (tab: ExpenseTab) => {
+            if (!session) return Promise.resolve(null);
+            return items.fetchTab(session, tab);
+        },
+        [session, items.fetchTab],
+    );
+
+    // ── Render ────────────────────────────────────────────────────────────────
     if (!session || screen === 'auth') {
         return (
             <div className="app-shell">
@@ -266,9 +277,7 @@ export function App() {
 
             {screen === 'calculator' && (
                 <CalculatorScreen
-                    data={items.calcData}
-                    index={calcIndex}
-                    onIndexChange={setCalcIndex}
+                    onFetchTab={handleFetchTab}
                     onBack={() => setScreen('home')}
                 />
             )}
