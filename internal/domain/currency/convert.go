@@ -7,13 +7,12 @@ import (
 	"mogu_pozvolit/internal/domain/apperrors"
 )
 
-// ConvertToBase converts amount from currency `from` into currency `base`,
+// ConvertCurrency converts amount from currency `from` into currency `base`,
 // using a rates map of the form: 1 base = rates[target] units of target.
-//
 // Example: base=RUB, rates["USD"]=0.011 → 1 RUB = 0.011 USD
 //
 //	ConvertToBase(100, "USD", "RUB", rates) → 100 / 0.011 ≈ 9090 RUB
-func ConvertToBase(amount float64, from, base string, rates map[string]float64) (float64, error) {
+func ConvertCurrency(amount float64, from, base string, rates map[string]float64) (float64, error) {
 	from = strings.ToUpper(strings.TrimSpace(from))
 	base = strings.ToUpper(strings.TrimSpace(base))
 

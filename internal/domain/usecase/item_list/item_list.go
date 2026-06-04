@@ -149,7 +149,7 @@ func (u *ItemListUsecase) list(ctx context.Context, userID uuid.UUID, typ entity
 
 	pairs := make([]pair, len(items))
 	for i, item := range items {
-		pb, err := currency.ConvertToBase(item.Price, item.Currency, q.BaseCurrency, rates)
+		pb, err := currency.ConvertCurrency(item.Price, item.Currency, q.BaseCurrency, rates)
 		if err != nil {
 			return ListResult{}, err
 		}
@@ -341,7 +341,7 @@ func buildSummary(expenses []entity.Item, base string, rates map[string]float64)
 	var totalOneTime, totalMonthly float64
 
 	for _, e := range expenses {
-		pb, err := currency.ConvertToBase(e.Price, e.Currency, base, rates)
+		pb, err := currency.ConvertCurrency(e.Price, e.Currency, base, rates)
 		if err != nil {
 			return ExpenseSummary{}, err
 		}
@@ -389,7 +389,7 @@ func (u *ItemListUsecase) buildWishRows(
 	rows := make([]calcWish, 0, len(wishes))
 
 	for _, w := range wishes {
-		wb, err := currency.ConvertToBase(w.Price, w.Currency, base, rates)
+		wb, err := currency.ConvertCurrency(w.Price, w.Currency, base, rates)
 		if err != nil {
 			return nil, err
 		}
@@ -418,7 +418,7 @@ func buildEquivs(
 			continue
 		}
 
-		eb, err := currency.ConvertToBase(e.Price, e.Currency, base, rates)
+		eb, err := currency.ConvertCurrency(e.Price, e.Currency, base, rates)
 		if err != nil {
 			return nil, err
 		}

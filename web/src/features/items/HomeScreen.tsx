@@ -10,7 +10,7 @@ export interface ShuffleState {
 }
 
 interface HomeScreenProps {
-    nickname: string;
+    firstName: string;
     wishes: Item[];
     expenses: Item[];
     activeWishId: string;
@@ -23,6 +23,29 @@ interface HomeScreenProps {
     onRestoreExpense: () => void;
 }
 
+/** Склонение слова "год" */
+function yearsLabel(n: number): string {
+    const lastTwo = n % 100;
+    const lastOne = n % 10;
+    if (lastTwo >= 11 && lastTwo <= 19) return 'лет';
+    if (lastOne === 1) return 'год';
+    if (lastOne >= 2 && lastOne <= 4) return 'года';
+    return 'лет';
+}
+
+/** Возвращает строку с количеством и названием траты, для регулярных трат, кратных 12 – в годах */
+function getCountLabel(equiv: Equivalent): string {
+    const { count, expense_title: title, expense_kind } = equiv;
+
+    if (expense_kind === 'recurring' && count > 0 && count % 12 === 0) {
+        const years = count / 12;
+        return `${years} ${yearsLabel(years)} ${title}`;
+    }
+
+    return `${count.toLocaleString('ru-RU')} ${title}`;
+}
+
+/** Формирует описание цены за единицу траты (за период или за штуку) */
 function getExpensePriceLabel(equiv: Equivalent, baseCurrency?: string): string {
     const price = equiv.expense_price_base || equiv.expense_price;
     const currency = equiv.expense_price_base
@@ -40,7 +63,7 @@ function getExpensePriceLabel(equiv: Equivalent, baseCurrency?: string): string 
 }
 
 export function HomeScreen({
-                               nickname,
+                               firstName,
                                wishes,
                                expenses,
                                activeWishId,
@@ -169,7 +192,7 @@ export function HomeScreen({
             <section className="home-title-area">
                 <div>
                     <div className="home-logo">Могу <span>Позволить</span></div>
-                    <p className="home-user">{nickname ? `Привет, ${nickname}` : 'Привет!'}</p>
+                    <p className="home-user">{firstName ? `Привет, ${firstName}` : 'Привет!'}</p>
                 </div>
                 <button
                     className="settings-btn"
@@ -236,8 +259,7 @@ export function HomeScreen({
                                 >
                                     <div className="ob-equiv">
                                         <span className="ob-equiv-main">
-                                            {displayEquiv.count.toLocaleString('ru-RU')}{' '}
-                                            {displayEquiv.expense_title}
+                                            {getCountLabel(displayEquiv)}
                                         </span>
                                         <span className="ob-equiv-price">
                                             {getExpensePriceLabel(displayEquiv, baseCurrency)}

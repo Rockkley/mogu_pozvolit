@@ -32,10 +32,12 @@ func main() {
 	defer stop()
 
 	db, err := sqlite.Open(cfg.DBPath)
+
 	if err != nil {
 		log.Error("open db", "err", err)
 		os.Exit(1)
 	}
+
 	defer db.Close()
 
 	// ── Repositories ──────────────────────────────────────────────────────────
@@ -68,6 +70,7 @@ func main() {
 		h.NewItemHandlers(items, importerSvc, log),
 		importerSvc,
 	)
+
 	router := h.NewRouter(ctx, appHandlers, auth)
 
 	srv := &http.Server{
@@ -82,12 +85,13 @@ func main() {
 	go func() {
 		ticker := time.NewTicker(time.Hour)
 		defer ticker.Stop()
+
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				if err := sessionRepo.DeleteExpiredSessions(context.Background()); err != nil {
+				if err = sessionRepo.DeleteExpiredSessions(context.Background()); err != nil {
 					log.Error("cleanup expired sessions", "err", err)
 				}
 			}
@@ -96,7 +100,8 @@ func main() {
 
 	go func() {
 		log.Info("server starting", "addr", cfg.HTTPAddr)
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+
+		if err = srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Error("server error", "err", err)
 			os.Exit(1)
 		}
