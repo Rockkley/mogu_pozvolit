@@ -32,8 +32,7 @@ export function AuthScreen({ onAuthenticated, onMessage }: AuthScreenProps) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const payload: RegisterPayload = {
-      firstName: String(form.get('firstName')).trim(),
-      secondName: String(form.get('secondName')).trim(),
+      nickname: String(form.get('nickname')).trim(),
       email: String(form.get('email')).trim(),
       password: String(form.get('password')),
     };
@@ -68,8 +67,7 @@ export function AuthScreen({ onAuthenticated, onMessage }: AuthScreenProps) {
         ) : (
             <form className="auth-form" onSubmit={handleRegister}>
               <div className="f-row">
-                <Field label="Имя" name="firstName" autoComplete="given-name" required />
-                <Field label="Фамилия" name="secondName" autoComplete="family-name" required />
+                <Field label="Никнейм" name="nickname" autoComplete="given-name" required />
               </div>
               <Field label="Email" name="email" type="email" autoComplete="email" required />
               <Field label="Пароль" name="password" type="password" autoComplete="new-password" minLength={8} required />

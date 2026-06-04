@@ -1,11 +1,12 @@
-// internal/importer/providers/ozon/provider.go
 package ozon
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"mogu_pozvolit/internal/importer/errors"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -20,18 +21,10 @@ var (
 	ozonHostRe  = regexp.MustCompile(`(?i)(www\.)?ozon\.ru`)
 	ldJSONTagRe = regexp.MustCompile(`(?s)<script[^>]+type\s*=\s*["']application/ld\+json["'][^>]*>(.*?)</script>`)
 	titleTagRe  = regexp.MustCompile(`<title[^>]*>([^<]+)</title>`)
-	// Ищем цену в любом встроенном JSON: "price":"1999" или "price":1999
 	priceJSONRe = regexp.MustCompile(`"price"\s*:\s*["']?(\d+(?:[.,]\d+)?)["']?`)
 )
 
 // Provider парсит страницы OZON.
-//
-// Стратегия извлечения данных (от надёжного к хрупкому):
-//  1. schema.org LD+JSON (<script type="application/ld+json">) — SEO-данные, стабильны
-//  2. Регулярные выражения по телу страницы — резервный вариант
-//
-// Важно: OZON активно использует антибот-защиту. При частых запросах
-// будет возвращаться 403, и потребуются прокси или headless-браузер.
 type Provider struct {
 	client *httpclient.Client
 }
@@ -44,8 +37,11 @@ func (p *Provider) Supports(url string) bool {
 	return ozonHostRe.MatchString(url)
 }
 
-func (p *Provider) Import(ctx context.Context, url string) (*importer.Product, error) {
-	body, err := p.client.Get(ctx, url)
+func (p *Provider) Import(ctx context.Context, urlStr string) (*importer.Product, error) {
+	// Убираем трекер __rr и другие ненужные параметры
+	urlStr = cleanOzonURL(urlStr)
+
+	body, err := p.client.Get(ctx, urlStr)
 	if err != nil {
 		if strings.Contains(err.Error(), "bot protection") {
 			return nil, errors.ErrAccessDenied
@@ -54,7 +50,7 @@ func (p *Provider) Import(ctx context.Context, url string) (*importer.Product, e
 	}
 
 	product := &importer.Product{
-		URL:      url,
+		URL:      urlStr,
 		Source:   source,
 		Currency: "RUB",
 	}
@@ -71,6 +67,19 @@ func (p *Provider) Import(ctx context.Context, url string) (*importer.Product, e
 		return nil, errors.ErrExtractionFailed
 	}
 	return product, nil
+}
+
+// cleanOzonURL удаляет технические параметры, вызывающие лишние редиректы.
+func cleanOzonURL(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return rawURL
+	}
+	q := u.Query()
+	q.Del("__rr")
+	// Также можно убрать другие трекеры, если появятся
+	u.RawQuery = q.Encode()
+	return u.String()
 }
 
 // ── Стратегия 1: schema.org ──────────────────────────────────────────────────
@@ -230,4 +239,34 @@ func cleanOzonTitle(s string) string {
 func isRootCrumb(name string) bool {
 	lower := strings.ToLower(name)
 	return lower == "главная" || lower == "ozon" || lower == "main" || lower == "каталог"
+}
+
+// ExtractFromHTML парсит HTML и возвращает Product. Публичная функция для
+// использования браузерными провайдерами.
+func ExtractFromHTML(r io.Reader) (*importer.Product, error) {
+	body, err := io.ReadAll(r)
+	if err != nil {
+		return nil, err
+	}
+	product := &importer.Product{Currency: "RUB"}
+	if err = extractFromLDJSON(body, product); err == nil && product.Title != "" && product.Price > 0 {
+		return product, nil
+	}
+	extractFallback(body, product)
+	if product.Title == "" {
+		return nil, errors.ErrExtractionFailed
+	}
+	return product, nil
+}
+
+// CleanOzonURL удаляет нежелательные query-параметры.
+func CleanOzonURL(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return rawURL
+	}
+	q := u.Query()
+	q.Del("__rr")
+	u.RawQuery = q.Encode()
+	return u.String()
 }

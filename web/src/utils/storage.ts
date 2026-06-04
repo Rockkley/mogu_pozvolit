@@ -3,8 +3,7 @@ import type { AuthSession } from '../types/api';
 const keys = {
     token: 'mp_token',
     userId: 'mp_userId',
-    firstName: 'mp_firstName',
-    secondName: 'mp_secondName',
+    nickname: 'mp_nickname',
     activeWish: 'mp_activeWish',
     activeFavoriteExpense: 'mp_activeFavExpense',
     defaultCurrency: 'mp_defCurrency',
@@ -24,12 +23,12 @@ export const storage = {
         const token = get(keys.token);
         const userId = get(keys.userId);
         if (!token || !userId) return null;
-        return { token, userId, firstName: get(keys.firstName) };
+        return { token, userId, nickname: get(keys.nickname) };
     },
     saveSession(session: AuthSession): void {
         set(keys.token, session.token);
         set(keys.userId, session.userId);
-        set(keys.firstName, session.firstName);
+        set(keys.nickname, session.nickname);
     },
     clearSession(): void {
         Object.values(keys).forEach((key) => set(key, null));
@@ -52,13 +51,7 @@ export const storage = {
     setDefaultCurrency(currency: string): void {
         set(keys.defaultCurrency, currency);
     },
-    getSecondName(): string {
-        return get(keys.secondName);
-    },
-    setSecondName(value: string): void {
-        set(keys.secondName, value);
-    },
-    setFirstName(value: string): void {
-        set(keys.firstName, value);
+    setNickname(value: string): void {
+        set(keys.nickname, value);
     },
 };

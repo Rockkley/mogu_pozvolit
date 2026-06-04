@@ -10,13 +10,12 @@ export type ExpenseTab = 'all' | 'one_time' | 'recurring';
 export interface AuthSession {
     token: string;
     userId: string;
-    firstName: string;
+    nickname: string;
 }
 
 export interface UserProfile {
     id: string;
-    first_name: string;
-    second_name: string;
+    nickname: string;
     email: string;
     /** Monthly salary amount in salary_currency units. 0 = not set. */
     salary: number;

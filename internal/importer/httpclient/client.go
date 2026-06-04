@@ -4,6 +4,7 @@ package httpclient
 import (
 	"compress/gzip"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,29 +12,24 @@ import (
 )
 
 const (
-	defaultTimeout     = 20 * time.Second
-	defaultMaxBodySize = 10 << 20 // 10 MB
+	defaultTimeout      = 20 * time.Second
+	defaultMaxBodySize  = 10 << 20 // 10 MB
+	defaultMaxRedirects = 30       // увеличено для сайтов с длинными цепочками редиректов
 )
 
 // Client — HTTP клиент с браузерными заголовками для скрейпинга.
 type Client struct {
-	inner   *http.Client
-	headers map[string]string
+	inner        *http.Client
+	headers      map[string]string
+	maxRedirects int
 }
 
 func New(timeout time.Duration) *Client {
 	if timeout == 0 {
 		timeout = defaultTimeout
 	}
-	return &Client{
-		inner: &http.Client{
-			Timeout: timeout,
-			Transport: &http.Transport{
-				MaxIdleConns:       20,
-				IdleConnTimeout:    30 * time.Second,
-				DisableCompression: false, // Go сам декомпрессирует если заголовок добавлен им
-			},
-		},
+	c := &Client{
+		maxRedirects: defaultMaxRedirects,
 		headers: map[string]string{
 			"User-Agent":      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
 			"Accept":          "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
@@ -42,6 +38,21 @@ func New(timeout time.Duration) *Client {
 			"Pragma":          "no-cache",
 		},
 	}
+	c.inner = &http.Client{
+		Timeout: timeout,
+		Transport: &http.Transport{
+			MaxIdleConns:       20,
+			IdleConnTimeout:    30 * time.Second,
+			DisableCompression: false,
+		},
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= c.maxRedirects {
+				return errors.New("too many redirects")
+			}
+			return nil
+		},
+	}
+	return c
 }
 
 // Get загружает HTML страницу. Обрабатывает gzip вручную если сервер вернул
@@ -79,7 +90,6 @@ func (c *Client) Get(ctx context.Context, url string) ([]byte, error) {
 	}
 
 	data, err := io.ReadAll(io.LimitReader(reader, defaultMaxBodySize))
-
 	if err != nil {
 		return nil, fmt.Errorf("read body: %w", err)
 	}
@@ -117,8 +127,6 @@ func (c *Client) GetJSON(ctx context.Context, url string) ([]byte, error) {
 var errAccessDenied = fmt.Errorf("bot protection")
 
 // wrapReader возвращает ридер с учётом Content-Encoding.
-// net/http автоматически декомпрессирует только если сам добавлял Accept-Encoding.
-// Если мы сами добавили заголовок или сервер сжал без запроса — декомпрессируем вручную.
 func wrapReader(resp *http.Response) (io.Reader, func(), error) {
 	if resp.Header.Get("Content-Encoding") != "gzip" {
 		return resp.Body, nil, nil

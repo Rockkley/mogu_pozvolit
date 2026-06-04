@@ -22,7 +22,7 @@ type UserService interface {
 }
 
 type AuthService interface {
-	Login(ctx context.Context, d dto.LoginDTO) (token string, userID uuid.UUID, firstName string, err error)
+	Login(ctx context.Context, d dto.LoginDTO) (token string, userID uuid.UUID, nickname string, err error)
 	Logout(ctx context.Context, token string) error
 	ValidateToken(ctx context.Context, token string) (uuid.UUID, error)
 }

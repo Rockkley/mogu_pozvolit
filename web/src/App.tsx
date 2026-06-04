@@ -227,7 +227,7 @@ export function App() {
 
             {screen === 'home' && (
                 <HomeScreen
-                    firstName={session.firstName}
+                    nickname={session.nickname}
                     wishes={items.wishes}
                     expenses={items.expenses}
                     activeWishId={items.activeWishId}
@@ -293,7 +293,7 @@ export function App() {
                         storage.setDefaultCurrency(currency);
                         setDefaultCurrency(currency);
                     }}
-                    onFirstNameChange={(firstName) => auth.updateFirstName(firstName)}
+                    onNicknameChange={(nickname) => auth.updateNickname(nickname)}
                     onMessage={showMessage}
                 />
             )}

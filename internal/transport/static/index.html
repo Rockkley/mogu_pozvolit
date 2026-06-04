@@ -646,12 +646,9 @@
             <div class="f-row">
                 <div>
                     <label class="f-label">Имя</label>
-                    <input class="f-input" type="text" name="firstName" required autocomplete="given-name" placeholder="Иван">
+                    <input class="f-input" type="text" name="nickname" required autocomplete="given-name" placeholder="Иван">
                 </div>
-                <div>
-                    <label class="f-label">Фамилия</label>
-                    <input class="f-input" type="text" name="secondName" required autocomplete="family-name" placeholder="Иванов">
-                </div>
+
             </div>
             <div>
                 <label class="f-label">Email</label>
@@ -808,13 +805,10 @@
                 <div class="settings-section-title">Профиль</div>
 
                 <div class="settings-field">
-                    <label class="f-label">Имя</label>
-                    <input class="f-input" type="text" id="s-first-name" placeholder="Иван">
+                    <label class="f-label">Никнейм</label>
+                    <input class="f-input" type="text" id="s-nickname" placeholder="Иван">
                 </div>
-                <div class="settings-field">
-                    <label class="f-label">Фамилия</label>
-                    <input class="f-input" type="text" id="s-second-name" placeholder="Иванов">
-                </div>
+
             </div>
 
             <div class="divrow" style="margin-top:8px"></div>
@@ -881,7 +875,7 @@
         const S = {
             token:      ls('mp_token'),
             userId:     ls('mp_userId'),
-            firstName:  ls('mp_firstName') || '',
+            nickname:  ls('mp_nickname') || '',
 
             currencies: [],
             wishes:     [],
@@ -949,13 +943,13 @@
         /* ═══════════════════════════════════════════
            SESSION
         ═══════════════════════════════════════════ */
-        function saveSession(token, userId, firstName) {
-            S.token = token; S.userId = userId; S.firstName = firstName;
-            lsSet('mp_token', token); lsSet('mp_userId', userId); lsSet('mp_firstName', firstName);
+        function saveSession(token, userId, nickname) {
+            S.token = token; S.userId = userId; S.nickname = nickname;
+            lsSet('mp_token', token); lsSet('mp_userId', userId); lsSet('mp_nickname', nickname);
         }
         function clearSession() {
-            S.token = S.userId = S.firstName = null;
-            ['mp_token','mp_userId','mp_firstName','mp_activeWish','mp_secondName'].forEach(k => lsSet(k, null));
+            S.token = S.userId = S.nickname = null;
+            ['mp_token','mp_userId','mp_nickname','mp_activeWish'].forEach(k => lsSet(k, null));
         }
 
         /* ═══════════════════════════════════════════
@@ -963,10 +957,10 @@
         ═══════════════════════════════════════════ */
         async function doLogin(email, password) {
             const d = await api('POST', '/login', { email, password });
-            saveSession(d.token, d.user_id, d.first_name || '');
+            saveSession(d.token, d.user_id, d.nickname || '');
         }
-        async function doRegister(firstName, secondName, email, password) {
-            await api('POST', '/register', { firstName, secondName, email, password });
+        async function doRegister(nickname, email, password) {
+            await api('POST', '/register', { nickname,email, password });
         }
         function doLogout() {
             try { api('POST', '/logout'); } catch {}
@@ -1052,7 +1046,7 @@
            HOME SCREEN
         ═══════════════════════════════════════════ */
         function renderHome() {
-            $('home-user').textContent = S.firstName ? `Привет, ${S.firstName}` : '';
+            $('home-user').textContent = S.nickname ? `Привет, ${S.nickname}` : '';
 
             const activeWish = S.wishes.find(w => w.id === S.activeWishId);
 
@@ -1329,10 +1323,7 @@
         function goSettings() {
             show('settings-screen');
             // Предзаполняем поля текущими значениями
-            $('s-first-name').value  = S.firstName;
-            // Фамилия хранится только на сервере — получим из профиля если нужно,
-            // но для простоты оставляем пустым (пользователь заполнит сам если хочет)
-            $('s-second-name').value = ls('mp_secondName') || '';
+            $('s-nickname').value  = S.nickname;
             $('s-default-currency').value = S.defaultCurrency;
         }
 
@@ -1382,7 +1373,7 @@
         ═══════════════════════════════════════════ */
         async function bootApp() {
             show('home-screen');
-            $('home-user').textContent = S.firstName ? `Привет, ${S.firstName}` : '';
+            $('home-user').textContent = S.nickname ? `Привет, ${S.nickname}` : '';
             $('home-orange').innerHTML = '<div class="ob-empty">Загружаю...</div>';
             try {
                 await loadCurrencies();
@@ -1429,7 +1420,7 @@
             const fd  = new FormData(e.target);
             setLoading(btn, true, 'Создать аккаунт');
             try {
-                await doRegister(fd.get('firstName'), fd.get('secondName'), fd.get('email'), fd.get('password'));
+                await doRegister(fd.get('nickname'), fd.get('email'), fd.get('password'));
                 toast('Аккаунт создан! Войдите.', 'ok');
                 document.querySelector('[data-tab=login]').click();
                 $('login-form').querySelector('[name=email]').value = fd.get('email');
@@ -1469,8 +1460,7 @@
         $('settings-form').addEventListener('submit', async e => {
             e.preventDefault();
             const btn       = $('settings-save-btn');
-            const firstName = $('s-first-name').value.trim();
-            const secondName= $('s-second-name').value.trim();
+            const nickname = $('s-nickname').value.trim();
             const defCur    = $('s-default-currency').value;
 
             // Сохранить дефолтную валюту локально — бэкенд не нужен
@@ -1479,21 +1469,19 @@
 
             // Обновить профиль на сервере если изменились имя/фамилия
             const patch = {};
-            if (firstName   && firstName   !== S.firstName)             patch.first_name  = firstName;
-            if (secondName  && secondName  !== (ls('mp_secondName')||'')) patch.second_name = secondName;
+            if (nickname   && nickname   !== S.nickname)             patch.nickname  = nickname;
 
             setLoading(btn, true, 'Сохранить');
             try {
                 if (Object.keys(patch).length) {
                     await api('PATCH', `/users/${S.userId}/`, patch);
-                    if (patch.first_name) {
-                        S.firstName = patch.first_name;
-                        lsSet('mp_firstName', S.firstName);
+                    if (patch.nickname) {
+                        S.nickname = patch.nickname;
+                        lsSet('mp_nickname', S.nickname);
                     }
-                    if (patch.second_name) lsSet('mp_secondName', patch.second_name);
                 }
                 toast('Настройки сохранены', 'ok');
-                $('home-user').textContent = S.firstName ? `Привет, ${S.firstName}` : '';
+                $('home-user').textContent = S.nickname ? `Привет, ${S.nickname}` : '';
                 goHome();
             } catch(err) { toast(err.message, 'err'); }
             finally { setLoading(btn, false, 'Сохранить'); }

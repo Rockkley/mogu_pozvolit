@@ -4,7 +4,6 @@ import { userApi, type UpdateUserPayload } from '../../api/services';
 import { TopBar } from '../../components/TopBar';
 import type { AuthSession, UserProfile } from '../../types/api';
 import { formatPriceInput, parsePriceInput } from '../../utils/price';
-import { storage } from '../../utils/storage';
 
 interface SettingsScreenProps {
     session: AuthSession;
@@ -13,7 +12,7 @@ interface SettingsScreenProps {
     onBack: () => void;
     onLogout: () => void;
     onDefaultCurrencyChange: (currency: string) => void;
-    onFirstNameChange: (firstName: string) => void;
+    onNicknameChange: (nickname: string) => void;
     onMessage: (message: string, tone: 'ok' | 'err') => void;
 }
 
@@ -24,11 +23,11 @@ export function SettingsScreen({
                                    onBack,
                                    onLogout,
                                    onDefaultCurrencyChange,
-                                   onFirstNameChange,
+                                   onNicknameChange,
                                    onMessage,
                                }: SettingsScreenProps) {
     const [pending, setPending] = useState(false);
-    // Server profile is fetched on mount so secondName and salary are always
+    // Server profile is fetched on mount so salary are always
     // up-to-date even after logout → login (when localStorage has been cleared).
     const [profile, setProfile] = useState<UserProfile | null>(null);
     const [salaryText, setSalaryText] = useState('');
@@ -47,7 +46,7 @@ export function SettingsScreen({
             })
             .catch(() => {
                 // Silent: form still works with empty defaults.
-                // firstName from session is already available.
+                // nickname from session is already available.
             })
             .finally(() => {
                 if (!cancelled) setLoadingProfile(false);
@@ -61,16 +60,13 @@ export function SettingsScreen({
     const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
-        const firstName = String(form.get('firstName')).trim();
-        const secondName = String(form.get('secondName')).trim();
+        const nickname = String(form.get('nickname')).trim();
         const currency = String(form.get('currency'));
         const salaryCurrency = String(form.get('salaryCurrency'));
         const salaryValue = parsePriceInput(salaryText);
 
         const patch: UpdateUserPayload = {};
-        if (firstName && firstName !== session.firstName) patch.first_name = firstName;
-        if (secondName && secondName !== (profile?.second_name ?? ''))
-            patch.second_name = secondName;
+        if (nickname && nickname !== session.nickname) patch.nickname = nickname;
         if (salaryValue >= 0 && salaryValue !== (profile?.salary ?? 0))
             patch.salary = salaryValue;
         if (salaryCurrency !== (profile?.salary_currency ?? 'RUB'))
@@ -81,15 +77,13 @@ export function SettingsScreen({
             if (Object.keys(patch).length) {
                 await userApi.update(session.userId, patch);
                 // Reflect server changes locally.
-                if (patch.first_name) onFirstNameChange(patch.first_name);
-                if (patch.second_name) storage.setSecondName(patch.second_name);
+                if (patch.nickname) onNicknameChange(patch.nickname);
                 // Refresh local profile snapshot so next open has correct defaults.
                 setProfile((prev) =>
                     prev
                         ? {
                             ...prev,
-                            first_name: patch.first_name ?? prev.first_name,
-                            second_name: patch.second_name ?? prev.second_name,
+                            nickname: patch.nickname ?? prev.nickname,
                             salary: patch.salary ?? prev.salary,
                             salary_currency: patch.salary_currency ?? prev.salary_currency,
                         }
@@ -125,18 +119,8 @@ export function SettingsScreen({
                             <span className="f-label">Имя</span>
                             <input
                                 className="f-input"
-                                name="firstName"
-                                defaultValue={profile?.first_name ?? session.firstName}
-                            />
-                        </label>
-                        <label>
-                            <span className="f-label">Фамилия</span>
-                            <input
-                                className="f-input"
-                                name="secondName"
-                                // Always sourced from server profile — not localStorage.
-                                // This fixes the bug where secondName disappeared after re-login.
-                                defaultValue={profile?.second_name ?? ''}
+                                name="nickname"
+                                defaultValue={profile?.nickname ?? session.nickname}
                             />
                         </label>
                     </div>

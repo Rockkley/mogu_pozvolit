@@ -36,7 +36,7 @@ func New(
 
 // Login authenticates the user and returns a session token together with the
 // user ID and first name so the frontend can store them without a second request.
-func (a *AuthUsecase) Login(ctx context.Context, d dto.LoginDTO) (token string, userID uuid.UUID, firstName string, err error) {
+func (a *AuthUsecase) Login(ctx context.Context, d dto.LoginDTO) (token string, userID uuid.UUID, nickname string, err error) {
 	if err = d.Validate(); err != nil {
 		return
 	}
@@ -75,7 +75,7 @@ func (a *AuthUsecase) Login(ctx context.Context, d dto.LoginDTO) (token string, 
 		return
 	}
 
-	return token, user.ID, user.FirstName, nil
+	return token, user.ID, user.Nickname, nil
 }
 
 func (a *AuthUsecase) Logout(ctx context.Context, token string) error {

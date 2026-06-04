@@ -10,7 +10,7 @@ export interface UseAuthReturn {
     logout: () => Promise<void>;
     /** Synchronous local-only clear — use on session expiry (no API call). */
     clearSession: () => void;
-    updateFirstName: (firstName: string) => void;
+    updateNickname: (nickname: string) => void;
 }
 
 export function useAuth(): UseAuthReturn {
@@ -43,11 +43,11 @@ export function useAuth(): UseAuthReturn {
         clearSession();
     }, [session?.token, clearSession]);
 
-    // Partial update — only firstName is ever changed client-side without re-auth.
-    const updateFirstName = useCallback((firstName: string) => {
-        storage.setFirstName(firstName);
-        setSession((prev) => (prev ? { ...prev, firstName } : null));
+    // Partial update — only nickname is ever changed client-side without re-auth.
+    const updateNickname = useCallback((nickname: string) => {
+        storage.setNickname(nickname);
+        setSession((prev) => (prev ? { ...prev, nickname } : null));
     }, []);
 
-    return { session, login, logout, clearSession, updateFirstName };
+    return { session, login, logout, clearSession, updateNickname };
 }

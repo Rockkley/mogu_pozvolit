@@ -31,8 +31,7 @@ func (u *UserUsecase) CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid
 
 	usr := entity.User{
 		ID:             uuid.New(),
-		FirstName:      d.FirstName,
-		SecondName:     d.SecondName,
+		Nickname:       d.Nickname,
 		Email:          d.Email,
 		PasswordHash:   hash,
 		Salary:         0,
@@ -52,7 +51,7 @@ func (u *UserUsecase) UpdateUserProfile(ctx context.Context, userID uuid.UUID, d
 	}
 
 	// No fields provided — nothing to update, not an error.
-	if d.FirstName == nil && d.SecondName == nil && d.Email == nil &&
+	if d.Nickname == nil && d.Email == nil &&
 		d.Salary == nil && d.SalaryCurrency == nil {
 		return nil
 	}
@@ -62,12 +61,10 @@ func (u *UserUsecase) UpdateUserProfile(ctx context.Context, userID uuid.UUID, d
 		return err
 	}
 
-	if d.FirstName != nil {
-		usr.FirstName = *d.FirstName
+	if d.Nickname != nil {
+		usr.Nickname = *d.Nickname
 	}
-	if d.SecondName != nil {
-		usr.SecondName = *d.SecondName
-	}
+
 	if d.Email != nil {
 		usr.Email = *d.Email
 	}
@@ -106,8 +103,7 @@ func (u *UserUsecase) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 func userToDTO(usr entity.User) dto.UserProfileDTO {
 	return dto.UserProfileDTO{
 		ID:             usr.ID,
-		FirstName:      usr.FirstName,
-		SecondName:     usr.SecondName,
+		Nickname:       usr.Nickname,
 		Email:          usr.Email,
 		Salary:         usr.Salary,
 		SalaryCurrency: usr.SalaryCurrency,

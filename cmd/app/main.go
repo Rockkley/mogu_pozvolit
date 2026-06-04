@@ -15,6 +15,10 @@ import (
 	itemlistUC "mogu_pozvolit/internal/domain/usecase/item_list"
 	userUC "mogu_pozvolit/internal/domain/usecase/user"
 	"mogu_pozvolit/internal/fx"
+	"mogu_pozvolit/internal/importer"
+	"mogu_pozvolit/internal/importer/httpclient"
+	ozonBrowser "mogu_pozvolit/internal/importer/providers/ozon/browser"
+	"mogu_pozvolit/internal/importer/providers/wildberries"
 	"mogu_pozvolit/internal/repository/sqlite"
 	h "mogu_pozvolit/internal/transport/handlers"
 )
@@ -24,9 +28,6 @@ func main() {
 
 	cfg := config.Load()
 
-	// Signal-контекст создаётся первым — он передаётся в NewRouter,
-	// чтобы горутина cleanup в rateLimiter корректно завершилась при shutdown.
-	// Было: ctx = context.Background() здесь, а signal.NotifyContext — после NewRouter.
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -48,13 +49,25 @@ func main() {
 	auth := authUC.New(userRepo, sessionRepo, cfg.SessionTTL)
 	items := itemlistUC.New(itemRepo, userRepo, fxSvc)
 
+	// ── Scraper ──────────────────────────────────────────────────────────────
+	importHTTP := httpclient.New(20 * time.Second)
+
+	// Браузерный провайдер для Ozon (обходит антибот-защиту)
+	ozonProv, _, browserCleanup := ozonBrowser.New()
+	defer browserCleanup() // освободим ресурсы браузера при выходе
+
+	importerSvc := importer.New(
+		ozonProv,                    // Ozon через chromedp
+		wildberries.New(importHTTP), // Wildberries пока через HTTP
+	)
+
 	// ── Transport ─────────────────────────────────────────────────────────────
 	appHandlers := h.NewHandlers(
 		h.NewUserHandlers(users, log),
 		h.NewAuthHandlers(auth, log),
-		h.NewItemHandlers(items, log),
+		h.NewItemHandlers(items, importerSvc, log),
+		importerSvc,
 	)
-	// ctx — уже signal-контекст; rateLimiter goroutine завершится по SIGINT/SIGTERM.
 	router := h.NewRouter(ctx, appHandlers, auth)
 
 	srv := &http.Server{

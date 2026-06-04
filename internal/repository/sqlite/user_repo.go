@@ -24,9 +24,9 @@ func NewUserRepository(db *sql.DB) *UserRepository {
 func (u *UserRepository) CreateUser(ctx context.Context, user entity.User) error {
 	// salary and salary_currency use column DEFAULTs (0 / 'RUB') on INSERT.
 	_, err := u.db.ExecContext(ctx,
-		`INSERT INTO users (id, first_name, second_name, email, password_hash)
-		 VALUES (?, ?, ?, ?, ?)`,
-		user.ID.String(), user.FirstName, user.SecondName, user.Email, user.PasswordHash,
+		`INSERT INTO users (id, nickname, email, password_hash)
+		 VALUES (?, ?, ?, ?)`,
+		user.ID.String(), user.Nickname, user.Email, user.PasswordHash,
 	)
 	if err != nil {
 		if isUniqueConstraint(err) {
@@ -42,12 +42,12 @@ func (u *UserRepository) GetUserByEmail(ctx context.Context, email string) (enti
 	var idStr string
 
 	err := u.db.QueryRowContext(ctx,
-		`SELECT id, first_name, second_name, email, password_hash, salary, salary_currency
+		`SELECT id, nickname, email, password_hash, salary, salary_currency
 		 FROM users WHERE email = ?`,
 		email,
 	).Scan(
 		&idStr,
-		&user.FirstName, &user.SecondName,
+		&user.Nickname,
 		&user.Email, &user.PasswordHash,
 		&user.Salary, &user.SalaryCurrency,
 	)
@@ -71,12 +71,12 @@ func (u *UserRepository) GetUserByID(ctx context.Context, id uuid.UUID) (entity.
 	var idStr string
 
 	err := u.db.QueryRowContext(ctx,
-		`SELECT id, first_name, second_name, email, password_hash, salary, salary_currency
+		`SELECT id, nickname, email, password_hash, salary, salary_currency
 		 FROM users WHERE id = ?`,
 		id.String(),
 	).Scan(
 		&idStr,
-		&user.FirstName, &user.SecondName,
+		&user.Nickname,
 		&user.Email, &user.PasswordHash,
 		&user.Salary, &user.SalaryCurrency,
 	)
@@ -128,10 +128,10 @@ func (u *UserRepository) UserExists(ctx context.Context, id uuid.UUID) (bool, er
 func (u *UserRepository) UpdateUser(ctx context.Context, user entity.User) error {
 	res, err := u.db.ExecContext(ctx,
 		`UPDATE users
-		 SET first_name = ?, second_name = ?, email = ?, password_hash = ?,
+		 SET nickname = ?, email = ?, password_hash = ?,
 		     salary = ?, salary_currency = ?
 		 WHERE id = ?`,
-		user.FirstName, user.SecondName, user.Email, user.PasswordHash,
+		user.Nickname, user.Email, user.PasswordHash,
 		user.Salary, user.SalaryCurrency,
 		user.ID.String(),
 	)

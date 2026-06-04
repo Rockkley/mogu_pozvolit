@@ -4,16 +4,14 @@ import (
 	"context"
 	"fmt"
 	importer "mogu_pozvolit/internal/importer/errors"
-
-	"mogu_pozvolit/internal/importer/providers"
 )
 
 // Service принимает URL и диспетчеризует его в нужный провайдер.
 type Service struct {
-	providers []providers.Provider
+	providers []Provider
 }
 
-func New(pp ...providers.Provider) *Service {
+func New(pp ...Provider) *Service {
 	return &Service{providers: pp}
 }
 

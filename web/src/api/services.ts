@@ -10,8 +10,7 @@ import type {
 } from '../types/api';
 
 export interface RegisterPayload {
-    firstName: string;
-    secondName: string;
+    nickname: string;
     email: string;
     password: string;
 }
@@ -28,8 +27,7 @@ export interface ItemPayload {
 
 /** Fields that may be PATCHed on a user profile. All are optional. */
 export interface UpdateUserPayload {
-    first_name?: string;
-    second_name?: string;
+    nickname?: string;
     email?: string;
     /** Monthly salary amount; 0 means "not set". */
     salary?: number;
@@ -40,7 +38,7 @@ export interface UpdateUserPayload {
 interface LoginResponse {
     token: string;
     user_id: string;
-    first_name: string;
+    nickname: string;
 }
 
 // Maximum items per page — must match maxPageSize in internal/transport/handlers/helpers.go
@@ -49,7 +47,7 @@ const PAGE_SIZE = 200;
 export const authApi = {
     async login(email: string, password: string): Promise<AuthSession> {
         const data = await apiClient.post<LoginResponse>('/login', { email, password });
-        return { token: data.token, userId: data.user_id, firstName: data.first_name ?? '' };
+        return { token: data.token, userId: data.user_id, nickname: data.nickname ?? '' };
     },
     register(payload: RegisterPayload): Promise<{ id: string }> {
         return apiClient.post('/register', payload);
@@ -87,5 +85,21 @@ export const itemApi = {
         return apiClient.get(
             `/users/${userId}/calculate?pageSize=${PAGE_SIZE}&base=${encodeURIComponent(base)}&tab=${tab}`,
         );
+    },
+};
+
+export interface ImportedProduct {
+    title:     string;
+    price:     number;
+    currency:  string;
+    category?: string;
+    image_url?: string;
+    url:       string;
+    source:    string;
+}
+
+export const importApi = {
+    importProduct(url: string): Promise<ImportedProduct> {
+        return apiClient.post('/wishes/import', { url });
     },
 };

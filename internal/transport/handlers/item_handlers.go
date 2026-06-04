@@ -24,7 +24,7 @@ type ItemHandlers struct {
 	importer    *importer.Service
 }
 
-func NewItemHandlers(itemUC usecase.ItemListService, log *slog.Logger) *ItemHandlers {
+func NewItemHandlers(itemUC usecase.ItemListService, importer *importer.Service, log *slog.Logger) *ItemHandlers {
 	return &ItemHandlers{itemUseCase: itemUC, log: log}
 }
 

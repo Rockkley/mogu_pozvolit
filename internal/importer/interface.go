@@ -1,10 +1,8 @@
 // internal/importer/providers/interface.go
-package providers
+package importer
 
 import (
 	"context"
-
-	"mogu_pozvolit/internal/importer"
 )
 
 type Provider interface {
@@ -12,5 +10,5 @@ type Provider interface {
 	Supports(url string) bool
 
 	// Import загружает страницу и извлекает данные о товаре.
-	Import(ctx context.Context, url string) (*importer.Product, error)
+	Import(ctx context.Context, url string) (*Product, error)
 }

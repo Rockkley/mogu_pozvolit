@@ -10,7 +10,7 @@ export interface ShuffleState {
 }
 
 interface HomeScreenProps {
-    firstName: string;
+    nickname: string;
     wishes: Item[];
     expenses: Item[];
     activeWishId: string;
@@ -40,7 +40,7 @@ function getExpensePriceLabel(equiv: Equivalent, baseCurrency?: string): string 
 }
 
 export function HomeScreen({
-                               firstName,
+                               nickname,
                                wishes,
                                expenses,
                                activeWishId,
@@ -169,7 +169,7 @@ export function HomeScreen({
             <section className="home-title-area">
                 <div>
                     <div className="home-logo">Могу <span>Позволить</span></div>
-                    <p className="home-user">{firstName ? `Привет, ${firstName}` : 'Привет!'}</p>
+                    <p className="home-user">{nickname ? `Привет, ${nickname}` : 'Привет!'}</p>
                 </div>
                 <button
                     className="settings-btn"

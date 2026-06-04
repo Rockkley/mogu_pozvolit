@@ -25,7 +25,7 @@ func (h *AuthHandlers) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, userID, firstName, err := h.authUseCase.Login(r.Context(), body)
+	token, userID, nickname, err := h.authUseCase.Login(r.Context(), body)
 
 	if err != nil {
 		if IsValidation(err) {
@@ -44,9 +44,9 @@ func (h *AuthHandlers) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	Json(w, http.StatusOK, map[string]string{
-		"token":      token,
-		"user_id":    userID.String(),
-		"first_name": firstName,
+		"token":    token,
+		"user_id":  userID.String(),
+		"nickname": nickname,
 	})
 }
 

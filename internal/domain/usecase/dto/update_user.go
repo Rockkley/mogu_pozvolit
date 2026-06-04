@@ -8,20 +8,15 @@ import (
 )
 
 type UpdateUserProfileDTO struct {
-	FirstName      *string  `json:"first_name"`
-	SecondName     *string  `json:"second_name"`
+	Nickname       *string  `json:"nickname"`
 	Email          *string  `json:"email"`
 	Salary         *float64 `json:"salary"`
 	SalaryCurrency *string  `json:"salary_currency"`
 }
 
 func (d UpdateUserProfileDTO) Validate() error {
-	if d.FirstName != nil && utf8.RuneCountInString(*d.FirstName) < 1 {
-		return apperrors.NewValidation(ErrFirstNameTooShort)
-	}
-
-	if d.SecondName != nil && utf8.RuneCountInString(*d.SecondName) < 1 {
-		return apperrors.NewValidation(ErrSecondNameTooShort)
+	if d.Nickname != nil && utf8.RuneCountInString(*d.Nickname) < 1 {
+		return apperrors.NewValidation(ErrNicknameTooShort)
 	}
 
 	if d.Email != nil {
