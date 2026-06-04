@@ -4,23 +4,24 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log/slog"
-	"mogu_pozvolit/internal/importer/errors"
-	"net/http"
-	"strings"
-
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"log/slog"
 	"mogu_pozvolit/internal/domain/apperrors"
 	"mogu_pozvolit/internal/domain/usecase"
 	"mogu_pozvolit/internal/domain/usecase/dto"
 	"mogu_pozvolit/internal/domain/usecase/item_list"
+	"mogu_pozvolit/internal/importer"
+	importerErrors "mogu_pozvolit/internal/importer/errors"
 	"mogu_pozvolit/internal/transport/response"
+	"net/http"
+	"strings"
 )
 
 type ItemHandlers struct {
 	itemUseCase usecase.ItemListService
 	log         *slog.Logger
+	importer    *importer.Service
 }
 
 func NewItemHandlers(itemUC usecase.ItemListService, log *slog.Logger) *ItemHandlers {
@@ -212,13 +213,13 @@ func (h *ItemHandlers) ImportWish(w http.ResponseWriter, r *http.Request) {
 	product, err := h.importer.Import(r.Context(), req.URL)
 	if err != nil {
 		switch {
-		case errors.Is(err, importer.ErrUnsupportedMarketplace):
+		case errors.Is(err, importerErrors.ErrUnsupportedMarketplace):
 			JsonError(w, http.StatusBadRequest,
 				"unsupported marketplace. Supported: ozon.ru, wildberries.ru")
-		case errors.Is(err, importer.ErrAccessDenied):
+		case errors.Is(err, importerErrors.ErrAccessDenied):
 			JsonError(w, http.StatusBadGateway,
 				"marketplace blocked the request. Try again later or paste data manually.")
-		case errors.Is(err, importer.ErrProductNotFound):
+		case errors.Is(err, importerErrors.ErrProductNotFound):
 			JsonError(w, http.StatusNotFound, "product not found at this URL")
 		default:
 			JsonError(w, http.StatusUnprocessableEntity,
