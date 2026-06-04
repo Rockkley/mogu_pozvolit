@@ -2,8 +2,10 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
+	"mogu_pozvolit/internal/importer/errors"
 	"net/http"
 	"strings"
 
@@ -194,6 +196,38 @@ func (h *ItemHandlers) Currencies(w http.ResponseWriter, r *http.Request) {
 	}
 
 	Json(w, http.StatusOK, map[string]any{"currencies": codes, "base": base})
+}
+
+func (h *ItemHandlers) ImportWish(w http.ResponseWriter, r *http.Request) {
+	var req dto.ImportWishRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		JsonError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if err := req.Validate(); err != nil {
+		JsonError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	product, err := h.importer.Import(r.Context(), req.URL)
+	if err != nil {
+		switch {
+		case errors.Is(err, importer.ErrUnsupportedMarketplace):
+			JsonError(w, http.StatusBadRequest,
+				"unsupported marketplace. Supported: ozon.ru, wildberries.ru")
+		case errors.Is(err, importer.ErrAccessDenied):
+			JsonError(w, http.StatusBadGateway,
+				"marketplace blocked the request. Try again later or paste data manually.")
+		case errors.Is(err, importer.ErrProductNotFound):
+			JsonError(w, http.StatusNotFound, "product not found at this URL")
+		default:
+			JsonError(w, http.StatusUnprocessableEntity,
+				"could not extract product data: "+err.Error())
+		}
+		return
+	}
+
+	Json(w, http.StatusOK, product)
 }
 
 // parseExpenseTab reads the ?tab= query param, defaulting to "all".

@@ -39,7 +39,7 @@ func NewRouter(ctx context.Context, h *Handlers, auth TokenValidator) *chi.Mux {
 
 			r.Post("/logout", h.Auth.Logout)
 
-			//r.Post("/users/{userID}/wishes/import", )
+			r.Post("/wishes/import", h.Items.ImportWish)
 
 			r.Route("/users/{userID}", func(r chi.Router) {
 				r.Use(OwnershipMiddleware)

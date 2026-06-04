@@ -6,6 +6,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"mogu_pozvolit/internal/importer"
+	"mogu_pozvolit/internal/importer/httpclient"
+	"mogu_pozvolit/internal/importer/providers/ozon"
+	"mogu_pozvolit/internal/importer/providers/wildberries"
 	"net/http"
 	"sort"
 	"strings"
@@ -14,6 +18,27 @@ import (
 
 	"golang.org/x/sync/singleflight"
 	"mogu_pozvolit/internal/domain/apperrors"
+)
+
+var ImporterModule = fx.Module("importer",
+	fx.Provide(
+		// HTTP клиент с таймаутом 20 секунд — достаточно для медленных маркетплейсов
+		func() *httpclient.Client {
+			return httpclient.New(20 * time.Second)
+		},
+
+		// Провайдеры маркетплейсов
+		func(c *httpclient.Client) *ozon.Provider { return ozon.New(c) },
+		func(c *httpclient.Client) *wildberries.Provider { return wildberries.New(c) },
+
+		// Сервис импорта — собирает все провайдеры
+		func(
+			o *ozon.Provider,
+			wb *wildberries.Provider,
+		) *importer.Service {
+			return importer.New(o, wb)
+		},
+	),
 )
 
 // Service loads and caches exchange rates for arbitrary base currencies.
