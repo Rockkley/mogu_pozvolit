@@ -23,6 +23,22 @@ interface HomeScreenProps {
     onRestoreExpense: () => void;
 }
 
+function getExpensePriceLabel(equiv: Equivalent, baseCurrency?: string): string {
+    const price = equiv.expense_price_base || equiv.expense_price;
+    const currency = equiv.expense_price_base
+        ? (baseCurrency ?? equiv.expense_currency)
+        : equiv.expense_currency;
+    const formatted = formatMoney(price, currency);
+
+    if (equiv.expense_kind === 'recurring') {
+        if (equiv.period === 'weekly') return `${formatted} в неделю`;
+        if (equiv.period === 'monthly') return `${formatted} в месяц`;
+        if (equiv.period === 'every_n_days' && equiv.period_days) return `${formatted} раз в ${equiv.period_days} дн.`;
+        return `${formatted} (регулярная)`;
+    }
+    return `${formatted} за 1 шт`;
+}
+
 export function HomeScreen({
                                firstName,
                                wishes,
@@ -75,15 +91,29 @@ export function HomeScreen({
 
     // ── Display wish: shuffle overrides only the wish slot ────────────────────
     const displayWish = shuffle.wish ?? null;
+    const baseCurrency = calcData?.base_currency;
+
+    const displayPrice = (() => {
+        if (displayWish) {
+            const price = displayWish.wish_price_base || displayWish.wish_price;
+            const currency = displayWish.wish_price_base
+                ? (baseCurrency ?? displayWish.wish_currency)
+                : displayWish.wish_currency;
+            return formatMoney(price, currency);
+        }
+        if (activeWish) {
+            const price = activeWish.price_base || activeWish.price;
+            const currency = activeWish.price_base
+                ? (baseCurrency ?? activeWish.currency)
+                : activeWish.currency;
+            return formatMoney(price, currency);
+        }
+        return '';
+    })();
+
     const displayTitle = displayWish?.wish_title ?? activeWish?.title;
-    const displayPrice = displayWish
-        ? formatMoney(displayWish.wish_price, displayWish.wish_currency)
-        : activeWish
-            ? formatMoney(activeWish.price_base || activeWish.price, activeWish.currency)
-            : '';
 
     // ── Display equiv ─────────────────────────────────────────────────────────
-    // Находим данные для текущей отображаемой цели (displayTitle) в calcData
     const baseCalcWish =
         calcData?.wishes.find(
             (w) => w.wish_title === (displayWish?.wish_title ?? activeWish?.title),
@@ -91,7 +121,6 @@ export function HomeScreen({
 
     let displayEquiv: Equivalent | undefined;
 
-    // Функция для поиска эквивалента в данных цели
     const findEquiv = (
         targetEquivalents: Equivalent[],
         preferTitle?: string | null,
@@ -109,8 +138,6 @@ export function HomeScreen({
     };
 
     if (shuffle.equivalent) {
-        // Есть случайная трата – пытаемся найти её в данных для текущей цели,
-        // чтобы автоматически пересчитать количество
         const preferredTitle = shuffle.equivalent.expense_title;
         displayEquiv = baseCalcWish
             ? findEquiv(baseCalcWish.equivalents, preferredTitle)
@@ -127,16 +154,11 @@ export function HomeScreen({
         displayWish?.wish_title !== activeWish.title;
     const canRestoreWish = !!activeWish;
 
-    // Кнопка восстановления траты появляется только если:
-    // - есть случайная трата (shuffle.equivalent)
-    // - задана любимая трата
-    // - название случайной траты отличается от любимой
     const expenseIsShuffled =
         !!shuffle.equivalent &&
         activeFavExpense !== null &&
         shuffle.equivalent.expense_title !== activeFavExpense.title;
 
-    // Обработчик восстановления цели (только цель, трата пересчитается сама)
     const handleRestoreWish = () => {
         onRestoreWish();
     };
@@ -162,7 +184,7 @@ export function HomeScreen({
             <div className="goal-frame-title">
                 <h2
                     key={`goal-${flashKey}`}
-                    className={`goal-name${displayTitle ? '' : ' empty'}${flashKey > 0 ? ' ob-flash' : ''}`}
+                    className={`goal-name${displayTitle ? '' : ' empty'} fade-scale-in`}
                 >
                     {displayTitle || (wishes.length ? 'Выберите цель' : 'Пока нет целей')}
                 </h2>
@@ -187,7 +209,7 @@ export function HomeScreen({
                     <>
                         <div
                             key={`top-${flashKey}`}
-                            className={`ob-top${flashKey > 0 ? ' ob-flash' : ''}`}
+                            className={`ob-top fade-scale-in`}
                         >
                             <div className="ob-price">{displayPrice}</div>
                         </div>
@@ -210,11 +232,16 @@ export function HomeScreen({
 
                                 <div
                                     key={`bot-${flashKey}`}
-                                    className={`ob-bottom${flashKey > 0 ? ' ob-flash' : ''}`}
+                                    className={`ob-bottom fade-scale-in`}
                                 >
                                     <div className="ob-equiv">
-                                        {displayEquiv.count.toLocaleString('ru-RU')}{' '}
-                                        {displayEquiv.expense_title}
+                                        <span className="ob-equiv-main">
+                                            {displayEquiv.count.toLocaleString('ru-RU')}{' '}
+                                            {displayEquiv.expense_title}
+                                        </span>
+                                        <span className="ob-equiv-price">
+                                            {getExpensePriceLabel(displayEquiv, baseCurrency)}
+                                        </span>
                                     </div>
                                 </div>
                             </>

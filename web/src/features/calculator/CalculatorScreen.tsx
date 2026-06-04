@@ -160,7 +160,7 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
                     </section>
 
                     {/* All equivalents */}
-                    {sortedEquivs.length > 1 && (
+                    {sortedEquivs.length > 0 && (
                         <EquivalentList
                             equivalents={sortedEquivs}
                             sortOrder={sortOrder}
@@ -208,14 +208,16 @@ function EquivalentList({
         <section className="calc-all" aria-label="Все варианты">
             <div className="calc-all-head">
                 <h2 className="calc-all-title">Все варианты</h2>
-                <button
-                    type="button"
-                    className={`calc-sort-btn ${sortOrder}`}
-                    onClick={onToggleSort}
-                    aria-label="Изменить сортировку"
-                >
-                    {sortOrder === 'asc' ? '↑' : '↓'}
-                </button>
+                {equivalents.length > 1 && (
+                    <button
+                        type="button"
+                        className={`calc-sort-btn ${sortOrder}`}
+                        onClick={onToggleSort}
+                        aria-label="Изменить сортировку"
+                    >
+                        {sortOrder === 'asc' ? '↑' : '↓'}
+                    </button>
+                )}
             </div>
             {equivalents.map((e) => {
                 const pLabel = periodLabel(e.period, e.period_days);
@@ -229,8 +231,8 @@ function EquivalentList({
                         </strong>
                         {categoryEmoji(e.category) && (
                             <span className="calc-equiv-cat" aria-hidden>
-                                {categoryEmoji(e.category)}
-                            </span>
+                {categoryEmoji(e.category)}
+              </span>
                         )}
                         <span className="calc-equiv-name">{e.expense_title}</span>
                         {pLabel && (
