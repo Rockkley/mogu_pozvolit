@@ -23,6 +23,37 @@ interface HomeScreenProps {
     onRestoreExpense: () => void;
 }
 
+/** Склонение слова "год" */
+function yearsLabel(n: number): string {
+    const lastTwo = n % 100;
+    const lastOne = n % 10;
+    if (lastTwo >= 11 && lastTwo <= 19) return 'лет';
+    if (lastOne === 1) return 'год';
+    if (lastOne >= 2 && lastOne <= 4) return 'года';
+    return 'лет';
+}
+
+/* Возвращает строку с количеством и названием траты, для регулярных трат, кратных 12 – в годах
+  Для регулярных трат, если количество >= 12 и дробная часть года
+ >= 0.9 или <= 0.1, округляет до целых лет. */
+function getCountLabel(equiv: Equivalent): string {
+    const { count, expense_title: title, expense_kind } = equiv;
+
+    if (expense_kind === 'recurring' && count >= 12) {
+        const years = count / 12;
+        const frac = years - Math.floor(years);
+        // Округляем только если близко к целому
+        if (frac >= 0.9 || frac <= 0.1) {
+            const rounded = Math.round(years);
+            return `${rounded} ${yearsLabel(rounded)} ${title}`;
+        }
+    }
+
+    // Обычный вывод (месяцы или штуки)
+    return `${count.toLocaleString('ru-RU')} ${title}`;
+}
+
+/** Формирует описание цены за единицу траты (за период или за штуку) */
 function getExpensePriceLabel(equiv: Equivalent, baseCurrency?: string): string {
     const price = equiv.expense_price_base || equiv.expense_price;
     const currency = equiv.expense_price_base
@@ -165,7 +196,7 @@ export function HomeScreen({
                     category: activeFavExpense.category,
                     period: activeFavExpense.period,
                     period_days: activeFavExpense.period_days,
-                    count: 0,          // бэкенд может позже вернуть дробное
+                    count: 0,
                     is_best: false,
                 };
             }
@@ -267,7 +298,7 @@ export function HomeScreen({
                                 >
                                     <div className="ob-equiv">
                                         <span className="ob-equiv-main">
-                                            {displayEquiv.count.toLocaleString('ru-RU')} {displayEquiv.expense_title}
+                                            {getCountLabel(displayEquiv)}
                                         </span>
                                         <span className="ob-equiv-price">
                                             {getExpensePriceLabel(displayEquiv, baseCurrency)}

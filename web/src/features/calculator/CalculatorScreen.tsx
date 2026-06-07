@@ -22,7 +22,6 @@ export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
 
         void onFetchTab(activeTab).then((result) => {
             if (cancelled) return;
-
             setData(result);
             setLoading(false);
         });
@@ -32,16 +31,14 @@ export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
         };
     }, [activeTab, onFetchTab]);
 
-
     const handleTabClick = (tab: ExpenseTab) => {
         if (tab === activeTab) return;
         setLoading(true);
         setIndex(0);
         setActiveTab(tab);
-
     };
 
-    // ── Wish data ─────────────────────────────────────────────────────────────
+    // ── Wish data ─────────────────────────────────────────────────────────
     const wishes = data?.wishes ?? [];
     const safeIndex = wishes.length ? Math.min(Math.max(index, 0), wishes.length - 1) : 0;
     const current = wishes[safeIndex];
@@ -52,7 +49,7 @@ export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
         sortOrder === 'asc' ? a.count - b.count : b.count - a.count,
     );
 
-    // ── Wish switching with slide animation ───────────────────────────────────
+    // ── Wish switching with slide animation ───────────────────────────────
     const changeWish = (newIndex: number) => {
         if (newIndex === safeIndex || updating) return;
         setDirection(newIndex > safeIndex ? 'right' : 'left');
@@ -65,7 +62,7 @@ export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
         });
     };
 
-    // ── Empty state text by tab ───────────────────────────────────────────────
+    // ── Empty state text by tab ───────────────────────────────────────────
     const emptyText =
         activeTab === 'one_time'
             ? 'Нет разовых трат. Добавьте их в разделе «Траты».'
@@ -73,25 +70,17 @@ export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
                 ? 'Нет регулярных трат. Добавьте их в разделе «Траты».'
                 : 'Добавьте хотя бы одну цель и одну трату, чтобы увидеть расчёт.';
 
-    const ratesTooltip = data?.rates_updated_at
-        ? `Курсы валют обновлены: ${formatRateUpdateDate(data.rates_updated_at)}`
-        : 'Дата обновления курсов валют пока недоступна';
-
+    // ── Rates date for footer ─────────────────────────────────────────────
+    const ratesDate = data?.rates_updated_at
+        ? formatRateUpdateDate(data.rates_updated_at)
+        : undefined;
 
     return (
         <main className="screen calc-screen">
             <header className="screen-top calc-top">
-                <span className="dot dot-purple"/>
+                <span className="dot dot-purple" />
                 <h1>РАСЧЁТ</h1>
-                <span
-                    className="calc-rates-info"
-                    role="img"
-                    aria-label={ratesTooltip}
-                    title={ratesTooltip}
-                >
-                    💱
-                </span>
-                <button className="dot dot-back" type="button" aria-label="Назад" onClick={onBack}/>
+                <button className="dot dot-back" type="button" aria-label="Назад" onClick={onBack} />
             </header>
 
             {/* ── Tabs ── */}
@@ -153,8 +142,7 @@ export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
                                 disabled={safeIndex <= 0}
                                 onClick={() => changeWish(safeIndex - 1)}
                                 aria-label="Предыдущая цель"
-                            >←
-                            </button>
+                            >←</button>
                             <span className="or-badge">или</span>
                             <button
                                 className="arrow-btn"
@@ -162,8 +150,7 @@ export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
                                 disabled={safeIndex >= wishes.length - 1}
                                 onClick={() => changeWish(safeIndex + 1)}
                                 aria-label="Следующая цель"
-                            >→
-                            </button>
+                            >→</button>
                         </div>
                     </section>
 
@@ -173,7 +160,7 @@ export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
                         aria-live="polite"
                     >
                         {best ? (
-                            <BestEquivalent equivalent={best}/>
+                            <BestEquivalent equivalent={best} />
                         ) : (
                             <div className="calc-no-expense">Нет данных по тратам</div>
                         )}
@@ -192,7 +179,12 @@ export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
 
             {/* ── Summary footer — sticky at bottom ── */}
             {!loading && data && (
-                <SummaryFooter summary={data.summary} tab={activeTab} base={data.base_currency}/>
+                <SummaryFooter
+                    summary={data.summary}
+                    tab={activeTab}
+                    base={data.base_currency}
+                    ratesDate={ratesDate}
+                />
             )}
         </main>
     );
@@ -251,8 +243,8 @@ function EquivalentList({
                         </strong>
                         {categoryEmoji(e.category) && (
                             <span className="calc-equiv-cat" aria-hidden>
-                {categoryEmoji(e.category)}
-              </span>
+                                {categoryEmoji(e.category)}
+                            </span>
                         )}
                         <span className="calc-equiv-name">{e.expense_title}</span>
                         {pLabel && (
@@ -272,23 +264,32 @@ function SummaryFooter({
                            summary,
                            tab,
                            base,
+                           ratesDate,
                        }: {
     summary: ExpenseSummary;
     tab: ExpenseTab;
     base: string;
+    ratesDate?: string;
 }) {
+    const ratesLine = ratesDate ? (
+        <div className="calc-summary-rates">Курсы валют обновлены: {ratesDate}</div>
+    ) : null;
+
     if (tab === 'one_time') {
         return (
             <footer className="calc-summary">
-                <span className="calc-summary-label">Итого разовые:</span>
-                <span className="calc-summary-value">{formatMoney(summary.total_base, base)}</span>
+                <div className="calc-summary-row">
+                    <span className="calc-summary-label">Итого разовые:</span>
+                    <span className="calc-summary-value">{formatMoney(summary.total_base, base)}</span>
+                </div>
+                {ratesLine}
             </footer>
         );
     }
 
     if (tab === 'recurring') {
         return (
-            <footer className="calc-summary calc-summary--recurring">
+            <footer className="calc-summary">
                 <div className="calc-summary-row">
                     <span className="calc-summary-label">В месяц:</span>
                     <span className="calc-summary-value">
@@ -301,14 +302,15 @@ function SummaryFooter({
                         {formatMoney(summary.total_weekly, base)}
                     </span>
                 </div>
+                {ratesLine}
             </footer>
         );
     }
 
-    // Tab "all" — separate one-time and recurring monthly
+    // Tab "all"
     const oneTimeTotal = summary.total_base - summary.total_monthly;
     return (
-        <footer className="calc-summary calc-summary--all">
+        <footer className="calc-summary">
             <div className="calc-summary-row">
                 <span className="calc-summary-label">Разовые:</span>
                 <span className="calc-summary-value">{formatMoney(oneTimeTotal, base)}</span>
@@ -319,6 +321,7 @@ function SummaryFooter({
                     {formatMoney(summary.total_monthly, base)}
                 </span>
             </div>
+            {ratesLine}
         </footer>
     );
 }

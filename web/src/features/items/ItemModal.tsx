@@ -11,6 +11,29 @@ import {
 } from '../../utils/categories';
 import { formatPriceInput, parsePriceInput } from '../../utils/price';
 
+// ── Списки примеров для подстановки в placeholder ─────────────────────────
+const WISH_PLACEHOLDERS = [
+    'велосипед',
+    'iPhone 17',
+    'отпуск в Турции',
+    'курс по Go',
+    'диван',
+    'PlayStation 6',
+];
+
+const EXPENSE_PLACEHOLDERS = [
+    'кофе',
+    'подписка Spotify',
+    'проездной',
+    'ужин в ресторане',
+    'стрижка',
+    'интернет',
+];
+
+function randomPlaceholder(list: string[]): string {
+    return list[Math.floor(Math.random() * list.length)];
+}
+
 interface ItemModalProps {
     kind: ItemKind;
     item?: Item;
@@ -69,6 +92,12 @@ export function ItemModal({
     const [periodDaysText, setPeriodDaysText] = useState(
         () => (item?.period_days ? String(item.period_days) : ''),
     );
+
+    // Случайный placeholder при каждом открытии модалки
+    const [placeholder] = useState(() => {
+        const base = randomPlaceholder(isExpense ? EXPENSE_PLACEHOLDERS : WISH_PLACEHOLDERS);
+        return `Например, ${base}`;
+    });
 
     const categories = expenseKind === 'recurring' ? RECURRING_CATEGORIES : ONE_TIME_CATEGORIES;
 
@@ -195,7 +224,7 @@ export function ItemModal({
                             name="title"
                             value={titleText}
                             onChange={(e) => setTitleText(e.target.value)}
-                            placeholder={isExpense ? 'Например, кофе' : 'Например, велосипед'}
+                            placeholder={placeholder}
                             required
                         />
                     </label>

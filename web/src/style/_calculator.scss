@@ -1,12 +1,11 @@
 .calc-top {
-    grid-template-columns: 28px 1fr 28px 28px;
+    grid-template-columns: 28px 1fr 28px;
 
     h1 {
         text-align: left;
         text-transform: uppercase;
     }
 }
-
 .calc-content { flex: 1; display: flex; flex-direction: column; overflow-y: auto; min-height: 0; scrollbar-width: none}
 
 // ── Tabs ─────────────────────────────────────────────────────────────────────
@@ -279,23 +278,13 @@
 // ── Summary footer — sticky at bottom ────────────────────────────────────────
 .calc-summary {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 14px 28px;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 28px;
     border-top: 1.5px solid var(--divider);
     background: var(--white);
     box-shadow: 0 -4px 16px rgba($ink, .05);
     flex-shrink: 0;
-
-    // Two-row layouts
-    &--all,
-    &--recurring {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 6px;
-        padding: 12px 28px;
-    }
 }
 
 .calc-summary-row {
@@ -322,6 +311,13 @@
     white-space: nowrap;
 }
 
+.calc-summary-rates {
+    font-size: 10px;
+    color: var(--muted);
+    font-weight: 700;
+    text-align: right;
+    margin-top: 2px;
+}
 // ── Misc ──────────────────────────────────────────────────────────────────────
 .calc-btn-wrap { padding: 24px; flex-shrink: 0; margin-top: auto;}
 

@@ -22,7 +22,7 @@
         left: 50%;
         top: 50%;
         transform: translate(-50%, -50%) rotate(var(--arrow-rotate, 0deg));
-        font-size: 64px;
+        font-size: 80px;
         font-weight: 900;
         line-height: 1;
         color: rgba($orange, .12);
@@ -33,7 +33,9 @@
     &:hover {
         color: $orange;
         &::after {
-            color: rgba($orange, .28);
+            font-size: 85px;
+            color: rgba($orange, .18);
+            transition: transform .5s ease-in-out, .15s;
         }
     }
 
