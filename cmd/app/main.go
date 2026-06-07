@@ -46,7 +46,9 @@ func main() {
 	sessionRepo := sqlite.NewSessionRepository(db)
 
 	// ── Usecases ──────────────────────────────────────────────────────────────
-	fxSvc := fx.NewService()
+	fxStore := fx.NewStore(db)
+	fxSvc := fx.NewService(fxStore)
+
 	users := userUC.New(userRepo)
 	auth := authUC.New(userRepo, sessionRepo, cfg.SessionTTL)
 	items := itemlistUC.New(itemRepo, userRepo, fxSvc)
@@ -80,6 +82,26 @@ func main() {
 		WriteTimeout: cfg.WriteTimeout,
 		IdleTimeout:  cfg.IdleTimeout,
 	}
+
+	go func() {
+		if err := fxSvc.RefreshKnownRates(context.Background(), "RUB"); err != nil {
+			log.Warn("initial fx rates refresh", "err", err)
+		}
+
+		ticker := time.NewTicker(12 * time.Hour)
+		defer ticker.Stop()
+
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if err := fxSvc.RefreshKnownRates(context.Background(), "RUB"); err != nil {
+					log.Warn("scheduled fx rates refresh", "err", err)
+				}
+			}
+		}
+	}()
 
 	// ── Фоновая очистка истёкших сессий ──────────────────────────────────────
 	go func() {

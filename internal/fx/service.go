@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
-	"strings"
-	"sync"
 	"time"
 
 	"golang.org/x/sync/singleflight"
@@ -19,25 +17,18 @@ import (
 // Service loads and caches exchange rates for arbitrary base currencies.
 type Service struct {
 	client *http.Client
+	store  *Store
 	ttl    time.Duration
-
-	mu    sync.Mutex
-	cache map[string]cacheEntry
 
 	// group дедуплицирует параллельные запросы к одной валюте.
 	group singleflight.Group
 }
 
-type cacheEntry struct {
-	rates     map[string]float64
-	fetchedAt time.Time
-}
-
-func NewService() *Service {
+func NewService(store *Store) *Service {
 	return &Service{
 		client: &http.Client{Timeout: 8 * time.Second},
-		ttl:    45 * time.Minute,
-		cache:  make(map[string]cacheEntry),
+		ttl:    12 * time.Hour,
+		store:  store,
 	}
 }
 
@@ -49,19 +40,20 @@ type openERLatestResponse struct {
 // GetRates возвращает курсы относительно base-валюты.
 // При ошибке запроса возвращает устаревший кеш (stale fallback).
 func (s *Service) GetRates(ctx context.Context, base string) (map[string]float64, time.Time, error) {
-	base = strings.ToUpper(strings.TrimSpace(base))
+	base = normalizeCurrencyCode(base)
 	if base == "" {
 		return nil, time.Time{}, fmt.Errorf("%w: empty base currency", apperrors.ErrUnsupportedCurrency)
 	}
 
-	// Fast path: актуальный кеш.
-	s.mu.Lock()
-	if ent, ok := s.cache[base]; ok && time.Since(ent.fetchedAt) <= s.ttl {
-		rates, fetchedAt := ent.rates, ent.fetchedAt
-		s.mu.Unlock()
-		return rates, fetchedAt, nil
+	stored, hasStored, err := s.store.LoadRates(ctx, base)
+
+	if err != nil {
+		return nil, time.Time{}, err
 	}
-	s.mu.Unlock()
+
+	if hasStored && time.Since(stored.updatedAt) <= s.ttl {
+		return stored.rates, stored.updatedAt, nil
+	}
 
 	// Slow path: HTTP-запрос, дедуплицированный singleflight.
 	//
@@ -75,26 +67,39 @@ func (s *Service) GetRates(ctx context.Context, base string) (map[string]float64
 		fetchedAt time.Time
 	}
 
-	v, err, _ := s.group.Do(base, func() (any, error) {
+	v, fetchErr, _ := s.group.Do(base, func() (any, error) {
 		rates, fetchedAt, err := s.fetchRates(context.Background(), base)
 		if err != nil {
 			return nil, err
 		}
+
+		if err = s.store.SaveRates(context.Background(), base, rates, fetchedAt); err != nil {
+			return nil, err
+		}
+
 		return fetchResult{rates: rates, fetchedAt: fetchedAt}, nil
 	})
 
-	if err != nil {
-		// Stale fallback: лучше вернуть устаревшие данные, чем отдать ошибку.
-		s.mu.Lock()
-		ent, ok := s.cache[base]
-		s.mu.Unlock()
-		if ok {
-			return ent.rates, ent.fetchedAt, nil
+	if fetchErr != nil {
+		if hasStored {
+			return stored.rates, stored.updatedAt, nil
 		}
-		return nil, time.Time{}, err
+
+		return nil, time.Time{}, fetchErr
 	}
 
 	r := v.(fetchResult)
+
+	stored, hasStored, err = s.store.LoadRates(ctx, base)
+
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+
+	if hasStored {
+		return stored.rates, stored.updatedAt, nil
+	}
+
 	return r.rates, r.fetchedAt, nil
 }
 
@@ -123,15 +128,13 @@ func (s *Service) fetchRates(ctx context.Context, base string) (map[string]float
 		return nil, time.Time{}, fmt.Errorf("fx api result: %s", decoded.Result)
 	}
 
-	rates := normalizeRates(decoded.Rates)
+	rates := normalizeRates(base, decoded.Rates)
+
 	if rates == nil {
 		return nil, time.Time{}, fmt.Errorf("fx api: empty rates for %s", base)
 	}
 
-	fetchedAt := time.Now()
-	s.mu.Lock()
-	s.cache[base] = cacheEntry{rates: rates, fetchedAt: fetchedAt}
-	s.mu.Unlock()
+	fetchedAt := time.Now().UTC()
 
 	return rates, fetchedAt, nil
 }
@@ -142,7 +145,7 @@ func (s *Service) SupportedCurrencies(ctx context.Context, base string) ([]strin
 		return nil, err
 	}
 
-	base = strings.ToUpper(strings.TrimSpace(base))
+	base = normalizeCurrencyCode(base)
 	codes := make([]string, 0, len(rates)+1)
 	codes = append(codes, base)
 	for c := range rates {
@@ -151,20 +154,62 @@ func (s *Service) SupportedCurrencies(ctx context.Context, base string) ([]strin
 		}
 	}
 	sort.Strings(codes)
+
 	return codes, nil
 }
 
-func normalizeRates(m map[string]float64) map[string]float64 {
+func normalizeRates(base string, m map[string]float64) map[string]float64 {
 	if len(m) == 0 {
 		return nil
 	}
-	out := make(map[string]float64, len(m))
+	out := make(map[string]float64, len(m)+1)
+	base = normalizeCurrencyCode(base)
+	if base != "" {
+		out[base] = 1
+	}
+
 	for k, v := range m {
-		code := strings.ToUpper(strings.TrimSpace(k))
+		code := normalizeCurrencyCode(k)
 		if code == "" || v <= 0 {
 			continue
 		}
 		out[code] = v
 	}
 	return out
+}
+
+// RefreshKnownRates updates rates for the requested base plus every base already
+// present in the database. It is intended for the 12-hour background refresh.
+func (s *Service) RefreshKnownRates(ctx context.Context, defaultBase string) error {
+	bases, err := s.store.Bases(ctx)
+	if err != nil {
+		return err
+	}
+
+	seen := make(map[string]struct{}, len(bases)+1)
+	defaultBase = normalizeCurrencyCode(defaultBase)
+	if defaultBase != "" {
+		seen[defaultBase] = struct{}{}
+	}
+	for _, base := range bases {
+		base = normalizeCurrencyCode(base)
+		if base != "" {
+			seen[base] = struct{}{}
+		}
+	}
+
+	var firstErr error
+	for base := range seen {
+		rates, fetchedAt, err := s.fetchRates(ctx, base)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = fmt.Errorf("refresh %s rates: %w", base, err)
+			}
+			continue
+		}
+		if err := s.store.SaveRates(ctx, base, rates, fetchedAt); err != nil && firstErr == nil {
+			firstErr = fmt.Errorf("save refreshed %s rates: %w", base, err)
+		}
+	}
+	return firstErr
 }

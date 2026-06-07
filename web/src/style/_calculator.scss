@@ -1,5 +1,5 @@
 .calc-top {
-    grid-template-columns: 28px 1fr 28px;
+    grid-template-columns: 28px 1fr 28px 28px;
 
     h1 {
         text-align: left;
@@ -324,3 +324,19 @@
 
 // ── Misc ──────────────────────────────────────────────────────────────────────
 .calc-btn-wrap { padding: 24px; flex-shrink: 0; margin-top: auto;}
+
+.calc-rates-info {
+    align-self: center;
+    justify-self: center;
+    cursor: help;
+    font-size: 16px;
+    line-height: 1;
+    opacity: .65;
+    transition: opacity .15s ease, transform .15s ease;
+
+    &:hover {
+        opacity: 1;
+        transform: translateY(-1px);
+    }
+}
+

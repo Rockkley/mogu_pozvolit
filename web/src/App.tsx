@@ -328,7 +328,6 @@ export function App() {
                     onSubmit={(payload) => void submitModal(payload)}
                 />
             )}
-+,,
             {pendingDelete && (
                 <ConfirmModal
                     message={`Удалить «${pendingDelete.item.title}»?`}

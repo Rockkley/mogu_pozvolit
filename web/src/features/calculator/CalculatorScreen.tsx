@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { CalculateResult, Equivalent, ExpenseSummary, ExpenseTab } from '../../types/api';
-import { categoryEmoji, periodLabel } from '../../utils/categories';
-import { formatMoney } from '../../utils/format';
+import {useEffect, useState} from 'react';
+import type {CalculateResult, Equivalent, ExpenseSummary, ExpenseTab} from '../../types/api';
+import {categoryEmoji, periodLabel} from '../../utils/categories';
+import {formatMoney} from '../../utils/format';
 
 interface CalculatorScreenProps {
     onFetchTab: (tab: ExpenseTab) => Promise<CalculateResult | null>;
     onBack: () => void;
 }
 
-export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) {
+export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
     const [activeTab, setActiveTab] = useState<ExpenseTab>('all');
     const [data, setData] = useState<CalculateResult | null>(null);
     const [loading, setLoading] = useState(true);
@@ -17,23 +17,28 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
     const [direction, setDirection] = useState<'left' | 'right'>('right');
     const [updating, setUpdating] = useState(false);
 
-    const loadTab = useCallback(
-        async (tab: ExpenseTab) => {
-            setLoading(true);
-            setIndex(0);
-            const result = await onFetchTab(tab);
+    useEffect(() => {
+        let cancelled = false;
+
+        void onFetchTab(activeTab).then((result) => {
+            if (cancelled) return;
+
             setData(result);
             setLoading(false);
-        },
-        [onFetchTab],
-    );
+        });
 
-    useEffect(() => {
-        void loadTab(activeTab);
-    }, [activeTab, loadTab]);
+        return () => {
+            cancelled = true;
+        };
+    }, [activeTab, onFetchTab]);
+
 
     const handleTabClick = (tab: ExpenseTab) => {
-        if (tab !== activeTab) setActiveTab(tab);
+        if (tab === activeTab) return;
+        setLoading(true);
+        setIndex(0);
+        setActiveTab(tab);
+
     };
 
     // ── Wish data ─────────────────────────────────────────────────────────────
@@ -68,12 +73,25 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
                 ? 'Нет регулярных трат. Добавьте их в разделе «Траты».'
                 : 'Добавьте хотя бы одну цель и одну трату, чтобы увидеть расчёт.';
 
+    const ratesTooltip = data?.rates_updated_at
+        ? `Курсы валют обновлены: ${formatRateUpdateDate(data.rates_updated_at)}`
+        : 'Дата обновления курсов валют пока недоступна';
+
+
     return (
         <main className="screen calc-screen">
             <header className="screen-top calc-top">
-                <span className="dot dot-purple" />
+                <span className="dot dot-purple"/>
                 <h1>РАСЧЁТ</h1>
-                <button className="dot dot-back" type="button" aria-label="Назад" onClick={onBack} />
+                <span
+                    className="calc-rates-info"
+                    role="img"
+                    aria-label={ratesTooltip}
+                    title={ratesTooltip}
+                >
+                    💱
+                </span>
+                <button className="dot dot-back" type="button" aria-label="Назад" onClick={onBack}/>
             </header>
 
             {/* ── Tabs ── */}
@@ -135,7 +153,8 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
                                 disabled={safeIndex <= 0}
                                 onClick={() => changeWish(safeIndex - 1)}
                                 aria-label="Предыдущая цель"
-                            >←</button>
+                            >←
+                            </button>
                             <span className="or-badge">или</span>
                             <button
                                 className="arrow-btn"
@@ -143,7 +162,8 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
                                 disabled={safeIndex >= wishes.length - 1}
                                 onClick={() => changeWish(safeIndex + 1)}
                                 aria-label="Следующая цель"
-                            >→</button>
+                            >→
+                            </button>
                         </div>
                     </section>
 
@@ -153,7 +173,7 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
                         aria-live="polite"
                     >
                         {best ? (
-                            <BestEquivalent equivalent={best} />
+                            <BestEquivalent equivalent={best}/>
                         ) : (
                             <div className="calc-no-expense">Нет данных по тратам</div>
                         )}
@@ -172,7 +192,7 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
 
             {/* ── Summary footer — sticky at bottom ── */}
             {!loading && data && (
-                <SummaryFooter summary={data.summary} tab={activeTab} base={data.base_currency} />
+                <SummaryFooter summary={data.summary} tab={activeTab} base={data.base_currency}/>
             )}
         </main>
     );
@@ -180,8 +200,8 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
-function BestEquivalent({ equivalent }: { equivalent: Equivalent }) {
-    const emoji  = categoryEmoji(equivalent.category);
+function BestEquivalent({equivalent}: { equivalent: Equivalent }) {
+    const emoji = categoryEmoji(equivalent.category);
     const pLabel = periodLabel(equivalent.period, equivalent.period_days);
     return (
         <>
@@ -301,4 +321,11 @@ function SummaryFooter({
             </div>
         </footer>
     );
+}
+
+function formatRateUpdateDate(unixSeconds: number): string {
+    return new Intl.DateTimeFormat('ru-RU', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+    }).format(new Date(unixSeconds * 1000));
 }

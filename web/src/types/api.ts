@@ -78,6 +78,7 @@ export interface ExpenseSummary {
 
 export interface CalculateResult {
     base_currency: string;
+    rates_updated_at: number;
     tab: ExpenseTab;
     wishes: WishEquivalent[];
     page: number;

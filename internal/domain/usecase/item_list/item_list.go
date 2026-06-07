@@ -230,14 +230,15 @@ type ExpenseSummary struct {
 }
 
 type CalculateResult struct {
-	BaseCurrency string           `json:"base_currency"`
-	Tab          string           `json:"tab"`
-	Wishes       []WishEquivalent `json:"wishes"`
-	Page         int              `json:"page"`
-	PageSize     int              `json:"page_size"`
-	TotalWishes  int              `json:"total_wishes"`
-	HasNext      bool             `json:"has_next"`
-	Summary      ExpenseSummary   `json:"summary"`
+	BaseCurrency   string           `json:"base_currency"`
+	RatesUpdatedAt int64            `json:"rates_updated_at"`
+	Tab            string           `json:"tab"`
+	Wishes         []WishEquivalent `json:"wishes"`
+	Page           int              `json:"page"`
+	PageSize       int              `json:"page_size"`
+	TotalWishes    int              `json:"total_wishes"`
+	HasNext        bool             `json:"has_next"`
+	Summary        ExpenseSummary   `json:"summary"`
 }
 
 // CalculateQuery extends ListQuery with the expense tab filter.
@@ -260,7 +261,7 @@ func (u *ItemListUsecase) CalculateWithTab(ctx context.Context, userID uuid.UUID
 		q.Tab = TabAll
 	}
 
-	rates, _, err := u.fx.GetRates(ctx, q.BaseCurrency)
+	rates, ratesUpdatedAt, err := u.fx.GetRates(ctx, q.BaseCurrency)
 	if err != nil {
 		return nil, err
 	}
@@ -303,14 +304,15 @@ func (u *ItemListUsecase) CalculateWithTab(ctx context.Context, userID uuid.UUID
 	}
 
 	out := &CalculateResult{
-		BaseCurrency: q.BaseCurrency,
-		Tab:          string(q.Tab),
-		Wishes:       make([]WishEquivalent, 0, end-start),
-		Page:         q.Page,
-		PageSize:     q.PageSize,
-		TotalWishes:  totalWishes,
-		HasNext:      q.Page*q.PageSize < totalWishes,
-		Summary:      summary,
+		BaseCurrency:   q.BaseCurrency,
+		RatesUpdatedAt: ratesUpdatedAt.Unix(),
+		Tab:            string(q.Tab),
+		Wishes:         make([]WishEquivalent, 0, end-start),
+		Page:           q.Page,
+		PageSize:       q.PageSize,
+		TotalWishes:    totalWishes,
+		HasNext:        q.Page*q.PageSize < totalWishes,
+		Summary:        summary,
 	}
 
 	for _, row := range rows[start:end] {
