@@ -17,10 +17,12 @@ export interface UserProfile {
     id: string;
     nickname: string;
     email: string;
-    /** Monthly salary amount in salary_currency units. 0 = not set. */
     salary: number;
-    /** ISO 4217 currency code for salary. Default: 'RUB'. */
     salary_currency: string;
+    /** UUID of the pinned favourite expense; absent when not set. */
+    favorite_expense_id?: string;
+    /** UUID of the active (selected) wish; absent when not set. */
+    active_wish_id?: string;
 }
 
 export interface Item {

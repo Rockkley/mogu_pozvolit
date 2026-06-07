@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { itemApi } from '../api/services';
+import { itemApi, userApi } from '../api/services';
 import type { AuthSession, CalculateResult, ExpenseTab, Item } from '../types/api';
 import { storage } from '../utils/storage';
 
@@ -12,20 +12,9 @@ export interface UseItemsReturn {
     activeFavoriteExpenseId: string;
     loading: boolean;
     error: string | null;
-    /** Changes active wish without triggering a data reload. */
     setActiveWishId: (id: string) => void;
-    /** Changes active favourite expense without triggering a data reload. */
     setActiveFavoriteExpenseId: (id: string) => void;
-    /**
-     * Reloads all data from the server.
-     * Stable reference — safe to put in useEffect deps without causing loops,
-     * because activeWishId / activeFavoriteExpenseId are read from refs.
-     */
     refresh: (session: AuthSession) => Promise<void>;
-    /**
-     * Fetches calculate data for a specific tab.
-     * Stable reference, used by CalculatorScreen to load per-tab data.
-     */
     fetchTab: (session: AuthSession, tab: ExpenseTab) => Promise<CalculateResult | null>;
     clearItems: () => void;
 }
@@ -40,7 +29,6 @@ export function useItems(): UseItemsReturn {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    // Dual storage: state for renders, ref for stable closures.
     const [activeWishId, setActiveWishIdState] = useState<string>(
         () => storage.getActiveWishId(),
     );
@@ -69,11 +57,15 @@ export function useItems(): UseItemsReturn {
         setError(null);
         const base = storage.getDefaultCurrency() || 'RUB';
         try {
-            const [currencyResponse, wishesResponse, expensesResponse] = await Promise.all([
-                itemApi.currencies(base).catch(() => ({ base, currencies: FALLBACK_CURRENCIES })),
-                itemApi.list(session.userId, 'wishes', base),
-                itemApi.list(session.userId, 'expenses', base),
-            ]);
+            const [currencyResponse, wishesResponse, expensesResponse, profileResponse] =
+                await Promise.all([
+                    itemApi.currencies(base).catch(() => ({ base, currencies: FALLBACK_CURRENCIES })),
+                    itemApi.list(session.userId, 'wishes', base),
+                    itemApi.list(session.userId, 'expenses', base),
+                    // Profile supplies both persisted IDs.
+                    // Silently ignore failures — localStorage is the fallback.
+                    userApi.profile(session.userId).catch(() => null),
+                ]);
 
             setCurrencies(
                 currencyResponse.currencies.length
@@ -83,25 +75,32 @@ export function useItems(): UseItemsReturn {
             setWishes(wishesResponse.items);
             setExpenses(expensesResponse.items);
 
-            // Normalize activeWishId: keep if still exists, else fall back to first
-            const nextWishId = wishesResponse.items.some(
-                (w) => w.id === activeWishIdRef.current,
-            )
-                ? activeWishIdRef.current
-                : wishesResponse.items[0]?.id ?? '';
+            // ── Active wish: server is source of truth ────────────────────────
+            // Prefer server value; fall back to localStorage; then first wish.
+            const serverWishId = profileResponse?.active_wish_id ?? '';
+            const localWishId = activeWishIdRef.current;
+            const candidateWishId = serverWishId || localWishId;
+            const nextWishId =
+                candidateWishId &&
+                wishesResponse.items.some((w) => w.id === candidateWishId)
+                    ? candidateWishId
+                    : wishesResponse.items[0]?.id ?? '';
             activeWishIdRef.current = nextWishId;
             setActiveWishIdState(nextWishId);
             storage.setActiveWishId(nextWishId);
 
-            // Normalize activeFavoriteExpenseId: keep if still exists, else reset (don't auto-pick)
-            const favStillExists = expensesResponse.items.some(
-                (e) => e.id === activeFavoriteExpenseIdRef.current,
-            );
-            if (!favStillExists) {
-                activeFavoriteExpenseIdRef.current = '';
-                setActiveFavoriteExpenseIdState('');
-                storage.setActiveFavoriteExpenseId('');
-            }
+            // ── Favourite expense: server is source of truth ──────────────────
+            const serverFavId = profileResponse?.favorite_expense_id ?? '';
+            const localFavId = activeFavoriteExpenseIdRef.current;
+            const candidateFavId = serverFavId || localFavId;
+            const newFavId =
+                candidateFavId &&
+                expensesResponse.items.some((e) => e.id === candidateFavId)
+                    ? candidateFavId
+                    : '';
+            activeFavoriteExpenseIdRef.current = newFavId;
+            setActiveFavoriteExpenseIdState(newFavId);
+            storage.setActiveFavoriteExpenseId(newFavId);
 
             if (wishesResponse.items.length && expensesResponse.items.length) {
                 const calc = await itemApi.calculate(session.userId, base, 'all');
@@ -116,7 +115,6 @@ export function useItems(): UseItemsReturn {
         }
     }, []); // ← intentionally empty: reads via refs and storage
 
-    // Stable: no deps that change during the session.
     const fetchTab = useCallback(
         async (session: AuthSession, tab: ExpenseTab): Promise<CalculateResult | null> => {
             const base = storage.getDefaultCurrency() || 'RUB';

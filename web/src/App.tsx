@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiClient } from './api/client';
-import { itemApi } from './api/services';
+import { itemApi, userApi } from './api/services';
 import type { ItemPayload } from './api/services';
 import { ConfirmModal } from './components/ConfirmModal';
 import { Toast } from './components/Toast';
@@ -20,10 +20,6 @@ type Screen = 'auth' | 'home' | 'wishes' | 'expenses' | 'calculator' | 'settings
 interface ModalState { kind: ItemKind; item?: Item }
 interface PendingDelete { kind: ItemKind; item: Item }
 
-// shuffledWish and shuffledExpense are independent:
-// - shuffledWish: which wish is shown in the orange block title/price
-// - shuffledExpense: which expense equiv is shown in the orange block "или" line
-// Either can be null (meaning "show the user's saved pick for that slot").
 interface ShuffleState {
     wish: WishEquivalent | null;
     equivalent: Equivalent | null;
@@ -40,8 +36,6 @@ export function App() {
     const [pendingModal, setPendingModal] = useState(false);
     const [deletingId, setDeletingId] = useState<string | null>(null);
     const [defaultCurrency, setDefaultCurrency] = useState(() => storage.getDefaultCurrency());
-
-    // Two independent shuffle slots
     const [shuffle, setShuffle] = useState<ShuffleState>({ wish: null, equivalent: null });
 
     // ── Session expiry ────────────────────────────────────────────────────────
@@ -94,6 +88,8 @@ export function App() {
                 kind === 'wish' ? 'wishes' : 'expenses',
                 item.id,
             );
+            // ON DELETE SET NULL fires in DB for both active_wish_id and favorite_expense_id.
+            // refresh() normalises both slots via server profile regardless.
             await items.refresh(auth.session);
             setShuffle({ wish: null, equivalent: null });
             showMessage('Запись удалена', 'ok');
@@ -120,17 +116,30 @@ export function App() {
             setPendingModal(true);
             try {
                 if (modal.item) {
-                    // Edit: delete old + create new (no PATCH for items)
+                    // Edit: delete old + create new (no PATCH for items).
                     await itemApi.remove(auth.session.userId, collection, modal.item.id);
                     const { id: newId } = await itemApi.add(
                         auth.session.userId,
                         collection,
                         payload,
                     );
+                    // refresh() reads the profile which now has NULL for the cascaded field.
+                    // We re-persist the new ID immediately after so subsequent logins are correct.
                     await items.refresh(auth.session);
                     setShuffle({ wish: null, equivalent: null });
-                    if (wasActiveWish) items.setActiveWishId(newId);
-                    if (wasActiveFavExpense) items.setActiveFavoriteExpenseId(newId);
+
+                    if (wasActiveWish) {
+                        items.setActiveWishId(newId);
+                        void userApi
+                            .update(auth.session.userId, { active_wish_id: newId })
+                            .catch(() => {});
+                    }
+                    if (wasActiveFavExpense) {
+                        items.setActiveFavoriteExpenseId(newId);
+                        void userApi
+                            .update(auth.session.userId, { favorite_expense_id: newId })
+                            .catch(() => {});
+                    }
                 } else {
                     await itemApi.add(auth.session.userId, collection, payload);
                     await items.refresh(auth.session);
@@ -150,24 +159,34 @@ export function App() {
         [auth.session, modal, items, showMessage],
     );
 
-    // ── Wish selection — stays on wishes screen ───────────────────────────────
+    // ── Wish selection — persists to server ───────────────────────────────────
     const selectWish = useCallback(
         (id: string) => {
             items.setActiveWishId(id);
             setShuffle((prev) => ({ ...prev, wish: null }));
+            if (auth.session) {
+                void userApi
+                    .update(auth.session.userId, { active_wish_id: id })
+                    .catch(() => {});
+            }
             showMessage('Цель выбрана', 'ok');
         },
-        [items.setActiveWishId, showMessage],
+        [items.setActiveWishId, showMessage, auth.session],
     );
 
-    // ── Expense selection (favourite) — stays on expenses screen ─────────────
+    // ── Expense selection (favourite) — persists to server ────────────────────
     const selectExpense = useCallback(
         (id: string) => {
             items.setActiveFavoriteExpenseId(id);
             setShuffle((prev) => ({ ...prev, equivalent: null }));
+            if (auth.session) {
+                void userApi
+                    .update(auth.session.userId, { favorite_expense_id: id })
+                    .catch(() => {});
+            }
             showMessage('Любимая трата выбрана', 'ok');
         },
-        [items.setActiveFavoriteExpenseId, showMessage],
+        [items.setActiveFavoriteExpenseId, showMessage, auth.session],
     );
 
     // ── Restore slots independently ───────────────────────────────────────────
@@ -200,7 +219,7 @@ export function App() {
         setShuffle({ wish: wishEntry.wish, equivalent });
     }, [shuffledCandidates]);
 
-    // ── fetchTab callback — stable, bound to current session ─────────────────
+    // ── fetchTab callback ─────────────────────────────────────────────────────
     const session = auth.session;
 
     const handleFetchTab = useCallback(
@@ -309,7 +328,7 @@ export function App() {
                     onSubmit={(payload) => void submitModal(payload)}
                 />
             )}
-
++,,
             {pendingDelete && (
                 <ConfirmModal
                     message={`Удалить «${pendingDelete.item.title}»?`}

@@ -25,14 +25,15 @@ export interface ItemPayload {
     period_days?: number;
 }
 
-/** Fields that may be PATCHed on a user profile. All are optional. */
 export interface UpdateUserPayload {
     nickname?: string;
     email?: string;
-    /** Monthly salary amount; 0 means "not set". */
     salary?: number;
-    /** ISO 4217 currency code for the salary field. */
     salary_currency?: string;
+    /** UUID of the pinned favourite expense, or "" to clear. */
+    favorite_expense_id?: string;
+    /** UUID of the active wish, or "" to clear. */
+    active_wish_id?: string;
 }
 
 interface LoginResponse {
@@ -41,7 +42,6 @@ interface LoginResponse {
     nickname: string;
 }
 
-// Maximum items per page — must match maxPageSize in internal/transport/handlers/helpers.go
 const PAGE_SIZE = 200;
 
 export const authApi = {

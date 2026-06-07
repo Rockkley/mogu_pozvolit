@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS users
     salary              REAL             NOT NULL DEFAULT 0,
     salary_currency     TEXT             NOT NULL DEFAULT 'RUB',
     favorite_expense_id TEXT,
+    active_wish_id      TEXT             REFERENCES items (id) ON DELETE SET NULL,
 
     FOREIGN KEY (favorite_expense_id)
         REFERENCES items (id)

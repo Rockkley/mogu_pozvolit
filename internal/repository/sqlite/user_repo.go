@@ -22,7 +22,6 @@ func NewUserRepository(db *sql.DB) *UserRepository {
 }
 
 func (u *UserRepository) CreateUser(ctx context.Context, user entity.User) error {
-	// salary and salary_currency use column DEFAULTs (0 / 'RUB') on INSERT.
 	_, err := u.db.ExecContext(ctx,
 		`INSERT INTO users (id, nickname, email, password_hash)
 		 VALUES (?, ?, ?, ?)`,
@@ -40,9 +39,12 @@ func (u *UserRepository) CreateUser(ctx context.Context, user entity.User) error
 func (u *UserRepository) GetUserByEmail(ctx context.Context, email string) (entity.User, error) {
 	var user entity.User
 	var idStr string
+	var favExpenseIDStr sql.NullString
+	var activeWishIDStr sql.NullString
 
 	err := u.db.QueryRowContext(ctx,
-		`SELECT id, nickname, email, password_hash, salary, salary_currency
+		`SELECT id, nickname, email, password_hash, salary, salary_currency,
+		        favorite_expense_id, active_wish_id
 		 FROM users WHERE email = ?`,
 		email,
 	).Scan(
@@ -50,6 +52,8 @@ func (u *UserRepository) GetUserByEmail(ctx context.Context, email string) (enti
 		&user.Nickname,
 		&user.Email, &user.PasswordHash,
 		&user.Salary, &user.SalaryCurrency,
+		&favExpenseIDStr,
+		&activeWishIDStr,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {
@@ -63,15 +67,33 @@ func (u *UserRepository) GetUserByEmail(ctx context.Context, email string) (enti
 	if err != nil {
 		return entity.User{}, fmt.Errorf("parse user id: %w", err)
 	}
+
+	if favExpenseIDStr.Valid && favExpenseIDStr.String != "" {
+		id, parseErr := uuid.Parse(favExpenseIDStr.String)
+		if parseErr == nil {
+			user.FavoriteExpenseID = &id
+		}
+	}
+
+	if activeWishIDStr.Valid && activeWishIDStr.String != "" {
+		id, parseErr := uuid.Parse(activeWishIDStr.String)
+		if parseErr == nil {
+			user.ActiveWishID = &id
+		}
+	}
+
 	return user, nil
 }
 
 func (u *UserRepository) GetUserByID(ctx context.Context, id uuid.UUID) (entity.User, error) {
 	var user entity.User
 	var idStr string
+	var favExpenseIDStr sql.NullString
+	var activeWishIDStr sql.NullString
 
 	err := u.db.QueryRowContext(ctx,
-		`SELECT id, nickname, email, password_hash, salary, salary_currency
+		`SELECT id, nickname, email, password_hash, salary, salary_currency,
+		        favorite_expense_id, active_wish_id
 		 FROM users WHERE id = ?`,
 		id.String(),
 	).Scan(
@@ -79,6 +101,8 @@ func (u *UserRepository) GetUserByID(ctx context.Context, id uuid.UUID) (entity.
 		&user.Nickname,
 		&user.Email, &user.PasswordHash,
 		&user.Salary, &user.SalaryCurrency,
+		&favExpenseIDStr,
+		&activeWishIDStr,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {
@@ -92,6 +116,21 @@ func (u *UserRepository) GetUserByID(ctx context.Context, id uuid.UUID) (entity.
 	if err != nil {
 		return entity.User{}, fmt.Errorf("parse user id: %w", err)
 	}
+
+	if favExpenseIDStr.Valid && favExpenseIDStr.String != "" {
+		id, parseErr := uuid.Parse(favExpenseIDStr.String)
+		if parseErr == nil {
+			user.FavoriteExpenseID = &id
+		}
+	}
+
+	if activeWishIDStr.Valid && activeWishIDStr.String != "" {
+		id, parseErr := uuid.Parse(activeWishIDStr.String)
+		if parseErr == nil {
+			user.ActiveWishID = &id
+		}
+	}
+
 	return user, nil
 }
 
@@ -126,13 +165,25 @@ func (u *UserRepository) UserExists(ctx context.Context, id uuid.UUID) (bool, er
 }
 
 func (u *UserRepository) UpdateUser(ctx context.Context, user entity.User) error {
+	var favExpenseID sql.NullString
+	if user.FavoriteExpenseID != nil {
+		favExpenseID = sql.NullString{String: user.FavoriteExpenseID.String(), Valid: true}
+	}
+
+	var activeWishID sql.NullString
+	if user.ActiveWishID != nil {
+		activeWishID = sql.NullString{String: user.ActiveWishID.String(), Valid: true}
+	}
+
 	res, err := u.db.ExecContext(ctx,
 		`UPDATE users
 		 SET nickname = ?, email = ?, password_hash = ?,
-		     salary = ?, salary_currency = ?
+		     salary = ?, salary_currency = ?,
+		     favorite_expense_id = ?, active_wish_id = ?
 		 WHERE id = ?`,
 		user.Nickname, user.Email, user.PasswordHash,
 		user.Salary, user.SalaryCurrency,
+		favExpenseID, activeWishID,
 		user.ID.String(),
 	)
 	if err != nil {

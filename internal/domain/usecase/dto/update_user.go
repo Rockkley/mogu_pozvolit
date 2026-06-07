@@ -8,10 +8,12 @@ import (
 )
 
 type UpdateUserProfileDTO struct {
-	Nickname       *string  `json:"nickname"`
-	Email          *string  `json:"email"`
-	Salary         *float64 `json:"salary"`
-	SalaryCurrency *string  `json:"salary_currency"`
+	Nickname          *string  `json:"nickname"`
+	Email             *string  `json:"email"`
+	Salary            *float64 `json:"salary"`
+	SalaryCurrency    *string  `json:"salary_currency"`
+	FavoriteExpenseID *string  `json:"favorite_expense_id"` // UUID string, or "" to clear
+	ActiveWishID      *string  `json:"active_wish_id"`      // UUID string, or "" to clear
 }
 
 func (d UpdateUserProfileDTO) Validate() error {

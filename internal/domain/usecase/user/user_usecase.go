@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"mogu_pozvolit/internal/domain/apperrors"
 	"mogu_pozvolit/internal/domain/entity"
 	"mogu_pozvolit/internal/domain/password"
 	"mogu_pozvolit/internal/domain/usecase/dto"
@@ -50,9 +51,9 @@ func (u *UserUsecase) UpdateUserProfile(ctx context.Context, userID uuid.UUID, d
 		return err
 	}
 
-	// No fields provided — nothing to update, not an error.
 	if d.Nickname == nil && d.Email == nil &&
-		d.Salary == nil && d.SalaryCurrency == nil {
+		d.Salary == nil && d.SalaryCurrency == nil &&
+		d.FavoriteExpenseID == nil && d.ActiveWishID == nil {
 		return nil
 	}
 
@@ -64,7 +65,6 @@ func (u *UserUsecase) UpdateUserProfile(ctx context.Context, userID uuid.UUID, d
 	if d.Nickname != nil {
 		usr.Nickname = *d.Nickname
 	}
-
 	if d.Email != nil {
 		usr.Email = *d.Email
 	}
@@ -73,6 +73,30 @@ func (u *UserUsecase) UpdateUserProfile(ctx context.Context, userID uuid.UUID, d
 	}
 	if d.SalaryCurrency != nil {
 		usr.SalaryCurrency = *d.SalaryCurrency
+	}
+
+	if d.FavoriteExpenseID != nil {
+		if *d.FavoriteExpenseID == "" {
+			usr.FavoriteExpenseID = nil
+		} else {
+			id, parseErr := uuid.Parse(*d.FavoriteExpenseID)
+			if parseErr != nil {
+				return apperrors.NewValidation("invalid favorite_expense_id: must be a valid UUID")
+			}
+			usr.FavoriteExpenseID = &id
+		}
+	}
+
+	if d.ActiveWishID != nil {
+		if *d.ActiveWishID == "" {
+			usr.ActiveWishID = nil
+		} else {
+			id, parseErr := uuid.Parse(*d.ActiveWishID)
+			if parseErr != nil {
+				return apperrors.NewValidation("invalid active_wish_id: must be a valid UUID")
+			}
+			usr.ActiveWishID = &id
+		}
 	}
 
 	return u.repo.UpdateUser(ctx, usr)
@@ -98,14 +122,26 @@ func (u *UserUsecase) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 	return u.repo.DeleteUser(ctx, userID)
 }
 
-// userToDTO maps entity.User → dto.UserProfileDTO.
-// Centralised here so any new fields are added in one place.
 func userToDTO(usr entity.User) dto.UserProfileDTO {
+	favExpenseID := ""
+
+	if usr.FavoriteExpenseID != nil {
+		favExpenseID = usr.FavoriteExpenseID.String()
+	}
+
+	activeWishID := ""
+
+	if usr.ActiveWishID != nil {
+		activeWishID = usr.ActiveWishID.String()
+	}
+
 	return dto.UserProfileDTO{
-		ID:             usr.ID,
-		Nickname:       usr.Nickname,
-		Email:          usr.Email,
-		Salary:         usr.Salary,
-		SalaryCurrency: usr.SalaryCurrency,
+		ID:                usr.ID,
+		Nickname:          usr.Nickname,
+		Email:             usr.Email,
+		Salary:            usr.Salary,
+		SalaryCurrency:    usr.SalaryCurrency,
+		FavoriteExpenseID: favExpenseID,
+		ActiveWishID:      activeWishID,
 	}
 }

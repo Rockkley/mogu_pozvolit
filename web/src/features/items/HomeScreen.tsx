@@ -10,7 +10,7 @@ export interface ShuffleState {
 }
 
 interface HomeScreenProps {
-    firstName: string;
+    nickname: string;
     wishes: Item[];
     expenses: Item[];
     activeWishId: string;
@@ -23,29 +23,6 @@ interface HomeScreenProps {
     onRestoreExpense: () => void;
 }
 
-/** Склонение слова "год" */
-function yearsLabel(n: number): string {
-    const lastTwo = n % 100;
-    const lastOne = n % 10;
-    if (lastTwo >= 11 && lastTwo <= 19) return 'лет';
-    if (lastOne === 1) return 'год';
-    if (lastOne >= 2 && lastOne <= 4) return 'года';
-    return 'лет';
-}
-
-/** Возвращает строку с количеством и названием траты, для регулярных трат, кратных 12 – в годах */
-function getCountLabel(equiv: Equivalent): string {
-    const { count, expense_title: title, expense_kind } = equiv;
-
-    if (expense_kind === 'recurring' && count > 0 && count % 12 === 0) {
-        const years = count / 12;
-        return `${years} ${yearsLabel(years)} ${title}`;
-    }
-
-    return `${count.toLocaleString('ru-RU')} ${title}`;
-}
-
-/** Формирует описание цены за единицу траты (за период или за штуку) */
 function getExpensePriceLabel(equiv: Equivalent, baseCurrency?: string): string {
     const price = equiv.expense_price_base || equiv.expense_price;
     const currency = equiv.expense_price_base
@@ -63,7 +40,7 @@ function getExpensePriceLabel(equiv: Equivalent, baseCurrency?: string): string 
 }
 
 export function HomeScreen({
-                               firstName,
+                               nickname,
                                wishes,
                                expenses,
                                activeWishId,
@@ -79,21 +56,17 @@ export function HomeScreen({
     const [arrowRotation, setArrowRotation] = useState(0);
     const [pressed, setPressed] = useState(false);
 
-    const rotate180 = () => {
-        setArrowRotation((r) => r + 180);
-    };
+    const rotate180 = () => setArrowRotation((r) => r + 180);
 
     const handleMouseDown = () => {
         rotate180();
         setPressed(true);
     };
-
     const handleMouseUp = () => {
         if (!pressed) return;
         rotate180();
         setPressed(false);
     };
-
     const handleMouseLeave = (e: React.MouseEvent<HTMLButtonElement>) => {
         if (!(e.buttons & 1)) return;
         if (!pressed) return;
@@ -106,13 +79,11 @@ export function HomeScreen({
         onShuffle();
     };
 
-    // ── Active wish (user pick) ───────────────────────────────────────────────
+    // ── Active wish & favourite expense (user picks) ──────────────────────────
     const activeWish = wishes.find((w) => w.id === activeWishId) ?? wishes[0] ?? null;
-
-    // ── Favourite expense (user pick) ─────────────────────────────────────────
     const activeFavExpense = expenses.find((e) => e.id === activeFavoriteExpenseId) ?? null;
 
-    // ── Display wish: shuffle overrides only the wish slot ────────────────────
+    // ── Display wish ──────────────────────────────────────────────────────────
     const displayWish = shuffle.wish ?? null;
     const baseCurrency = calcData?.base_currency;
 
@@ -136,37 +107,71 @@ export function HomeScreen({
 
     const displayTitle = displayWish?.wish_title ?? activeWish?.title;
 
-    // ── Display equiv ─────────────────────────────────────────────────────────
+    // ── Display equivalent ────────────────────────────────────────────────────
     const baseCalcWish =
         calcData?.wishes.find(
             (w) => w.wish_title === (displayWish?.wish_title ?? activeWish?.title),
         ) ?? null;
 
-    let displayEquiv: Equivalent | undefined;
-
     const findEquiv = (
         targetEquivalents: Equivalent[],
         preferTitle?: string | null,
+        allowZero = false,
     ): Equivalent | undefined => {
-        const positives = targetEquivalents.filter((eq) => eq.count > 0);
+        const pool = allowZero ? targetEquivalents : targetEquivalents.filter((eq) => eq.count > 0);
+
         if (preferTitle) {
-            const matched = positives.find((eq) => eq.expense_title === preferTitle);
+            const matched = pool.find((eq) => eq.expense_title === preferTitle);
             if (matched) return matched;
+            if (allowZero) {
+                const zeroMatch = targetEquivalents.find((eq) => eq.expense_title === preferTitle);
+                if (zeroMatch) return zeroMatch;
+            }
+            // Не нашли — не подставляем другую трату
+            return undefined;
         }
+
         if (activeFavExpense) {
-            const fav = positives.find((eq) => eq.expense_title === activeFavExpense.title);
+            const fav = pool.find((eq) => eq.expense_title === activeFavExpense.title);
             if (fav) return fav;
+            if (allowZero) {
+                const favZero = targetEquivalents.find((eq) => eq.expense_title === activeFavExpense.title);
+                if (favZero) return favZero;
+            }
         }
-        return positives.find((eq) => eq.is_best) ?? positives[0];
+
+        return pool.find((eq) => eq.is_best) ?? pool[0];
     };
+
+    let displayEquiv: Equivalent | undefined;
 
     if (shuffle.equivalent) {
         const preferredTitle = shuffle.equivalent.expense_title;
         displayEquiv = baseCalcWish
-            ? findEquiv(baseCalcWish.equivalents, preferredTitle)
+            ? findEquiv(baseCalcWish.equivalents, preferredTitle, false)
             : undefined;
     } else if (baseCalcWish) {
-        displayEquiv = findEquiv(baseCalcWish.equivalents);
+        if (activeFavExpense) {
+            displayEquiv = findEquiv(baseCalcWish.equivalents, activeFavExpense.title, true);
+            // Если любимая трата не найдена в ответе, создаём фейковый эквивалент с count = 0
+            if (!displayEquiv) {
+                displayEquiv = {
+                    expense_title: activeFavExpense.title,
+                    expense_price: activeFavExpense.price,
+                    expense_currency: activeFavExpense.currency,
+                    expense_price_base: activeFavExpense.price_base,
+                    expense_created_at: activeFavExpense.created_at,
+                    expense_kind: activeFavExpense.expense_kind,
+                    category: activeFavExpense.category,
+                    period: activeFavExpense.period,
+                    period_days: activeFavExpense.period_days,
+                    count: 0,          // бэкенд может позже вернуть дробное
+                    is_best: false,
+                };
+            }
+        } else {
+            displayEquiv = findEquiv(baseCalcWish.equivalents, null, false);
+        }
     }
 
     // ── Условия показа кнопок восстановления ─────────────────────────────────
@@ -185,6 +190,9 @@ export function HomeScreen({
     const handleRestoreWish = () => {
         onRestoreWish();
     };
+    const handleRestoreExpense = () => {
+        onRestoreExpense();
+    };
 
     return (
         <main className="screen home-screen">
@@ -192,7 +200,7 @@ export function HomeScreen({
             <section className="home-title-area">
                 <div>
                     <div className="home-logo">Могу <span>Позволить</span></div>
-                    <p className="home-user">{firstName ? `Привет, ${firstName}` : 'Привет!'}</p>
+                    <p className="home-user">{nickname ? `Привет, ${nickname}` : 'Привет!'}</p>
                 </div>
                 <button
                     className="settings-btn"
@@ -259,7 +267,7 @@ export function HomeScreen({
                                 >
                                     <div className="ob-equiv">
                                         <span className="ob-equiv-main">
-                                            {getCountLabel(displayEquiv)}
+                                            {displayEquiv.count.toLocaleString('ru-RU')} {displayEquiv.expense_title}
                                         </span>
                                         <span className="ob-equiv-price">
                                             {getExpensePriceLabel(displayEquiv, baseCurrency)}
@@ -282,7 +290,7 @@ export function HomeScreen({
                     className={`fav-row fav-row--btn${expenseIsShuffled ? ' fav-row--shuffled' : ''}`}
                     type="button"
                     disabled={!expenseIsShuffled}
-                    onClick={expenseIsShuffled ? onRestoreExpense : undefined}
+                    onClick={expenseIsShuffled ? handleRestoreExpense : undefined}
                     aria-label={
                         expenseIsShuffled
                             ? 'Вернуться к любимой трате'

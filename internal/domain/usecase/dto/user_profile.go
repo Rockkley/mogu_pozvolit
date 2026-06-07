@@ -6,11 +6,13 @@ import (
 )
 
 type UserProfileDTO struct {
-	ID             uuid.UUID `json:"id"`
-	Nickname       string    `json:"nickname"`
-	Email          string    `json:"email"`
-	Salary         float64   `json:"salary"`
-	SalaryCurrency string    `json:"salary_currency"`
+	ID                uuid.UUID `json:"id"`
+	Nickname          string    `json:"nickname"`
+	Email             string    `json:"email"`
+	Salary            float64   `json:"salary"`
+	SalaryCurrency    string    `json:"salary_currency"`
+	FavoriteExpenseID string    `json:"favorite_expense_id,omitempty"`
+	ActiveWishID      string    `json:"active_wish_id,omitempty"`
 }
 
 func (d UserProfileDTO) Validate() error {
