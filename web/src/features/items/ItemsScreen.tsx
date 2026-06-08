@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { TopBar } from '../../components/TopBar';
 import type { Item, ItemKind, RecurringPeriod } from '../../types/api';
 import { categoryEmoji, categoryLabel, periodLabel } from '../../utils/categories';
@@ -46,12 +46,9 @@ export function ItemsScreen({
     const addLabel = isWish ? 'Добавить цель' : 'Добавить трату';
 
     const totalPages = Math.max(1, Math.ceil(items.length / ITEMS_PER_PAGE));
+    const safePage = Math.min(page, totalPages);
 
-    useEffect(() => {
-        if (page > totalPages) setPage(totalPages);
-    }, [page, totalPages]);
-
-    const startIndex = (page - 1) * ITEMS_PER_PAGE;
+    const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
     const visibleItems = items.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
     const handleRowClick = (item: Item) => {
@@ -154,7 +151,7 @@ export function ItemsScreen({
             {!loading && totalPages > 1 && (
                 <div className="pagination">
                     <div className="pagination-side">
-                        {page > 1 && (
+                        {safePage > 1 && (
                             <button
                                 type="button"
                                 className="pagination-btn"
@@ -164,7 +161,7 @@ export function ItemsScreen({
                         )}
                     </div>
                     <div className="pagination-side pagination-side-right">
-                        {page < totalPages && (
+                        {safePage < totalPages && (
                             <button
                                 type="button"
                                 className="pagination-btn"

@@ -41,7 +41,7 @@ export function useAuth(): UseAuthReturn {
             // Idempotent: local session is cleared regardless of server response.
         }
         clearSession();
-    }, [session?.token, clearSession]);
+    }, [session, clearSession]);
 
     // Partial update — only nickname is ever changed client-side without re-auth.
     const updateNickname = useCallback((nickname: string) => {

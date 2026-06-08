@@ -39,22 +39,26 @@ export function App() {
     const [shuffle, setShuffle] = useState<ShuffleState>({ wish: null, equivalent: null });
 
     // ── Session expiry ────────────────────────────────────────────────────────
+    // Переустановка обработчика при изменении auth или items безопасна – метод всегда заменяется.
     useEffect(() => {
         apiClient.setSessionExpiredHandler(() => {
             auth.clearSession();
             items.clearItems();
             setScreen('auth');
         });
-    }, [auth.clearSession, items.clearItems]);
+    }, [auth, items]);
 
     // ── Data loading ──────────────────────────────────────────────────────────
+    // Обновляем данные только при смене сессии.
+    // refresh и clearItems стабильны (useCallback с []), поэтому не добавляем их в зависимости.
     useEffect(() => {
         if (auth.session) {
             void items.refresh(auth.session);
         } else {
             items.clearItems();
         }
-    }, [auth.session, items.refresh, items.clearItems]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [auth.session]);
 
     // ── Auth handlers ─────────────────────────────────────────────────────────
     const handleAuthenticated = useCallback(
@@ -62,7 +66,7 @@ export function App() {
             auth.login(nextSession);
             setScreen('home');
         },
-        [auth.login],
+        [auth],
     );
 
     const handleLogout = useCallback(async () => {
@@ -70,7 +74,7 @@ export function App() {
         items.clearItems();
         setShuffle({ wish: null, equivalent: null });
         setScreen('auth');
-    }, [auth.logout, items.clearItems]);
+    }, [auth, items]);
 
     // ── Delete flow ───────────────────────────────────────────────────────────
     const requestDelete = useCallback((kind: ItemKind, item: Item) => {
@@ -88,8 +92,6 @@ export function App() {
                 kind === 'wish' ? 'wishes' : 'expenses',
                 item.id,
             );
-            // ON DELETE SET NULL fires in DB for both active_wish_id and favorite_expense_id.
-            // refresh() normalises both slots via server profile regardless.
             await items.refresh(auth.session);
             setShuffle({ wish: null, equivalent: null });
             showMessage('Запись удалена', 'ok');
@@ -101,7 +103,7 @@ export function App() {
         } finally {
             setDeletingId(null);
         }
-    }, [auth.session, pendingDelete, items.refresh, showMessage]);
+    }, [auth, items, pendingDelete, showMessage]);
 
     // ── Add / Edit flow ───────────────────────────────────────────────────────
     const submitModal = useCallback(
@@ -116,15 +118,12 @@ export function App() {
             setPendingModal(true);
             try {
                 if (modal.item) {
-                    // Edit: delete old + create new (no PATCH for items).
                     await itemApi.remove(auth.session.userId, collection, modal.item.id);
                     const { id: newId } = await itemApi.add(
                         auth.session.userId,
                         collection,
                         payload,
                     );
-                    // refresh() reads the profile which now has NULL for the cascaded field.
-                    // We re-persist the new ID immediately after so subsequent logins are correct.
                     await items.refresh(auth.session);
                     setShuffle({ wish: null, equivalent: null });
 
@@ -159,7 +158,7 @@ export function App() {
         [auth.session, modal, items, showMessage],
     );
 
-    // ── Wish selection — persists to server ───────────────────────────────────
+    // ── Wish selection ────────────────────────────────────────────────────────
     const selectWish = useCallback(
         (id: string) => {
             items.setActiveWishId(id);
@@ -171,10 +170,10 @@ export function App() {
             }
             showMessage('Цель выбрана', 'ok');
         },
-        [items.setActiveWishId, showMessage, auth.session],
+        [auth.session, items, showMessage],
     );
 
-    // ── Expense selection (favourite) — persists to server ────────────────────
+    // ── Expense selection (favourite) ─────────────────────────────────────────
     const selectExpense = useCallback(
         (id: string) => {
             items.setActiveFavoriteExpenseId(id);
@@ -186,7 +185,7 @@ export function App() {
             }
             showMessage('Любимая трата выбрана', 'ok');
         },
-        [items.setActiveFavoriteExpenseId, showMessage, auth.session],
+        [auth.session, items, showMessage],
     );
 
     // ── Restore slots independently ───────────────────────────────────────────
@@ -227,7 +226,7 @@ export function App() {
             if (!session) return Promise.resolve(null);
             return items.fetchTab(session, tab);
         },
-        [session, items.fetchTab],
+        [session, items],
     );
 
     // ── Render ────────────────────────────────────────────────────────────────

@@ -27,15 +27,13 @@ export function SettingsScreen({
                                    onMessage,
                                }: SettingsScreenProps) {
     const [pending, setPending] = useState(false);
-    // Server profile is fetched on mount so salary are always
-    // up-to-date even after logout → login (when localStorage has been cleared).
     const [profile, setProfile] = useState<UserProfile | null>(null);
     const [salaryText, setSalaryText] = useState('');
-    const [loadingProfile, setLoadingProfile] = useState(true);
+    const [loadingProfile, setLoadingProfile] = useState(true); // начинаем с true
 
     useEffect(() => {
         let cancelled = false;
-        setLoadingProfile(true);
+        // setLoadingProfile(true) убран – начальное состояние уже true
 
         userApi
             .profile(session.userId)
@@ -45,8 +43,8 @@ export function SettingsScreen({
                 setSalaryText(formatPriceInput(p.salary > 0 ? p.salary : ''));
             })
             .catch(() => {
-                // Silent: form still works with empty defaults.
-                // nickname from session is already available.
+                // Silent: форма продолжит работать с пустыми значениями по умолчанию,
+                // а имя пользователя доступно из сессии.
             })
             .finally(() => {
                 if (!cancelled) setLoadingProfile(false);
@@ -76,9 +74,9 @@ export function SettingsScreen({
         try {
             if (Object.keys(patch).length) {
                 await userApi.update(session.userId, patch);
-                // Reflect server changes locally.
+                // Отражаем изменения локально.
                 if (patch.nickname) onNicknameChange(patch.nickname);
-                // Refresh local profile snapshot so next open has correct defaults.
+                // Обновляем локальный снимок профиля, чтобы при следующем открытии были правильные значения.
                 setProfile((prev) =>
                     prev
                         ? {
@@ -124,46 +122,28 @@ export function SettingsScreen({
                             />
                         </label>
                     </div>
-                        {/* ── Salary ──────────────────────────────────────────── */}
-                        <p className="settings-section-label">Зарплата</p>
 
-                        <div className="f-row price-row">
-                            <label>
-                                <span className="f-label">Сумма в месяц</span>
-                                <input
-                                    className="f-input price-input"
-                                    name="salary"
-                                    inputMode="decimal"
-                                    value={salaryText}
-                                    onChange={(e) => setSalaryText(formatPriceInput(e.target.value))}
-                                    placeholder="0"
-                                />
-                            </label>
-                            <label>
-                                <span className="f-label">Валюта</span>
-                                <select
-                                    className="f-input"
-                                    name="salaryCurrency"
-                                    defaultValue={profile?.salary_currency ?? 'RUB'}
-                                >
-                                    {currencies.map((c) => (
-                                        <option key={c} value={c}>
-                                            {c}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-                        </div>
+                    {/* ── Salary ──────────────────────────────────────────── */}
+                    <p className="settings-section-label">Зарплата</p>
 
-                        {/* ── App preferences ─────────────────────────────────── */}
-                        <p className="settings-section-label">Приложение</p>
-
+                    <div className="f-row price-row">
                         <label>
-                            <span className="f-label">Валюта по умолчанию</span>
+                            <span className="f-label">Сумма в месяц</span>
+                            <input
+                                className="f-input price-input"
+                                name="salary"
+                                inputMode="decimal"
+                                value={salaryText}
+                                onChange={(e) => setSalaryText(formatPriceInput(e.target.value))}
+                                placeholder="0"
+                            />
+                        </label>
+                        <label>
+                            <span className="f-label">Валюта</span>
                             <select
                                 className="f-input"
-                                name="currency"
-                                defaultValue={defaultCurrency}
+                                name="salaryCurrency"
+                                defaultValue={profile?.salary_currency ?? 'RUB'}
                             >
                                 {currencies.map((c) => (
                                     <option key={c} value={c}>
@@ -172,12 +152,31 @@ export function SettingsScreen({
                                 ))}
                             </select>
                         </label>
+                    </div>
 
-                        <button className="btn-main" disabled={pending}>
-                            {pending ? <span className="spin"/> : 'Сохранить'}
-                        </button>
+                    {/* ── App preferences ─────────────────────────────────── */}
+                    <p className="settings-section-label">Приложение</p>
+
+                    <label>
+                        <span className="f-label">Валюта по умолчанию</span>
+                        <select
+                            className="f-input"
+                            name="currency"
+                            defaultValue={defaultCurrency}
+                        >
+                            {currencies.map((c) => (
+                                <option key={c} value={c}>
+                                    {c}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+
+                    <button className="btn-main" disabled={pending}>
+                        {pending ? <span className="spin"/> : 'Сохранить'}
+                    </button>
                 </form>
-                )}
+            )}
 
             {/* ── Logout — always visible ──────────────────────────────────── */}
             <button className="nav-row logout-row" type="button" onClick={onLogout}>

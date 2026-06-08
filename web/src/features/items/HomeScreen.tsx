@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import type { CalculateResult, Equivalent, Item, WishEquivalent } from '../../types/api';
 import { formatMoney } from '../../utils/format';
 
@@ -70,7 +70,7 @@ function getExpensePriceLabel(equiv: Equivalent, baseCurrency?: string): string 
 function AnimatedNumber({ target }: { target: number }) {
     const [display, setDisplay] = useState(target);
     const prevTargetRef = useRef(target);
-    const frameRef = useRef<number>();
+    const frameRef = useRef<number | null>(null);
 
     useEffect(() => {
         if (target === prevTargetRef.current) return;
@@ -115,11 +115,6 @@ export function HomeScreen({
                                onRestoreWish,
                                onRestoreExpense,
                            }: HomeScreenProps) {
-    // Ключи для CSS-анимаций (цель и цена)
-    const [wishKey, setWishKey] = useState(0);
-    const [priceKey, setPriceKey] = useState(0);
-    const [equivLabelKey, setEquivLabelKey] = useState(0);
-
     // Для стрелки «или»
     const [arrowRotation, setArrowRotation] = useState(0);
     const [arrowScale, setArrowScale] = useState(1);
@@ -141,7 +136,7 @@ export function HomeScreen({
         if (!(e.buttons & 1)) return;
         if (!pressed) return;
         setPressed(false);
-        setArrowScale(1); // при уходе с зажатой кнопкой возвращаем масштаб, но не вращаем
+        setArrowScale(1);
     };
 
     const handleShuffle = () => {
@@ -252,19 +247,6 @@ export function HomeScreen({
         }
     }
 
-    // ── Автоматическое обновление ключей при изменении значений ────────────
-    useEffect(() => {
-        setWishKey((k) => k + 1);
-    }, [displayTitle]);
-
-    useEffect(() => {
-        setPriceKey((k) => k + 1);
-    }, [displayPrice]);
-
-    useEffect(() => {
-        setEquivLabelKey((k) => k + 1);
-    }, [displayEquiv]);
-
     // ── Условия показа кнопок восстановления ─────────────────────────────────
     const wishIsShuffled = !!shuffle.wish;
     const wishDiffers =
@@ -298,7 +280,7 @@ export function HomeScreen({
             <span className="goal-label">Цель сейчас:</span>
             <div className="goal-frame-title">
                 <h2
-                    key={`goal-${wishKey}`}
+                    key={displayTitle || 'empty'}
                     className={`goal-name${displayTitle ? '' : ' empty'} fade-in-text`}
                 >
                     {displayTitle || (wishes.length ? 'Выберите цель' : 'Пока нет целей')}
@@ -324,7 +306,7 @@ export function HomeScreen({
                     <>
                         <div className="ob-top">
                             <div
-                                key={`price-${priceKey}`}
+                                key={displayPrice || 'empty'}
                                 className="ob-price counter-spin"
                             >
                                 {displayPrice}
@@ -356,7 +338,7 @@ export function HomeScreen({
                                             <AnimatedNumber target={getCountParts(displayEquiv).numericValue} />
                                         </span>
                                         <span
-                                            key={`label-${equivLabelKey}`}
+                                            key={displayEquiv ? `${displayEquiv.expense_title}-${displayEquiv.count}` : 'empty'}
                                             className="ob-equiv-main fade-in-text"
                                         >
                                             {' '}{getCountParts(displayEquiv).label}
