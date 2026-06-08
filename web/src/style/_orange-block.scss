@@ -19,22 +19,22 @@
         content: '↻';
         position: absolute;
         left: 50%;
-        top: 50%;
-        font-size: 64px;
+        top: 33%;
+        transform: translate(-50%, -50%) rotate(var(--arrow-rotate, 0deg))  scale(var(--arrow-scale, 1));
+        transform-origin: center 55%;
+        font-size: 74px;
         font-weight: 900;
         line-height: 1;
         color: rgba($orange, .12);
-        // Здесь можно менять длительность transform для скорости поворота
-        transition: transform 0.35s ease, color .25s, scale .15s;
+        transition: .3s ease, color .25s;
         pointer-events: none;
-        transform: translate(-50%, -50%) rotate(var(--arrow-rotate, 0deg)) scale(var(--arrow-scale, 1));
     }
 
     &:hover {
         color: $orange;
 
         &::after {
-            font-size: 70px;
+            font-size: 76px;
             color: rgba($orange, .28);
         }
     }
