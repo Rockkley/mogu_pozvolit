@@ -74,7 +74,7 @@
     margin: 6px 0 -14px 40px;
     padding: 0 12px;
     background: var(--white);
-    position: relative;          // оставляем relative на всякий случай
+    position: relative; // оставляем relative на всякий случай
     z-index: 20;
 
     .goal-label {
@@ -104,9 +104,4 @@
         }
     }
 
-    // Кнопка восстановления – теперь обычный flex-элемент, скрывается через display: none
-    .restore-wish-btn {
-        flex: none;               // не растягивается
-        margin-left: 2px;         // небольшой отступ от названия
-    }
 }

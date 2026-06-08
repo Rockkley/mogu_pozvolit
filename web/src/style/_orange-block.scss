@@ -1,10 +1,9 @@
-// Базовые стили для кнопки «или»
 .ob-or-btn {
     appearance: none;
-    position: relative;          // возвращаем relative для абсолютного позиционирования стрелки
+    position: relative;
     display: block;
     width: 100%;
-    padding: 2px 0;              // тонкая полоска, как было изначально
+    padding: 2px 0;
     border: 0;
     background: transparent;
     color: var(--muted);
@@ -14,28 +13,29 @@
     text-align: center;
     user-select: none;
     transition: color .15s;
-    line-height: 26px;           // высота строки
+    line-height: 26px;
 
     &::after {
         content: '↻';
         position: absolute;
         left: 50%;
         top: 50%;
-        transform: translate(-50%, -50%) rotate(var(--arrow-rotate, 0deg));
-        font-size: 80px;
+        font-size: 64px;
         font-weight: 900;
         line-height: 1;
         color: rgba($orange, .12);
-        transition: transform .5s ease, color .25s;
+        // Здесь можно менять длительность transform для скорости поворота
+        transition: transform 0.35s ease, color .25s, scale .15s;
         pointer-events: none;
+        transform: translate(-50%, -50%) rotate(var(--arrow-rotate, 0deg)) scale(var(--arrow-scale, 1));
     }
 
     &:hover {
         color: $orange;
+
         &::after {
-            font-size: 85px;
-            color: rgba($orange, .18);
-            transition: transform .5s ease-in-out, .15s;
+            font-size: 70px;
+            color: rgba($orange, .28);
         }
     }
 
@@ -206,11 +206,3 @@
     margin-top: 0;
 }
 
-.ob-or-btn::after {
-    content: '↻';
-    transform:
-            translate(-50%, -50%)
-            rotate(var(--arrow-rotate, 0deg));
-
-    transition: transform .5s ease;
-}

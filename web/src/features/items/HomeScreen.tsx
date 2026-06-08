@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { CalculateResult, Equivalent, Item, WishEquivalent } from '../../types/api';
 import { formatMoney } from '../../utils/format';
 
@@ -33,27 +33,23 @@ function yearsLabel(n: number): string {
     return 'лет';
 }
 
-/* Возвращает строку с количеством и названием траты, для регулярных трат, кратных 12 – в годах
-  Для регулярных трат, если количество >= 12 и дробная часть года
- >= 0.9 или <= 0.1, округляет до целых лет. */
-function getCountLabel(equiv: Equivalent): string {
+/** Возвращает числовое значение для счётчика и текст */
+function getCountParts(equiv: Equivalent): { numericValue: number; label: string } {
     const { count, expense_title: title, expense_kind } = equiv;
 
     if (expense_kind === 'recurring' && count >= 12) {
         const years = count / 12;
         const frac = years - Math.floor(years);
-        // Округляем только если близко к целому
         if (frac >= 0.9 || frac <= 0.1) {
             const rounded = Math.round(years);
-            return `${rounded} ${yearsLabel(rounded)} ${title}`;
+            return { numericValue: rounded, label: `${yearsLabel(rounded)} ${title}` };
         }
     }
 
-    // Обычный вывод (месяцы или штуки)
-    return `${count.toLocaleString('ru-RU')} ${title}`;
+    return { numericValue: count, label: title };
 }
 
-/** Формирует описание цены за единицу траты (за период или за штуку) */
+/** Формирует описание цены за единицу траты */
 function getExpensePriceLabel(equiv: Equivalent, baseCurrency?: string): string {
     const price = equiv.expense_price_base || equiv.expense_price;
     const currency = equiv.expense_price_base
@@ -70,6 +66,42 @@ function getExpensePriceLabel(equiv: Equivalent, baseCurrency?: string): string 
     return `${formatted} за 1 шт`;
 }
 
+/** Компонент плавного счётчика — всегда стартует с 0 */
+function AnimatedNumber({ target }: { target: number }) {
+    const [display, setDisplay] = useState(target);
+    const prevTargetRef = useRef(target);
+    const frameRef = useRef<number>();
+
+    useEffect(() => {
+        if (target === prevTargetRef.current) return;
+        prevTargetRef.current = target;
+
+        const start = 0;
+        const duration = 200;
+        const startTime = performance.now();
+
+        const step = (now: number) => {
+            const elapsed = now - startTime;
+            const progress = Math.min(elapsed / duration, 1);
+            const current = Math.round(start + (target - start) * progress);
+            setDisplay(current);
+
+            if (progress < 1) {
+                frameRef.current = requestAnimationFrame(step);
+            } else {
+                setDisplay(target);
+            }
+        };
+
+        frameRef.current = requestAnimationFrame(step);
+        return () => {
+            if (frameRef.current) cancelAnimationFrame(frameRef.current);
+        };
+    }, [target]);
+
+    return <>{display.toLocaleString('ru-RU')}</>;
+}
+
 export function HomeScreen({
                                nickname,
                                wishes,
@@ -83,32 +115,49 @@ export function HomeScreen({
                                onRestoreWish,
                                onRestoreExpense,
                            }: HomeScreenProps) {
-    const [flashKey, setFlashKey] = useState(0);
+    // Ключи для CSS-анимаций (цель и цена)
+    const [wishKey, setWishKey] = useState(0);
+    const [priceKey, setPriceKey] = useState(0);
+    const [equivLabelKey, setEquivLabelKey] = useState(0);
+
+    // Для стрелки «или»
     const [arrowRotation, setArrowRotation] = useState(0);
+    const [arrowScale, setArrowScale] = useState(1);
     const [pressed, setPressed] = useState(false);
 
-    const rotate180 = () => setArrowRotation((r) => r + 180);
-
     const handleMouseDown = () => {
-        rotate180();
+        setArrowScale(0.8);
         setPressed(true);
     };
+
     const handleMouseUp = () => {
         if (!pressed) return;
-        rotate180();
         setPressed(false);
+        setArrowScale(1);
+        setArrowRotation((r) => r + 360);
     };
+
     const handleMouseLeave = (e: React.MouseEvent<HTMLButtonElement>) => {
         if (!(e.buttons & 1)) return;
         if (!pressed) return;
-        rotate180();
         setPressed(false);
+        setArrowScale(1); // при уходе с зажатой кнопкой возвращаем масштаб, но не вращаем
     };
 
     const handleShuffle = () => {
-        setFlashKey((k) => k + 1);
-        onShuffle();
+        if (canShuffle) {
+            onShuffle();
+        }
     };
+    const handleRestoreWish = () => {
+        onRestoreWish();
+    };
+    const handleRestoreExpense = () => {
+        onRestoreExpense();
+    };
+
+    // ── Проверка возможности шаффла ──────────────────────────────────────────
+    const canShuffle = wishes.length > 1 && expenses.length > 1;
 
     // ── Active wish & favourite expense (user picks) ──────────────────────────
     const activeWish = wishes.find((w) => w.id === activeWishId) ?? wishes[0] ?? null;
@@ -158,7 +207,6 @@ export function HomeScreen({
                 const zeroMatch = targetEquivalents.find((eq) => eq.expense_title === preferTitle);
                 if (zeroMatch) return zeroMatch;
             }
-            // Не нашли — не подставляем другую трату
             return undefined;
         }
 
@@ -184,7 +232,6 @@ export function HomeScreen({
     } else if (baseCalcWish) {
         if (activeFavExpense) {
             displayEquiv = findEquiv(baseCalcWish.equivalents, activeFavExpense.title, true);
-            // Если любимая трата не найдена в ответе, создаём фейковый эквивалент с count = 0
             if (!displayEquiv) {
                 displayEquiv = {
                     expense_title: activeFavExpense.title,
@@ -205,6 +252,19 @@ export function HomeScreen({
         }
     }
 
+    // ── Автоматическое обновление ключей при изменении значений ────────────
+    useEffect(() => {
+        setWishKey((k) => k + 1);
+    }, [displayTitle]);
+
+    useEffect(() => {
+        setPriceKey((k) => k + 1);
+    }, [displayPrice]);
+
+    useEffect(() => {
+        setEquivLabelKey((k) => k + 1);
+    }, [displayEquiv]);
+
     // ── Условия показа кнопок восстановления ─────────────────────────────────
     const wishIsShuffled = !!shuffle.wish;
     const wishDiffers =
@@ -217,13 +277,6 @@ export function HomeScreen({
         !!shuffle.equivalent &&
         activeFavExpense !== null &&
         shuffle.equivalent.expense_title !== activeFavExpense.title;
-
-    const handleRestoreWish = () => {
-        onRestoreWish();
-    };
-    const handleRestoreExpense = () => {
-        onRestoreExpense();
-    };
 
     return (
         <main className="screen home-screen">
@@ -245,8 +298,8 @@ export function HomeScreen({
             <span className="goal-label">Цель сейчас:</span>
             <div className="goal-frame-title">
                 <h2
-                    key={`goal-${flashKey}`}
-                    className={`goal-name${displayTitle ? '' : ' empty'} fade-scale-in`}
+                    key={`goal-${wishKey}`}
+                    className={`goal-name${displayTitle ? '' : ' empty'} fade-in-text`}
                 >
                     {displayTitle || (wishes.length ? 'Выберите цель' : 'Пока нет целей')}
                 </h2>
@@ -269,43 +322,51 @@ export function HomeScreen({
             <section className="orange-block">
                 {activeWish ? (
                     <>
-                        <div
-                            key={`top-${flashKey}`}
-                            className={`ob-top fade-scale-in`}
-                        >
-                            <div className="ob-price">{displayPrice}</div>
+                        <div className="ob-top">
+                            <div
+                                key={`price-${priceKey}`}
+                                className="ob-price counter-spin"
+                            >
+                                {displayPrice}
+                            </div>
                         </div>
 
-                        {displayEquiv ? (
-                            <>
-                                <button
-                                    className="ob-or-btn"
-                                    type="button"
-                                    onClick={handleShuffle}
-                                    onMouseDown={handleMouseDown}
-                                    onMouseUp={handleMouseUp}
-                                    onMouseLeave={handleMouseLeave}
-                                    style={{
-                                        '--arrow-rotate': `${arrowRotation}deg`,
-                                    } as React.CSSProperties}
-                                >
-                                    — или —
-                                </button>
+                        <button
+                            className="ob-or-btn"
+                            type="button"
+                            disabled={!canShuffle}
+                            onClick={handleShuffle}
+                            onMouseDown={handleMouseDown}
+                            onMouseUp={handleMouseUp}
+                            onMouseLeave={handleMouseLeave}
+                            style={{
+                                '--arrow-rotate': `${arrowRotation}deg`,
+                                '--arrow-scale': arrowScale,
+                            } as React.CSSProperties}
+                            title={canShuffle ? 'Показать другую цель / трату' : 'Добавьте больше целей или трат'}
+                        >
+                            — или —
+                        </button>
 
-                                <div
-                                    key={`bot-${flashKey}`}
-                                    className={`ob-bottom fade-scale-in`}
-                                >
-                                    <div className="ob-equiv">
+                        {displayEquiv ? (
+                            <div className="ob-bottom">
+                                <div className="ob-equiv">
+                                    <span className="ob-equiv-row">
                                         <span className="ob-equiv-main">
-                                            {getCountLabel(displayEquiv)}
+                                            <AnimatedNumber target={getCountParts(displayEquiv).numericValue} />
                                         </span>
-                                        <span className="ob-equiv-price">
-                                            {getExpensePriceLabel(displayEquiv, baseCurrency)}
+                                        <span
+                                            key={`label-${equivLabelKey}`}
+                                            className="ob-equiv-main fade-in-text"
+                                        >
+                                            {' '}{getCountParts(displayEquiv).label}
                                         </span>
-                                    </div>
+                                    </span>
+                                    <span className="ob-equiv-price">
+                                        {getExpensePriceLabel(displayEquiv, baseCurrency)}
+                                    </span>
                                 </div>
-                            </>
+                            </div>
                         ) : (
                             <div className="ob-or">Добавьте траты для расчёта</div>
                         )}
