@@ -6,11 +6,17 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      HTTP_ADDR: "${HTTP_ADDR:-:8080}"
+      DB_PATH: "${DB_PATH:-/data/mogu_pozvolit.db}"
+      SESSION_TTL: "${SESSION_TTL:-168h}"
     ports:
-      - "8080:8080"
+      # Production default: expose app only on localhost and put Caddy/Nginx in front.
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
     volumes:
       - app_data:/data
     networks:
+      - app_net
       - observability
     logging:
       driver: "json-file"
@@ -28,9 +34,9 @@ services:
     image: grafana/promtail:3.4.2
     container_name: mogu_pozvolit_promtail
     restart: unless-stopped
+    profiles: ["observability"]
     volumes:
-      # config.yml из корня переименуйте в promtail/config.yml
-      - ./promtail/config.yml:/etc/promtail/config.yml:ro
+      - ./deploy/promtail/config.yml:/etc/promtail/config.yml:ro
       - /var/lib/docker/containers:/var/lib/docker/containers:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - promtail_positions:/tmp/promtail
@@ -44,11 +50,9 @@ services:
     image: grafana/loki:3.4.2
     container_name: mogu_pozvolit_loki
     restart: unless-stopped
-    ports:
-      - "3100:3100"
+    profiles: ["observability"]
     volumes:
-      # pkg/logger/loki/config.yml переименуйте в loki/config.yml
-      - ./loki/config.yml:/etc/loki/config.yml:ro
+      - ./deploy/loki/config.yml:/etc/loki/config.yml:ro
       - loki_data:/loki
     command: -config.file=/etc/loki/config.yml
     networks:
@@ -58,16 +62,18 @@ services:
     image: grafana/grafana:11.6.0
     container_name: mogu_pozvolit_grafana
     restart: unless-stopped
+    profiles: ["observability"]
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_PASSWORD:-admin}"
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_PASSWORD:-change-me-set-GRAFANA_PASSWORD}"
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
     ports:
-      - "3000:3000"
+      # Keep Grafana local by default; expose through VPN/reverse proxy with auth if needed.
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
     volumes:
       - grafana_data:/var/lib/grafana
-      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
     networks:
       - observability
     depends_on:
@@ -80,5 +86,8 @@ volumes:
   promtail_positions:
 
 networks:
+  app_net:
+    driver: bridge
+
   observability:
     driver: bridge

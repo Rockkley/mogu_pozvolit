@@ -21,7 +21,7 @@ func NewRouter(ctx context.Context, h *Handlers, auth TokenValidator) *chi.Mux {
 	//r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Logger)
-	//r.Use(securityHeaders)
+	r.Use(securityHeaders)
 
 	r.Get("/health", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -74,7 +74,7 @@ func securityHeaders(next http.Handler) http.Handler {
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		w.Header().Set("Content-Security-Policy",
 			"default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; "+
-				"script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "+
+				"script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; "+
 				"connect-src 'self'; form-action 'self'")
 
 		next.ServeHTTP(w, r)

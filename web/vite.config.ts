@@ -6,7 +6,7 @@ export default defineConfig(({ command }) => ({
     plugins: [react()],
     build: {
         outDir: '../internal/transport/static',
-        emptyOutDir: true,
+        emptyOutDir: false,
         assetsDir: 'assets',
         sourcemap: false,
         rollupOptions: {

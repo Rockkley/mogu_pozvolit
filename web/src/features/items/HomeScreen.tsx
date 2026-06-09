@@ -17,8 +17,9 @@ interface HomeScreenProps {
     activeFavoriteExpenseId: string;
     calcData: CalculateResult | null;
     shuffle: ShuffleState;
+    canShuffle: boolean;          // ← добавляем проп
     onNavigate: (screen: HomeNavTarget) => void;
-    onShuffle: () => void;
+    onShuffle: (currentWishTitle: string, currentExpenseTitle: string) => void;
     onRestoreWish: () => void;
     onRestoreExpense: () => void;
 }
@@ -110,6 +111,7 @@ export function HomeScreen({
                                activeFavoriteExpenseId,
                                calcData,
                                shuffle,
+                               canShuffle,
                                onNavigate,
                                onShuffle,
                                onRestoreWish,
@@ -139,20 +141,20 @@ export function HomeScreen({
         setArrowScale(1);
     };
 
+    // ── Обработчик шаффла ─────────────────────────────────────────────────
     const handleShuffle = () => {
-        if (canShuffle) {
-            onShuffle();
-        }
+        onShuffle(
+            displayTitle ?? '',
+            displayEquiv?.expense_title ?? '',
+        );
     };
+
     const handleRestoreWish = () => {
         onRestoreWish();
     };
     const handleRestoreExpense = () => {
         onRestoreExpense();
     };
-
-    // ── Проверка возможности шаффла ──────────────────────────────────────────
-    const canShuffle = wishes.length > 1 && expenses.length > 1;
 
     // ── Active wish & favourite expense (user picks) ──────────────────────────
     const activeWish = wishes.find((w) => w.id === activeWishId) ?? wishes[0] ?? null;
@@ -260,6 +262,11 @@ export function HomeScreen({
         activeFavExpense !== null &&
         shuffle.equivalent.expense_title !== activeFavExpense.title;
 
+    // ── Тексты для пустых состояний оранжевого блока ─────────────────────────
+    const emptyTopMessage = !activeWish && expenses.length > 0
+        ? 'Добавьте цель для расчёта'
+        : 'Добавьте цель и трату, чтобы увидеть расчёт';
+
     return (
         <main className="screen home-screen">
             {/* ── Header ──────────────────────────────────────────────────── */}
@@ -325,7 +332,7 @@ export function HomeScreen({
                                 '--arrow-rotate': `${arrowRotation}deg`,
                                 '--arrow-scale': arrowScale,
                             } as React.CSSProperties}
-                            title={canShuffle ? 'Показать другую цель / трату' : 'Добавьте больше целей или трат'}
+                            title={canShuffle ? 'Показать другую цель / трату' : 'Нечего перемешивать'}
                         >
                             — или —
                         </button>
@@ -354,7 +361,7 @@ export function HomeScreen({
                         )}
                     </>
                 ) : (
-                    <div className="ob-empty">Добавьте цель и трату, чтобы увидеть расчёт</div>
+                    <div className="ob-empty">{emptyTopMessage}</div>
                 )}
             </section>
 

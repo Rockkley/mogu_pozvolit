@@ -208,15 +208,40 @@ export function App() {
                 .filter((entry) => entry.equivalents.length) ?? [],
         [items.calcData],
     );
-
-    const shuffleOrange = useCallback(() => {
-        if (!shuffledCandidates.length) return;
-        const wishEntry =
-            shuffledCandidates[Math.floor(Math.random() * shuffledCandidates.length)];
-        const equivalent =
-            wishEntry.equivalents[Math.floor(Math.random() * wishEntry.equivalents.length)];
-        setShuffle({ wish: wishEntry.wish, equivalent });
+    const canShuffle = useMemo(() => {
+        if (!shuffledCandidates.length) return false;
+        // Если больше одной цели – точно можно шаффлить
+        if (shuffledCandidates.length > 1) return true;
+        // Цель одна, но если в ней больше одной траты – тоже можно
+        return shuffledCandidates[0].equivalents.length > 1;
     }, [shuffledCandidates]);
+    const shuffleOrange = useCallback(
+        (currentWishTitle: string, currentExpenseTitle: string) => {
+            if (!shuffledCandidates.length) return;
+
+            // Собираем все возможные комбинации (цель, трата)
+            const combos: { wish: WishEquivalent; equiv: Equivalent }[] = [];
+            for (const entry of shuffledCandidates) {
+                for (const equiv of entry.equivalents) {
+                    combos.push({ wish: entry.wish, equiv });
+                }
+            }
+
+            // Исключаем текущую комбинацию
+            const otherCombos = combos.filter(
+                (c) =>
+                    c.wish.wish_title !== currentWishTitle ||
+                    c.equiv.expense_title !== currentExpenseTitle,
+            );
+
+            // Если нет других комбинаций – выходим (кнопка всё равно неактивна)
+            if (otherCombos.length === 0) return;
+
+            const picked = otherCombos[Math.floor(Math.random() * otherCombos.length)];
+            setShuffle({ wish: picked.wish, equivalent: picked.equiv });
+        },
+        [shuffledCandidates],
+    );
 
     // ── fetchTab callback ─────────────────────────────────────────────────────
     const session = auth.session;
@@ -252,6 +277,7 @@ export function App() {
                     activeFavoriteExpenseId={items.activeFavoriteExpenseId}
                     calcData={items.calcData}
                     shuffle={shuffle}
+                    canShuffle={canShuffle}
                     onShuffle={shuffleOrange}
                     onRestoreWish={handleRestoreWish}
                     onRestoreExpense={handleRestoreExpense}
@@ -337,3 +363,4 @@ export function App() {
         </div>
     );
 }
+

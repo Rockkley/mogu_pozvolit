@@ -6,7 +6,7 @@ COPY web ./
 RUN npm run build
 
 
-FROM golang:1.22-alpine AS build
+FROM golang:1.26-alpine AS build
 WORKDIR /src
 ENV GOTOOLCHAIN=auto
 COPY go.mod go.sum ./
@@ -16,7 +16,15 @@ COPY --from=frontend /internal/transport/static ./internal/transport/static
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /mogu_pozvolit ./cmd/app
 
 FROM alpine:3.21
-RUN apk add --no-cache ca-certificates wget
+RUN apk add --no-cache \
+    ca-certificates \
+    chromium \
+    harfbuzz \
+    nss \
+    sqlite \
+    ttf-freefont \
+    wget
+
 WORKDIR /app
 COPY --from=build /mogu_pozvolit .
 

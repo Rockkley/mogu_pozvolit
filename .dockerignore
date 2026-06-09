@@ -1,0 +1,17 @@
+.git
+.idea
+.DS_Store
+node_modules
+web/node_modules
+web/dist
+coverage
+*.tsbuildinfo
+mogu_pozvolit.db
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+!web/.env.example
+internal/transport/static/index.html
+internal/transport/static/assets
