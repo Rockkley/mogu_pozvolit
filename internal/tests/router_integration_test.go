@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/google/uuid"
 	"log/slog"
+	"mogu_pozvolit/internal/repository/sqlite"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -51,6 +52,36 @@ func newTestServer(t *testing.T) *testServer {
 	)
 	router := handlers.NewRouter(context.Background(), h, authUc)
 	return &testServer{router: router, users: users, items: items, sess: sess, fx: fx}
+}
+
+func newRealServer(t *testing.T) *testServer {
+	t.Helper()
+	db := testutil.NewDB(t)
+
+	userRepo := sqlite.NewUserRepository(db)
+	itemRepo := sqlite.NewItemRepository(db)
+	sessionRepo := sqlite.NewSessionRepository(db)
+
+	fxProvider := testutil.NewMockRateProvider(map[string]float64{
+		"RUB": 1.0,
+		"USD": 0.011,
+		"EUR": 0.010,
+	})
+
+	log := slog.Default()
+
+	usersUC := userUC.New(userRepo)
+	authUc := authUC.New(userRepo, sessionRepo, 24*time.Hour)
+	itemsUC := itemlistUC.New(itemRepo, userRepo, fxProvider)
+
+	h := handlers.NewHandlers(
+		handlers.NewUserHandlers(usersUC, log),
+		handlers.NewAuthHandlers(authUc, log),
+		handlers.NewItemHandlers(itemsUC, nil, log),
+		nil,
+	)
+	router := handlers.NewRouter(context.Background(), h, authUc)
+	return &testServer{router: router}
 }
 
 func (ts *testServer) do(method, path string, body interface{}, token string) *httptest.ResponseRecorder {
@@ -352,7 +383,7 @@ func TestRouter_AddWish_UnknownFields_Returns400(t *testing.T) {
 
 // INT-001: full E2E flow
 func TestRouter_FullFlow_E2E(t *testing.T) {
-	ts := newTestServer(t)
+	ts := newRealServer(t)
 
 	// Register
 	rr := ts.do("POST", "/api/register", map[string]string{
