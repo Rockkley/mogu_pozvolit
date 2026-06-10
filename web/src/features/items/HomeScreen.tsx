@@ -17,7 +17,7 @@ interface HomeScreenProps {
     activeFavoriteExpenseId: string;
     calcData: CalculateResult | null;
     shuffle: ShuffleState;
-    canShuffle: boolean;          // ← добавляем проп
+    canShuffle: boolean;
     onNavigate: (screen: HomeNavTarget) => void;
     onShuffle: (currentWishTitle: string, currentExpenseTitle: string) => void;
     onRestoreWish: () => void;
@@ -117,7 +117,6 @@ export function HomeScreen({
                                onRestoreWish,
                                onRestoreExpense,
                            }: HomeScreenProps) {
-    // Для стрелки «или»
     const [arrowRotation, setArrowRotation] = useState(0);
     const [arrowScale, setArrowScale] = useState(1);
     const [pressed, setPressed] = useState(false);
@@ -126,14 +125,12 @@ export function HomeScreen({
         setArrowScale(0.8);
         setPressed(true);
     };
-
     const handleMouseUp = () => {
         if (!pressed) return;
         setPressed(false);
         setArrowScale(1);
         setArrowRotation((r) => r + 360);
     };
-
     const handleMouseLeave = (e: React.MouseEvent<HTMLButtonElement>) => {
         if (!(e.buttons & 1)) return;
         if (!pressed) return;
@@ -141,7 +138,6 @@ export function HomeScreen({
         setArrowScale(1);
     };
 
-    // ── Обработчик шаффла ─────────────────────────────────────────────────
     const handleShuffle = () => {
         onShuffle(
             displayTitle ?? '',
@@ -156,11 +152,11 @@ export function HomeScreen({
         onRestoreExpense();
     };
 
-    // ── Active wish & favourite expense (user picks) ──────────────────────────
+    // ── Active wish & favourite expense ──────────────────────────
     const activeWish = wishes.find((w) => w.id === activeWishId) ?? wishes[0] ?? null;
     const activeFavExpense = expenses.find((e) => e.id === activeFavoriteExpenseId) ?? null;
 
-    // ── Display wish ──────────────────────────────────────────────────────────
+    // ── Display wish ────────────────────────────────────────────
     const displayWish = shuffle.wish ?? null;
     const baseCurrency = calcData?.base_currency;
 
@@ -184,7 +180,7 @@ export function HomeScreen({
 
     const displayTitle = displayWish?.wish_title ?? activeWish?.title;
 
-    // ── Display equivalent ────────────────────────────────────────────────────
+    // ── Display equivalent ─────────────────────────────────────
     const baseCalcWish =
         calcData?.wishes.find(
             (w) => w.wish_title === (displayWish?.wish_title ?? activeWish?.title),
@@ -249,7 +245,7 @@ export function HomeScreen({
         }
     }
 
-    // ── Условия показа кнопок восстановления ─────────────────────────────────
+    // ── Условия показа кнопок восстановления ─────────────────
     const wishIsShuffled = !!shuffle.wish;
     const wishDiffers =
         wishIsShuffled &&
@@ -262,14 +258,9 @@ export function HomeScreen({
         activeFavExpense !== null &&
         shuffle.equivalent.expense_title !== activeFavExpense.title;
 
-    // ── Тексты для пустых состояний оранжевого блока ─────────────────────────
-    const emptyTopMessage = !activeWish && expenses.length > 0
-        ? 'Добавьте цель для расчёта'
-        : 'Добавьте цель и трату, чтобы увидеть расчёт';
-
     return (
         <main className="screen home-screen">
-            {/* ── Header ──────────────────────────────────────────────────── */}
+            {/* ── Header ──────────────────────────────────────── */}
             <section className="home-title-area">
                 <div>
                     <div className="home-logo">Могу <span>Позволить</span></div>
@@ -283,7 +274,7 @@ export function HomeScreen({
                 >⚙</button>
             </section>
 
-            {/* ── "Цель сейчас" label ──────────────────────────────────────── */}
+            {/* ── "Цель сейчас" label ────────────────────────── */}
             <span className="goal-label">Цель сейчас:</span>
             <div className="goal-frame-title">
                 <h2
@@ -307,7 +298,7 @@ export function HomeScreen({
                 </button>
             </div>
 
-            {/* ── Orange block: two-tone split ─────────────────────────────── */}
+            {/* ── Orange block ────────────────────────────────── */}
             <section className="orange-block">
                 {activeWish ? (
                     <>
@@ -337,8 +328,12 @@ export function HomeScreen({
                             — или —
                         </button>
 
-                        {displayEquiv ? (
-                            <div className="ob-bottom">
+                        {/* Нижняя половина – всегда отображается */}
+                        <div
+                            className="ob-bottom"
+                            style={!displayEquiv ? { justifyContent: 'center' } : undefined}
+                        >
+                            {displayEquiv ? (
                                 <div className="ob-equiv">
                                     <span className="ob-equiv-row">
                                         <span className="ob-equiv-main">
@@ -355,17 +350,17 @@ export function HomeScreen({
                                         {getExpensePriceLabel(displayEquiv, baseCurrency)}
                                     </span>
                                 </div>
-                            </div>
-                        ) : (
-                            <div className="ob-or">Добавьте траты для расчёта</div>
-                        )}
+                            ) : (
+                                <div className="add-spending">Добавьте траты для расчёта</div>
+                            )}
+                        </div>
                     </>
                 ) : (
-                    <div className="ob-empty">{emptyTopMessage}</div>
+                    <div className="ob-empty">Добавьте цель и трату, чтобы увидеть расчёт</div>
                 )}
             </section>
 
-            {/* ── Favourite expense row ────────────────────────────────────── */}
+            {/* ── Favourite expense row ──────────────────────── */}
             {activeFavExpense && (
                 <button
                     className={`fav-row fav-row--btn${expenseIsShuffled ? ' fav-row--shuffled' : ''}`}
@@ -390,7 +385,7 @@ export function HomeScreen({
                 </button>
             )}
 
-            {/* ── Navigation rows ──────────────────────────────────────────── */}
+            {/* ── Navigation rows ────────────────────────────── */}
             <button className="nav-row divrow" type="button" onClick={() => onNavigate('wishes')}>
                 <span className="nav-row-label">Добавить цели</span>
                 <span className="dot dot-orange" />
@@ -400,7 +395,7 @@ export function HomeScreen({
                 <span className="dot dot-green" />
             </button>
 
-            {/* ── Primary CTA ──────────────────────────────────────────────── */}
+            {/* ── Primary CTA ────────────────────────────────── */}
             <div className="calc-btn-wrap">
                 <button
                     className="btn-stamp"

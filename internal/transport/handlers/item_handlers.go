@@ -61,6 +61,7 @@ func (h *ItemHandlers) addItem(
 			JsonError(w, http.StatusNotFound, "user not found")
 			return
 		}
+
 		h.log.Error("add item", "err", err)
 		JsonError(w, http.StatusInternalServerError, "internal error")
 		return

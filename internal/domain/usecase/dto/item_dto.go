@@ -2,6 +2,7 @@ package dto
 
 import (
 	"errors"
+	"mogu_pozvolit/internal/domain/apperrors"
 	"strings"
 	"unicode/utf8"
 
@@ -20,15 +21,15 @@ type AddItemDTO struct {
 
 func (d *AddItemDTO) Validate() error {
 	if utf8.RuneCountInString(d.Title) < 1 {
-		return errors.New("title is required")
+		return apperrors.NewValidation("title is required")
 	}
 
 	if strings.TrimSpace(d.Currency) == "" {
-		return errors.New("currency is required")
+		return apperrors.NewValidation("currency is required")
 	}
 
 	if d.Price <= 0 {
-		return errors.New("price must be positive")
+		return apperrors.NewValidation("price must be positive")
 	}
 
 	d.Currency = strings.ToUpper(strings.TrimSpace(d.Currency))
@@ -48,10 +49,10 @@ func (d *AddItemDTO) Validate() error {
 			// ok, period_days unused
 		case entity.PeriodEveryNDays:
 			if d.PeriodDays < 1 {
-				return errors.New("period_days must be >= 1 for every_n_days period")
+				return apperrors.NewValidation("period_days must be >= 1 for every_n_days period")
 			}
 		default:
-			return errors.New("recurring expense requires a valid period: weekly|monthly|every_n_days")
+			return apperrors.NewValidation("recurring expense requires a valid period: weekly|monthly|every_n_days")
 		}
 	}
 
