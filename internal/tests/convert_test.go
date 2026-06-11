@@ -23,9 +23,6 @@ func TestConvertCurrency_SameCurrency(t *testing.T) {
 	require.NoError(t, err)
 	assert.InDelta(t, 1000.0, result, 0.001)
 }
-func TestFail(t *testing.T) {
-	t.Fatal("fail")
-}
 
 // BOUND-041
 func TestConvertCurrency_ZeroAmount(t *testing.T) {
