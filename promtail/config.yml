@@ -1,4 +1,3 @@
-# promtail/config.yml
 # Promtail читает Docker JSON-логи контейнера mogu_pozvolit_app
 # и отправляет в Loki с метками для фильтрации в Grafana.
 #
