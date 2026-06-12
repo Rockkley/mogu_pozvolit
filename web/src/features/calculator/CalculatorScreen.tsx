@@ -17,7 +17,6 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
     const [direction, setDirection] = useState<'left' | 'right'>('right');
     const [updating, setUpdating] = useState(false);
     const [categoryFilter, setCategoryFilter] = useState<string>('');
-    // selectedEquivKey теперь хранит название траты (expense_title), чтобы сохранять выбор при смене цели
     const [selectedEquivTitle, setSelectedEquivTitle] = useState<string | null>(null);
     const [excludedKeys, setExcludedKeys] = useState<Set<string>>(new Set());
 
@@ -50,7 +49,6 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
     const current = wishes[safeIndex];
     const allEquivs = current?.equivalents.filter(e => e.count > 0) ?? [];
 
-    // Ключ для исключений по-прежнему составной (название + дата создания), чтобы исключать конкретную трату
     const equivExcludeKey = (e: Equivalent) => `${e.expense_title}-${e.expense_created_at}`;
 
     const visibleEquivs = useMemo(() => {
@@ -67,7 +65,6 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
         [visibleEquivs, excludedKeys]
     );
 
-    // Лучший эквивалент: если выбранное название задано, пытаемся найти его в активных, иначе берём best
     const best = useMemo(() => {
         if (selectedEquivTitle) {
             const selected = activeEquivs.find(e => e.expense_title === selectedEquivTitle);
@@ -76,17 +73,14 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
         return activeVisible.find(e => e.is_best) ?? activeVisible[0];
     }, [activeVisible, activeEquivs, selectedEquivTitle]);
 
-    // При старте или когда нет выбранного названия, автоматически выбираем лучшее
     useEffect(() => {
         if (best && !selectedEquivTitle) {
             setSelectedEquivTitle(best.expense_title);
         }
     }, [best, selectedEquivTitle]);
 
-    // Если выбранная трата исключена — сбрасываем выбор
     useEffect(() => {
         if (selectedEquivTitle && activeEquivs.find(e => e.expense_title === selectedEquivTitle) === undefined) {
-            // Проверяем, была ли она исключена (в excludedKeys есть её ключ)
             const wasExcluded = Array.from(excludedKeys).some(key => key.startsWith(selectedEquivTitle + '-'));
             if (wasExcluded) {
                 setSelectedEquivTitle(null);
@@ -147,7 +141,6 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
         if (newIndex === safeIndex || updating) return;
         setDirection(newIndex > safeIndex ? 'right' : 'left');
         setUpdating(true);
-        // Не сбрасываем выбор траты и исключения, только категорийный фильтр
         setCategoryFilter('');
         requestAnimationFrame(() => {
             setIndex(newIndex);
@@ -177,7 +170,6 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
                 next.delete(key);
             } else {
                 next.add(key);
-                // Если исключаем выбранную трату, сбрасываем выбор
                 if (selectedEquivTitle && key.startsWith(selectedEquivTitle + '-')) {
                     setSelectedEquivTitle(null);
                 }
@@ -432,17 +424,64 @@ function EquivalentList({
     onToggleExclude: (key: string) => void;
 }) {
     const [filterOpen, setFilterOpen] = useState(false);
+    const [hintVisible, setHintVisible] = useState(false);
+    const hintRef = useRef<HTMLDivElement>(null);
+    const hintButtonRef = useRef<HTMLButtonElement>(null);
+
     const showFilter = availableCategories.length > 1;
 
     const title = categoryFilter
         ? `${categoryEmoji(categoryFilter as ExpenseCategory)} ${categoryLabel(categoryFilter as ExpenseCategory)}`
         : 'Все варианты';
 
+    // Закрытие подсказки (сбрасывает состояние)
+    const closeHint = useCallback(() => {
+        setHintVisible(false);
+    }, []);
+
+    // Переключение подсказки
+    const toggleHint = useCallback(() => {
+        setHintVisible(prev => !prev);
+    }, []);
+
+    // При завершении CSS-анимации (автоскрытие) синхронизируем состояние
+    const handleHintAnimationEnd = useCallback(() => {
+        setHintVisible(false);
+    }, []);
+
+    // Закрытие при клике вне подсказки
+    useEffect(() => {
+        if (!hintVisible) return;
+
+        const handleClickOutside = (e: MouseEvent) => {
+            const target = e.target as Node;
+            if (
+                hintRef.current && !hintRef.current.contains(target) &&
+                hintButtonRef.current && !hintButtonRef.current.contains(target)
+            ) {
+                closeHint();
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [hintVisible, closeHint]);
+
     return (
         <section className="calc-all" aria-label="Все варианты">
             <div className="calc-all-head">
                 <h2 className="calc-all-title">{title}</h2>
-                <div style={{ display: 'flex', gap: 8 }}>
+                <div className="calc-all-actions">
+                    {/* Кнопка подсказки */}
+                    <button
+                        ref={hintButtonRef}
+                        type="button"
+                        className="calc-sort-btn calc-hint-btn"
+                        onClick={toggleHint}
+                        aria-label="Подсказка по исключению трат"
+                    >
+                        ?
+                    </button>
                     {showFilter && (
                         <div style={{ position: 'relative' }}>
                             <button
@@ -454,33 +493,10 @@ function EquivalentList({
                                 ⚙
                             </button>
                             {filterOpen && (
-                                <div
-                                    style={{
-                                        position: 'absolute',
-                                        right: 0,
-                                        top: '100%',
-                                        marginTop: 4,
-                                        background: 'var(--white)',
-                                        border: '1px solid var(--divider)',
-                                        borderRadius: 12,
-                                        boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
-                                        zIndex: 20,
-                                        minWidth: 200,
-                                        padding: '8px 0',
-                                    }}
-                                >
+                                <div className="calc-category-dropdown">
                                     <button
                                         onClick={() => { onCategoryChange(''); setFilterOpen(false); }}
-                                        style={{
-                                            display: 'block',
-                                            width: '100%',
-                                            background: categoryFilter === '' ? 'var(--paper)' : 'transparent',
-                                            border: 'none',
-                                            padding: '8px 16px',
-                                            textAlign: 'left',
-                                            fontSize: 14,
-                                            cursor: 'pointer',
-                                        }}
+                                        className={`calc-category-dropdown__item${categoryFilter === '' ? ' calc-category-dropdown__item--active' : ''}`}
                                     >
                                         Все категории
                                     </button>
@@ -488,16 +504,7 @@ function EquivalentList({
                                         <button
                                             key={cat}
                                             onClick={() => { onCategoryChange(cat); setFilterOpen(false); }}
-                                            style={{
-                                                display: 'block',
-                                                width: '100%',
-                                                background: categoryFilter === cat ? 'var(--paper)' : 'transparent',
-                                                border: 'none',
-                                                padding: '8px 16px',
-                                                textAlign: 'left',
-                                                fontSize: 14,
-                                                cursor: 'pointer',
-                                            }}
+                                            className={`calc-category-dropdown__item${categoryFilter === cat ? ' calc-category-dropdown__item--active' : ''}`}
                                         >
                                             {categoryEmoji(cat as ExpenseCategory)} {categoryLabel(cat as ExpenseCategory)}
                                         </button>
@@ -515,6 +522,18 @@ function EquivalentList({
                         >
                             {sortOrder === 'asc' ? '↑' : '↓'}
                         </button>
+                    )}
+
+                    {/* Всплывающая подсказка */}
+                    {hintVisible && (
+                        <div
+                            ref={hintRef}
+                            className="calc-hint-popover calc-hint-popover--visible"
+                            onClick={closeHint}
+                            onAnimationEnd={handleHintAnimationEnd}
+                        >
+                            Долгое нажатие на трату исключит её из расчёта.
+                        </div>
                     )}
                 </div>
             </div>
