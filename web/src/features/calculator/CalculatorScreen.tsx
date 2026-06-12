@@ -17,12 +17,13 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
     const [direction, setDirection] = useState<'left' | 'right'>('right');
     const [updating, setUpdating] = useState(false);
     const [categoryFilter, setCategoryFilter] = useState<string>('');
-    const [selectedEquivKey, setSelectedEquivKey] = useState<string | null>(null);
+    // selectedEquivKey теперь хранит название траты (expense_title), чтобы сохранять выбор при смене цели
+    const [selectedEquivTitle, setSelectedEquivTitle] = useState<string | null>(null);
     const [excludedKeys, setExcludedKeys] = useState<Set<string>>(new Set());
 
     const resetFilters = useCallback(() => {
         setCategoryFilter('');
-        setSelectedEquivKey(null);
+        setSelectedEquivTitle(null);
         setExcludedKeys(new Set());
     }, []);
 
@@ -49,7 +50,8 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
     const current = wishes[safeIndex];
     const allEquivs = current?.equivalents.filter(e => e.count > 0) ?? [];
 
-    const equivKey = (e: Equivalent) => `${e.expense_title}-${e.expense_created_at}`;
+    // Ключ для исключений по-прежнему составной (название + дата создания), чтобы исключать конкретную трату
+    const equivExcludeKey = (e: Equivalent) => `${e.expense_title}-${e.expense_created_at}`;
 
     const visibleEquivs = useMemo(() => {
         if (!categoryFilter) return allEquivs;
@@ -57,36 +59,40 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
     }, [allEquivs, categoryFilter]);
 
     const activeEquivs = useMemo(
-        () => allEquivs.filter(e => !excludedKeys.has(equivKey(e))),
+        () => allEquivs.filter(e => !excludedKeys.has(equivExcludeKey(e))),
         [allEquivs, excludedKeys]
     );
     const activeVisible = useMemo(
-        () => visibleEquivs.filter(e => !excludedKeys.has(equivKey(e))),
+        () => visibleEquivs.filter(e => !excludedKeys.has(equivExcludeKey(e))),
         [visibleEquivs, excludedKeys]
     );
 
-    // Лучший эквивалент (выбранный или первый активный)
+    // Лучший эквивалент: если выбранное название задано, пытаемся найти его в активных, иначе берём best
     const best = useMemo(() => {
-        if (selectedEquivKey) {
-            const selected = activeEquivs.find(e => equivKey(e) === selectedEquivKey);
+        if (selectedEquivTitle) {
+            const selected = activeEquivs.find(e => e.expense_title === selectedEquivTitle);
             if (selected) return selected;
         }
         return activeVisible.find(e => e.is_best) ?? activeVisible[0];
-    }, [activeVisible, activeEquivs, selectedEquivKey]);
+    }, [activeVisible, activeEquivs, selectedEquivTitle]);
 
-    // Автоматически выделяем лучший эквивалент при старте или смене цели/вкладки
+    // При старте или когда нет выбранного названия, автоматически выбираем лучшее
     useEffect(() => {
-        if (best && !selectedEquivKey) {
-            setSelectedEquivKey(equivKey(best));
+        if (best && !selectedEquivTitle) {
+            setSelectedEquivTitle(best.expense_title);
         }
-    }, [best, selectedEquivKey]);
+    }, [best, selectedEquivTitle]);
 
     // Если выбранная трата исключена — сбрасываем выбор
     useEffect(() => {
-        if (selectedEquivKey && excludedKeys.has(selectedEquivKey)) {
-            setSelectedEquivKey(null);
+        if (selectedEquivTitle && activeEquivs.find(e => e.expense_title === selectedEquivTitle) === undefined) {
+            // Проверяем, была ли она исключена (в excludedKeys есть её ключ)
+            const wasExcluded = Array.from(excludedKeys).some(key => key.startsWith(selectedEquivTitle + '-'));
+            if (wasExcluded) {
+                setSelectedEquivTitle(null);
+            }
         }
-    }, [selectedEquivKey, excludedKeys]);
+    }, [selectedEquivTitle, activeEquivs, excludedKeys]);
 
     const sortedEquivs = useMemo(() => {
         const arr = [...visibleEquivs];
@@ -141,7 +147,8 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
         if (newIndex === safeIndex || updating) return;
         setDirection(newIndex > safeIndex ? 'right' : 'left');
         setUpdating(true);
-        resetFilters();
+        // Не сбрасываем выбор траты и исключения, только категорийный фильтр
+        setCategoryFilter('');
         requestAnimationFrame(() => {
             setIndex(newIndex);
             requestAnimationFrame(() => {
@@ -159,9 +166,8 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
 
     const ratesDate = data?.rates_updated_at ? formatRateUpdateDate(data.rates_updated_at) : undefined;
 
-    // Выбор траты – теперь нельзя снять выделение, можно только сменить
-    const handleSelectEquiv = useCallback((key: string) => {
-        setSelectedEquivKey(key);
+    const handleSelectEquiv = useCallback((title: string) => {
+        setSelectedEquivTitle(title);
     }, []);
 
     const handleToggleExclude = useCallback((key: string) => {
@@ -171,13 +177,14 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
                 next.delete(key);
             } else {
                 next.add(key);
-                if (selectedEquivKey === key) {
-                    setSelectedEquivKey(null);
+                // Если исключаем выбранную трату, сбрасываем выбор
+                if (selectedEquivTitle && key.startsWith(selectedEquivTitle + '-')) {
+                    setSelectedEquivTitle(null);
                 }
             }
             return next;
         });
-    }, [selectedEquivKey]);
+    }, [selectedEquivTitle]);
 
     return (
         <main className="screen calc-screen">
@@ -270,7 +277,7 @@ export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) 
                             categoryFilter={categoryFilter}
                             onCategoryChange={setCategoryFilter}
                             availableCategories={availableCategories}
-                            selectedKey={selectedEquivKey}
+                            selectedTitle={selectedEquivTitle}
                             onSelect={handleSelectEquiv}
                             excludedKeys={excludedKeys}
                             onToggleExclude={handleToggleExclude}
@@ -312,7 +319,7 @@ function BestEquivalent({ equivalent }: { equivalent: Equivalent }) {
     );
 }
 
-// ── EquivalentRow (исправлено двойное переключение при долгом нажатии) ────────
+// ── EquivalentRow ─────────────────────────────────────────────────────────────
 function EquivalentRow({
                            equivalent,
                            isSelected,
@@ -323,10 +330,10 @@ function EquivalentRow({
     equivalent: Equivalent;
     isSelected: boolean;
     isExcluded: boolean;
-    onSelect: (key: string) => void;
+    onSelect: (title: string) => void;
     onToggleExclude: (key: string) => void;
 }) {
-    const key = `${equivalent.expense_title}-${equivalent.expense_created_at}`;
+    const excludeKey = `${equivalent.expense_title}-${equivalent.expense_created_at}`;
     const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const longPressTriggered = useRef(false);
 
@@ -342,16 +349,16 @@ function EquivalentRow({
         longPressTriggered.current = false;
         longPressTimer.current = setTimeout(() => {
             longPressTriggered.current = true;
-            onToggleExclude(key);
+            onToggleExclude(excludeKey);
         }, 500);
     };
 
     const handlePointerUp = () => {
         clearTimer();
         if (isExcluded && !longPressTriggered.current) {
-            onToggleExclude(key);
+            onToggleExclude(excludeKey);
         } else if (!isExcluded && !longPressTriggered.current) {
-            onSelect(key);
+            onSelect(equivalent.expense_title);
         }
         longPressTriggered.current = false;
     };
@@ -408,7 +415,7 @@ function EquivalentList({
                             categoryFilter,
                             onCategoryChange,
                             availableCategories,
-                            selectedKey,
+                            selectedTitle,
                             onSelect,
                             excludedKeys,
                             onToggleExclude,
@@ -419,8 +426,8 @@ function EquivalentList({
     categoryFilter: string;
     onCategoryChange: (category: string) => void;
     availableCategories: string[];
-    selectedKey: string | null;
-    onSelect: (key: string) => void;
+    selectedTitle: string | null;
+    onSelect: (title: string) => void;
     excludedKeys: Set<string>;
     onToggleExclude: (key: string) => void;
 }) {
@@ -515,7 +522,7 @@ function EquivalentList({
                 <EquivalentRow
                     key={`${e.expense_title}-${e.expense_created_at}`}
                     equivalent={e}
-                    isSelected={selectedKey === `${e.expense_title}-${e.expense_created_at}`}
+                    isSelected={selectedTitle === e.expense_title}
                     isExcluded={excludedKeys.has(`${e.expense_title}-${e.expense_created_at}`)}
                     onSelect={onSelect}
                     onToggleExclude={onToggleExclude}
