@@ -5,7 +5,7 @@ import type { ItemPayload } from './api/services';
 import { ConfirmModal } from './components/ConfirmModal';
 import { Toast } from './components/Toast';
 import { AuthScreen } from './features/auth/AuthScreen';
-import { CalculatorScreen } from './features/calculator/CalculatorScreen';
+import { CalculatorContainer } from './features/calculator/CalculatorContainer'
 import { HomeScreen } from './features/items/HomeScreen';
 import { ItemModal } from './features/items/ItemModal';
 import { ItemsScreen } from './features/items/ItemsScreen';
@@ -324,8 +324,8 @@ export function App() {
                 />
             )}
 
-            {screen === 'calculator' && (
-                <CalculatorScreen
+            { screen === 'calculator' && (
+                <CalculatorContainer
                     onFetchTab={handleFetchTab}
                     onBack={() => setScreen('home')}
                 />
