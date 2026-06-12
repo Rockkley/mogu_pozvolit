@@ -17,6 +17,12 @@ interface SettingsScreenProps {
     onMessage: (message: string, tone: 'ok' | 'err') => void;
 }
 
+// ── Константы ограничений ─────────────────────────────────────────────────
+const NICKNAME_MAX_LENGTH = 50;
+const SALARY_MAX_LENGTH = 12;        // символов
+const SALARY_MAX_VALUE = 1_000_000_000_000;
+const SALARY_MIN_VALUE = 0;
+
 export function SettingsScreen({
                                    session,
                                    currencies,
@@ -32,6 +38,7 @@ export function SettingsScreen({
     const [salaryText, setSalaryText] = useState('');
     const [loadingProfile, setLoadingProfile] = useState(true);
 
+    // ── Загрузка профиля ──────────────────────────────────────────────────
     useEffect(() => {
         let cancelled = false;
 
@@ -52,6 +59,19 @@ export function SettingsScreen({
         };
     }, [session.userId]);
 
+    // ── Валидация ──────────────────────────────────────────────────────────
+    const salaryTooLong = salaryText.length > SALARY_MAX_LENGTH;
+    const salaryValue = parsePriceInput(salaryText);
+    const salaryOutOfRange = salaryValue < SALARY_MIN_VALUE || salaryValue > SALARY_MAX_VALUE;
+    const salaryValid = !salaryTooLong && !salaryOutOfRange && salaryText.trim().length > 0;
+
+    const handleSalaryChange = (value: string) => {
+        const formatted = formatPriceInput(value);
+        if (formatted.length <= SALARY_MAX_LENGTH) {
+            setSalaryText(formatted);
+        }
+    };
+
     const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -60,6 +80,16 @@ export function SettingsScreen({
         const salaryCurrency = String(form.get('salaryCurrency'));
         const displayCurrencyValue = String(form.get('displayCurrency'));
         const salaryValue = parsePriceInput(salaryText);
+
+        // Дополнительная проверка на серверной стороне тоже будет, но фронтовая обязательна
+        if (nickname.length > NICKNAME_MAX_LENGTH) {
+            onMessage(`Имя не должно превышать ${NICKNAME_MAX_LENGTH} символов`, 'err');
+            return;
+        }
+        if (!salaryValid) {
+            onMessage('Некорректная сумма зарплаты', 'err');
+            return;
+        }
 
         const patch: UpdateUserPayload = {};
         if (nickname && nickname !== session.nickname) patch.nickname = nickname;
@@ -122,6 +152,7 @@ export function SettingsScreen({
                                 className="f-input"
                                 name="nickname"
                                 defaultValue={profile?.nickname ?? session.nickname}
+                                maxLength={NICKNAME_MAX_LENGTH}
                             />
                         </label>
                     </div>
@@ -133,15 +164,21 @@ export function SettingsScreen({
                         <label>
                             <span className="f-label">Сумма в месяц</span>
                             <input
-                                className="f-input price-input"
+                                className={`f-input price-input${salaryTooLong || salaryOutOfRange ? ' input-error' : ''}`}
                                 name="salary"
                                 inputMode="decimal"
                                 value={salaryText}
-                                onChange={(e) =>
-                                    setSalaryText(formatPriceInput(e.target.value))
-                                }
+                                onChange={(e) => handleSalaryChange(e.target.value)}
                                 placeholder="0"
                             />
+                            {salaryTooLong && (
+                                <span className="field-hint field-error">Слишком длинное число</span>
+                            )}
+                            {!salaryTooLong && salaryOutOfRange && (
+                                <span className="field-hint field-error">
+                                    Зарплата должна быть от 0 до {SALARY_MAX_VALUE.toLocaleString('ru-RU')}
+                                </span>
+                            )}
                         </label>
                         <label>
                             <span className="f-label">Валюта</span>
