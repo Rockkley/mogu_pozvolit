@@ -4,6 +4,7 @@ import { userApi, type UpdateUserPayload } from '../../api/services';
 import { TopBar } from '../../components/TopBar';
 import type { AuthSession, UserProfile } from '../../types/api';
 import { formatPriceInput, parsePriceInput } from '../../utils/price';
+import { storage } from '../../utils/storage';
 
 interface SettingsScreenProps {
     session: AuthSession;
@@ -29,11 +30,10 @@ export function SettingsScreen({
     const [pending, setPending] = useState(false);
     const [profile, setProfile] = useState<UserProfile | null>(null);
     const [salaryText, setSalaryText] = useState('');
-    const [loadingProfile, setLoadingProfile] = useState(true); // начинаем с true
+    const [loadingProfile, setLoadingProfile] = useState(true);
 
     useEffect(() => {
         let cancelled = false;
-        // setLoadingProfile(true) убран – начальное состояние уже true
 
         userApi
             .profile(session.userId)
@@ -61,6 +61,7 @@ export function SettingsScreen({
         const nickname = String(form.get('nickname')).trim();
         const currency = String(form.get('currency'));
         const salaryCurrency = String(form.get('salaryCurrency'));
+        const displayCurrencyValue = String(form.get('displayCurrency'));
         const salaryValue = parsePriceInput(salaryText);
 
         const patch: UpdateUserPayload = {};
@@ -69,26 +70,33 @@ export function SettingsScreen({
             patch.salary = salaryValue;
         if (salaryCurrency !== (profile?.salary_currency ?? 'RUB'))
             patch.salary_currency = salaryCurrency;
+        if (displayCurrencyValue !== (profile?.display_currency ?? 'RUB'))
+            patch.display_currency = displayCurrencyValue;
 
         setPending(true);
         try {
             if (Object.keys(patch).length) {
                 await userApi.update(session.userId, patch);
-                // Отражаем изменения локально.
                 if (patch.nickname) onNicknameChange(patch.nickname);
-                // Обновляем локальный снимок профиля, чтобы при следующем открытии были правильные значения.
                 setProfile((prev) =>
                     prev
                         ? {
                             ...prev,
                             nickname: patch.nickname ?? prev.nickname,
                             salary: patch.salary ?? prev.salary,
-                            salary_currency: patch.salary_currency ?? prev.salary_currency,
+                            salary_currency:
+                                patch.salary_currency ?? prev.salary_currency,
+                            display_currency:
+                                patch.display_currency ?? prev.display_currency,
                         }
                         : prev,
                 );
             }
+            // Sync both currency preferences to localStorage so the next refresh
+            // and any fetchTab calls pick up the new values immediately.
             onDefaultCurrencyChange(currency);
+            storage.setDisplayCurrency(displayCurrencyValue);
+
             onMessage('Настройки сохранены', 'ok');
             onBack();
         } catch (error) {
@@ -134,7 +142,9 @@ export function SettingsScreen({
                                 name="salary"
                                 inputMode="decimal"
                                 value={salaryText}
-                                onChange={(e) => setSalaryText(formatPriceInput(e.target.value))}
+                                onChange={(e) =>
+                                    setSalaryText(formatPriceInput(e.target.value))
+                                }
                                 placeholder="0"
                             />
                         </label>
@@ -172,8 +182,23 @@ export function SettingsScreen({
                         </select>
                     </label>
 
+                    <label>
+                        <span className="f-label">Валюта конвертации</span>
+                        <select
+                            className="f-input"
+                            name="displayCurrency"
+                            defaultValue={profile?.display_currency ?? 'RUB'}
+                        >
+                            {currencies.map((c) => (
+                                <option key={c} value={c}>
+                                    {c}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+
                     <button className="btn-main" disabled={pending}>
-                        {pending ? <span className="spin"/> : 'Сохранить'}
+                        {pending ? <span className="spin" /> : 'Сохранить'}
                     </button>
                 </form>
             )}

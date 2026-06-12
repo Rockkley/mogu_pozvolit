@@ -14,6 +14,7 @@ type UpdateUserProfileDTO struct {
 	SalaryCurrency    *string  `json:"salary_currency"`
 	FavoriteExpenseID *string  `json:"favorite_expense_id"` // UUID string, or "" to clear
 	ActiveWishID      *string  `json:"active_wish_id"`      // UUID string, or "" to clear
+	DisplayCurrency   *string  `json:"display_currency"`    // ISO 4217 currency code
 }
 
 func (d UpdateUserProfileDTO) Validate() error {
@@ -33,6 +34,10 @@ func (d UpdateUserProfileDTO) Validate() error {
 
 	if d.SalaryCurrency != nil && utf8.RuneCountInString(*d.SalaryCurrency) == 0 {
 		return apperrors.NewValidation("salary currency must not be empty")
+	}
+
+	if d.DisplayCurrency != nil && utf8.RuneCountInString(*d.DisplayCurrency) == 0 {
+		return apperrors.NewValidation("display currency must not be empty")
 	}
 
 	return nil

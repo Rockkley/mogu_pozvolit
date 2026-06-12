@@ -44,7 +44,7 @@ func (u *UserRepository) GetUserByEmail(ctx context.Context, email string) (enti
 
 	err := u.db.QueryRowContext(ctx,
 		`SELECT id, nickname, email, password_hash, salary, salary_currency,
-		        favorite_expense_id, active_wish_id
+		        favorite_expense_id, active_wish_id, display_currency
 		 FROM users WHERE email = ?`,
 		email,
 	).Scan(
@@ -54,6 +54,7 @@ func (u *UserRepository) GetUserByEmail(ctx context.Context, email string) (enti
 		&user.Salary, &user.SalaryCurrency,
 		&favExpenseIDStr,
 		&activeWishIDStr,
+		&user.DisplayCurrency,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {
@@ -93,7 +94,7 @@ func (u *UserRepository) GetUserByID(ctx context.Context, id uuid.UUID) (entity.
 
 	err := u.db.QueryRowContext(ctx,
 		`SELECT id, nickname, email, password_hash, salary, salary_currency,
-		        favorite_expense_id, active_wish_id
+		        favorite_expense_id, active_wish_id, display_currency
 		 FROM users WHERE id = ?`,
 		id.String(),
 	).Scan(
@@ -103,6 +104,7 @@ func (u *UserRepository) GetUserByID(ctx context.Context, id uuid.UUID) (entity.
 		&user.Salary, &user.SalaryCurrency,
 		&favExpenseIDStr,
 		&activeWishIDStr,
+		&user.DisplayCurrency,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {
@@ -179,11 +181,13 @@ func (u *UserRepository) UpdateUser(ctx context.Context, user entity.User) error
 		`UPDATE users
 		 SET nickname = ?, email = ?, password_hash = ?,
 		     salary = ?, salary_currency = ?,
-		     favorite_expense_id = ?, active_wish_id = ?
+		     favorite_expense_id = ?, active_wish_id = ?,
+		     display_currency = ?
 		 WHERE id = ?`,
 		user.Nickname, user.Email, user.PasswordHash,
 		user.Salary, user.SalaryCurrency,
 		favExpenseID, activeWishID,
+		user.DisplayCurrency,
 		user.ID.String(),
 	)
 	if err != nil {

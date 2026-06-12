@@ -23,6 +23,8 @@ export interface UserProfile {
     favorite_expense_id?: string;
     /** UUID of the active (selected) wish; absent when not set. */
     active_wish_id?: string;
+    /** ISO 4217 currency code for price conversion on the home screen. Defaults to "RUB". */
+    display_currency?: string;
 }
 
 export interface Item {

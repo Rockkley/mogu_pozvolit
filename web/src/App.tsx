@@ -39,7 +39,6 @@ export function App() {
     const [shuffle, setShuffle] = useState<ShuffleState>({ wish: null, equivalent: null });
 
     // ── Session expiry ────────────────────────────────────────────────────────
-    // Переустановка обработчика при изменении auth или items безопасна – метод всегда заменяется.
     useEffect(() => {
         apiClient.setSessionExpiredHandler(() => {
             auth.clearSession();
@@ -49,8 +48,6 @@ export function App() {
     }, [auth, items]);
 
     // ── Data loading ──────────────────────────────────────────────────────────
-    // Обновляем данные только при смене сессии.
-    // refresh и clearItems стабильны (useCallback с []), поэтому не добавляем их в зависимости.
     useEffect(() => {
         if (auth.session) {
             void items.refresh(auth.session);
@@ -210,16 +207,14 @@ export function App() {
     );
     const canShuffle = useMemo(() => {
         if (!shuffledCandidates.length) return false;
-        // Если больше одной цели – точно можно шаффлить
         if (shuffledCandidates.length > 1) return true;
-        // Цель одна, но если в ней больше одной траты – тоже можно
         return shuffledCandidates[0].equivalents.length > 1;
     }, [shuffledCandidates]);
+
     const shuffleOrange = useCallback(
         (currentWishTitle: string, currentExpenseTitle: string) => {
             if (!shuffledCandidates.length) return;
 
-            // Собираем все возможные комбинации (цель, трата)
             const combos: { wish: WishEquivalent; equiv: Equivalent }[] = [];
             for (const entry of shuffledCandidates) {
                 for (const equiv of entry.equivalents) {
@@ -227,14 +222,12 @@ export function App() {
                 }
             }
 
-            // Исключаем текущую комбинацию
             const otherCombos = combos.filter(
                 (c) =>
                     c.wish.wish_title !== currentWishTitle ||
                     c.equiv.expense_title !== currentExpenseTitle,
             );
 
-            // Если нет других комбинаций – выходим (кнопка всё равно неактивна)
             if (otherCombos.length === 0) return;
 
             const picked = otherCombos[Math.floor(Math.random() * otherCombos.length)];
@@ -331,7 +324,12 @@ export function App() {
                     session={session}
                     currencies={items.currencies}
                     defaultCurrency={defaultCurrency}
-                    onBack={() => setScreen('home')}
+                    onBack={() => {
+                        setScreen('home');
+                        // Refresh data so the home screen immediately reflects
+                        // the new display currency (if it was changed).
+                        void items.refresh(session);
+                    }}
                     onLogout={() => void handleLogout()}
                     onDefaultCurrencyChange={(currency) => {
                         storage.setDefaultCurrency(currency);
@@ -363,4 +361,3 @@ export function App() {
         </div>
     );
 }
-

@@ -55,17 +55,26 @@ export function useItems(): UseItemsReturn {
     const refresh = useCallback(async (session: AuthSession) => {
         setLoading(true);
         setError(null);
-        const base = storage.getDefaultCurrency() || 'RUB';
+
         try {
-            const [currencyResponse, wishesResponse, expensesResponse, profileResponse] =
-                await Promise.all([
-                    itemApi.currencies(base).catch(() => ({ base, currencies: FALLBACK_CURRENCIES })),
-                    itemApi.list(session.userId, 'wishes', base),
-                    itemApi.list(session.userId, 'expenses', base),
-                    // Profile supplies both persisted IDs.
-                    // Silently ignore failures — localStorage is the fallback.
-                    userApi.profile(session.userId).catch(() => null),
-                ]);
+            // Step 1: load profile to determine the display (conversion) currency.
+            // Server value wins; fall back to localStorage cache; then RUB.
+            const profileResponse = await userApi.profile(session.userId).catch(() => null);
+            const base =
+                profileResponse?.display_currency?.trim() ||
+                storage.getDisplayCurrency() ||
+                'RUB';
+            // Keep localStorage cache in sync with the server so fetchTab() is consistent.
+            storage.setDisplayCurrency(base);
+
+            // Step 2: load currencies, wishes and expenses in parallel with the correct base.
+            const [currencyResponse, wishesResponse, expensesResponse] = await Promise.all([
+                itemApi
+                    .currencies(base)
+                    .catch(() => ({ base, currencies: FALLBACK_CURRENCIES })),
+                itemApi.list(session.userId, 'wishes', base),
+                itemApi.list(session.userId, 'expenses', base),
+            ]);
 
             setCurrencies(
                 currencyResponse.currencies.length
@@ -76,7 +85,6 @@ export function useItems(): UseItemsReturn {
             setExpenses(expensesResponse.items);
 
             // ── Active wish: server is source of truth ────────────────────────
-            // Prefer server value; fall back to localStorage; then first wish.
             const serverWishId = profileResponse?.active_wish_id ?? '';
             const localWishId = activeWishIdRef.current;
             const candidateWishId = serverWishId || localWishId;
@@ -117,7 +125,8 @@ export function useItems(): UseItemsReturn {
 
     const fetchTab = useCallback(
         async (session: AuthSession, tab: ExpenseTab): Promise<CalculateResult | null> => {
-            const base = storage.getDefaultCurrency() || 'RUB';
+            // Use display currency so the calculator screen matches the home screen.
+            const base = storage.getDisplayCurrency() || 'RUB';
             try {
                 return await itemApi.calculate(session.userId, base, tab);
             } catch {

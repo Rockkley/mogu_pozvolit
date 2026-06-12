@@ -34,6 +34,8 @@ export interface UpdateUserPayload {
     favorite_expense_id?: string;
     /** UUID of the active wish, or "" to clear. */
     active_wish_id?: string;
+    /** ISO 4217 currency code for price conversion on the home screen. */
+    display_currency?: string;
 }
 
 interface LoginResponse {

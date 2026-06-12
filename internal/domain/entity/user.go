@@ -11,4 +11,5 @@ type User struct {
 	SalaryCurrency    string
 	FavoriteExpenseID *uuid.UUID
 	ActiveWishID      *uuid.UUID
+	DisplayCurrency   string
 }

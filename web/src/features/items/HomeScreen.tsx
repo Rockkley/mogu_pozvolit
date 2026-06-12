@@ -160,12 +160,18 @@ export function HomeScreen({
     const displayWish = shuffle.wish ?? null;
     const baseCurrency = calcData?.base_currency;
 
+    const displayTitle = displayWish?.wish_title ?? activeWish?.title;
+
+    const baseCalcWish =
+        calcData?.wishes.find((w) => w.wish_title === displayTitle) ?? null;
+
     const displayPrice = (() => {
         if (displayWish) {
-            const price = displayWish.wish_price_base || displayWish.wish_price;
-            const currency = displayWish.wish_price_base
-                ? (baseCurrency ?? displayWish.wish_currency)
-                : displayWish.wish_currency;
+            const source = baseCalcWish ?? displayWish;
+            const price = source.wish_price_base || source.wish_price;
+            const currency = source.wish_price_base
+                ? (baseCurrency ?? source.wish_currency)
+                : source.wish_currency;
             return formatMoney(price, currency);
         }
         if (activeWish) {
@@ -178,13 +184,10 @@ export function HomeScreen({
         return '';
     })();
 
-    const displayTitle = displayWish?.wish_title ?? activeWish?.title;
+
 
     // ── Display equivalent ─────────────────────────────────────
-    const baseCalcWish =
-        calcData?.wishes.find(
-            (w) => w.wish_title === (displayWish?.wish_title ?? activeWish?.title),
-        ) ?? null;
+
 
     const findEquiv = (
         targetEquivalents: Equivalent[],
@@ -219,6 +222,7 @@ export function HomeScreen({
 
     if (shuffle.equivalent) {
         const preferredTitle = shuffle.equivalent.expense_title;
+        // baseCalcWish.equivalents is always fresh from calcData — no stale issue here.
         displayEquiv = baseCalcWish
             ? findEquiv(baseCalcWish.equivalents, preferredTitle, false)
             : undefined;
@@ -244,6 +248,7 @@ export function HomeScreen({
             displayEquiv = findEquiv(baseCalcWish.equivalents, null, false);
         }
     }
+
 
     // ── Условия показа кнопок восстановления ─────────────────
     const wishIsShuffled = !!shuffle.wish;

@@ -7,6 +7,7 @@ const keys = {
     activeWish: 'mp_activeWish',
     activeFavoriteExpense: 'mp_activeFavExpense',
     defaultCurrency: 'mp_defCurrency',
+    displayCurrency: 'mp_displayCurrency',
 } as const;
 
 const get = (key: string): string => localStorage.getItem(key) ?? '';
@@ -50,6 +51,13 @@ export const storage = {
     },
     setDefaultCurrency(currency: string): void {
         set(keys.defaultCurrency, currency);
+    },
+    /** Currency used as `base` for all API price-conversion calls. Server-persisted. */
+    getDisplayCurrency(): string {
+        return get(keys.displayCurrency) || 'RUB';
+    },
+    setDisplayCurrency(currency: string): void {
+        set(keys.displayCurrency, currency || null);
     },
     setNickname(value: string): void {
         set(keys.nickname, value);

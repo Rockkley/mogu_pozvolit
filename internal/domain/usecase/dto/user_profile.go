@@ -13,6 +13,8 @@ type UserProfileDTO struct {
 	SalaryCurrency    string    `json:"salary_currency"`
 	FavoriteExpenseID string    `json:"favorite_expense_id,omitempty"`
 	ActiveWishID      string    `json:"active_wish_id,omitempty"`
+	// DisplayCurrency is the ISO 4217 code used for price conversion on the home screen.
+	DisplayCurrency string `json:"display_currency"`
 }
 
 func (d UserProfileDTO) Validate() error {

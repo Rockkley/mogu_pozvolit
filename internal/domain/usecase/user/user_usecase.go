@@ -31,12 +31,13 @@ func (u *UserUsecase) CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid
 	}
 
 	usr := entity.User{
-		ID:             uuid.New(),
-		Nickname:       d.Nickname,
-		Email:          d.Email,
-		PasswordHash:   hash,
-		Salary:         0,
-		SalaryCurrency: "RUB",
+		ID:              uuid.New(),
+		Nickname:        d.Nickname,
+		Email:           d.Email,
+		PasswordHash:    hash,
+		Salary:          0,
+		SalaryCurrency:  "RUB",
+		DisplayCurrency: "RUB",
 	}
 
 	if err = u.repo.CreateUser(ctx, usr); err != nil {
@@ -53,7 +54,8 @@ func (u *UserUsecase) UpdateUserProfile(ctx context.Context, userID uuid.UUID, d
 
 	if d.Nickname == nil && d.Email == nil &&
 		d.Salary == nil && d.SalaryCurrency == nil &&
-		d.FavoriteExpenseID == nil && d.ActiveWishID == nil {
+		d.FavoriteExpenseID == nil && d.ActiveWishID == nil &&
+		d.DisplayCurrency == nil {
 		return nil
 	}
 
@@ -99,6 +101,10 @@ func (u *UserUsecase) UpdateUserProfile(ctx context.Context, userID uuid.UUID, d
 		}
 	}
 
+	if d.DisplayCurrency != nil {
+		usr.DisplayCurrency = *d.DisplayCurrency
+	}
+
 	return u.repo.UpdateUser(ctx, usr)
 }
 
@@ -124,15 +130,18 @@ func (u *UserUsecase) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 
 func userToDTO(usr entity.User) dto.UserProfileDTO {
 	favExpenseID := ""
-
 	if usr.FavoriteExpenseID != nil {
 		favExpenseID = usr.FavoriteExpenseID.String()
 	}
 
 	activeWishID := ""
-
 	if usr.ActiveWishID != nil {
 		activeWishID = usr.ActiveWishID.String()
+	}
+
+	displayCurrency := usr.DisplayCurrency
+	if displayCurrency == "" {
+		displayCurrency = "RUB"
 	}
 
 	return dto.UserProfileDTO{
@@ -143,5 +152,6 @@ func userToDTO(usr entity.User) dto.UserProfileDTO {
 		SalaryCurrency:    usr.SalaryCurrency,
 		FavoriteExpenseID: favExpenseID,
 		ActiveWishID:      activeWishID,
+		DisplayCurrency:   displayCurrency,
 	}
 }
