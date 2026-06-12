@@ -2,7 +2,6 @@ import { useState } from 'react';
 import type React from 'react';
 import type { ExpenseCategory, ExpenseKind, Item, ItemKind, RecurringPeriod } from '../../types/api';
 import type { ItemPayload } from '../../api/services';
-// import { importApi } from '../../api/services';
 import {
     categoryLabel,
     ONE_TIME_CATEGORIES,
@@ -11,14 +10,15 @@ import {
 } from '../../utils/categories';
 import { formatPriceInput, parsePriceInput } from '../../utils/price';
 
-// ── Списки примеров для подстановки в placeholder ─────────────────────────
+// ── Списки примеров для подстановки в placeholder
 const WISH_PLACEHOLDERS = [
     'велосипед',
-    'iPhone 17',
-    'отпуск в Турции',
-    'курс по Go',
+    'отпуск',
+    'курс по Golang',
     'диван',
     'PlayStation 6',
+    'смартфон',
+    'автомобиль',
 ];
 
 const EXPENSE_PLACEHOLDERS = [
@@ -28,6 +28,7 @@ const EXPENSE_PLACEHOLDERS = [
     'ужин в ресторане',
     'стрижка',
     'интернет',
+    'бургер',
 ];
 
 function randomPlaceholder(list: string[]): string {
@@ -43,15 +44,6 @@ interface ItemModalProps {
     onClose: () => void;
     onSubmit: (payload: ItemPayload) => void;
 }
-
-// function looksLikeUrl(s: string): boolean {
-//     try {
-//         const u = new URL(s.trim());
-//         return u.protocol === 'http:' || u.protocol === 'https:';
-//     } catch {
-//         return false;
-//     }
-// }
 
 export function ItemModal({
                               kind,
@@ -69,15 +61,9 @@ export function ItemModal({
         : `Добавить ${isExpense ? 'трату' : 'цель'}`;
 
     // Controlled — могут быть заполнены импортером
-    const [titleText,        setTitleText]        = useState(item?.title ?? '');
-    const [priceText,        setPriceText]        = useState(() => formatPriceInput(item?.price));
+    const [titleText, setTitleText] = useState(item?.title ?? '');
+    const [priceText, setPriceText] = useState(() => formatPriceInput(item?.price));
     const [selectedCurrency, setSelectedCurrency] = useState(item?.currency ?? defaultCurrency);
-
-    // URL-импорт
-    // const [urlText,      setUrlText]      = useState('');
-    // const [importing,    setImporting]    = useState(false);
-    // const [importError,  setImportError]  = useState('');
-    // const [importDone,   setImportDone]   = useState(false);
 
     // Expense-only
     const [expenseKind, setExpenseKind] = useState<ExpenseKind>(() =>
@@ -106,53 +92,16 @@ export function ItemModal({
         setCategory('');
     };
 
-    // doImport принимает URL явно — не зависит от состояния urlText,
-    // что важно при вызове из onPaste (state ещё не обновился)
-    // const doImport = async (url: string) => {
-    //     setImporting(true);
-    //     setImportError('');
-    //     setImportDone(false);
-    //     try {
-    //         const product = await importApi.importProduct(url);
-    //         setTitleText(product.title);
-    //         if (product.price > 0) setPriceText(formatPriceInput(product.price));
-    //         if (product.currency) setSelectedCurrency(product.currency);
-    //         setImportDone(true);
-    //     } catch (err) {
-    //         setImportError(err instanceof Error ? err.message : 'Не удалось загрузить данные');
-    //     } finally {
-    //         setImporting(false);
-    //     }
-    // };
-
-    // const handleImportClick = () => {
-    //     const url = urlText.trim();
-    //     if (!looksLikeUrl(url)) {
-    //         setImportError('Введите корректную ссылку (https://...)');
-    //         return;
-    //     }
-    //     void doImport(url);
-    // };
-
-    // Авто-парсинг при вставке URL в поле
-    // const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    //     const pasted = e.clipboardData.getData('text').trim();
-    //     if (looksLikeUrl(pasted)) {
-    //         setImportError('');
-    //         void doImport(pasted);
-    //     }
-    // };
-
     const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         const payload: ItemPayload = {
-            title:    titleText.trim(),
-            price:    parsePriceInput(priceText),
+            title: titleText.trim(),
+            price: parsePriceInput(priceText),
             currency: selectedCurrency,
         };
         if (isExpense) {
             payload.expense_kind = expenseKind;
-            payload.category     = category;
+            payload.category = category;
             if (expenseKind === 'recurring') {
                 payload.period = period;
                 if (period === 'every_n_days') {
@@ -178,44 +127,6 @@ export function ItemModal({
                 </div>
 
                 <form className="auth-form item-modal-form" onSubmit={handleSubmit}>
-
-                    {/* ── URL-импорт ──────────────────────────────────────── */}
-                    {/*<div className="import-row">*/}
-                    {/*    <label className="import-label-block">*/}
-                    {/*        <span className="f-label">*/}
-                    {/*            Ссылка на товар&nbsp;*/}
-                    {/*            <span className="f-label-hint">Ozon · Wildberries</span>*/}
-                    {/*        </span>*/}
-                    {/*        <div className="import-input-row">*/}
-                    {/*            <input*/}
-                    {/*                className="f-input"*/}
-                    {/*                type="url"*/}
-                    {/*                placeholder="Вставьте ссылку — данные заполнятся автоматически"*/}
-                    {/*                value={urlText}*/}
-                    {/*                onChange={(e) => {*/}
-                    {/*                    setUrlText(e.target.value);*/}
-                    {/*                    setImportError('');*/}
-                    {/*                    setImportDone(false);*/}
-                    {/*                }}*/}
-                    {/*                onPaste={handlePaste}*/}
-                    {/*                disabled={importing}*/}
-                    {/*                autoComplete="off"*/}
-                    {/*            />*/}
-                    {/*            <button*/}
-                    {/*                type="button"*/}
-                    {/*                className={`import-fetch-btn${importDone ? ' import-fetch-btn--done' : ''}`}*/}
-                    {/*                onClick={handleImportClick}*/}
-                    {/*                disabled={!urlText.trim() || importing}*/}
-                    {/*                aria-label="Загрузить данные по ссылке"*/}
-                    {/*                title="Загрузить"*/}
-                    {/*            >*/}
-                    {/*                {importing ? <span className="spin" /> : importDone ? '✓' : '↓'}*/}
-                    {/*            </button>*/}
-                    {/*        </div>*/}
-                    {/*    </label>*/}
-                    {/*    {importError && <p className="import-error">{importError}</p>}*/}
-                    {/*</div>*/}
-
                     {/* ── Название ────────────────────────────────────────── */}
                     <label>
                         <span className="f-label">Название</span>

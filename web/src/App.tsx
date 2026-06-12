@@ -38,6 +38,18 @@ export function App() {
     const [defaultCurrency, setDefaultCurrency] = useState(() => storage.getDefaultCurrency());
     const [shuffle, setShuffle] = useState<ShuffleState>({ wish: null, equivalent: null });
 
+    // ── Sorted currencies (USD, EUR, RUB first, then alphabetical) ────────────
+    const priorityCurrencies = ['USD', 'EUR', 'RUB'];
+    const sortedCurrencies = useMemo(() => {
+        const currencies = items.currencies ?? [];
+        const priority = currencies.filter(c => priorityCurrencies.includes(c));
+        const others = currencies.filter(c => !priorityCurrencies.includes(c));
+        // Сортируем приоритетные в порядке priorityCurrencies, остальные – по алфавиту
+        priority.sort((a, b) => priorityCurrencies.indexOf(a) - priorityCurrencies.indexOf(b));
+        others.sort((a, b) => a.localeCompare(b));
+        return [...priority, ...others];
+    }, [items.currencies]);
+
     // ── Session expiry ────────────────────────────────────────────────────────
     useEffect(() => {
         apiClient.setSessionExpiredHandler(() => {
@@ -322,12 +334,10 @@ export function App() {
             {screen === 'settings' && (
                 <SettingsScreen
                     session={session}
-                    currencies={items.currencies}
+                    currencies={sortedCurrencies}
                     defaultCurrency={defaultCurrency}
                     onBack={() => {
                         setScreen('home');
-                        // Refresh data so the home screen immediately reflects
-                        // the new display currency (if it was changed).
                         void items.refresh(session);
                     }}
                     onLogout={() => void handleLogout()}
@@ -344,7 +354,7 @@ export function App() {
                 <ItemModal
                     kind={modal.kind}
                     item={modal.item}
-                    currencies={items.currencies}
+                    currencies={sortedCurrencies}
                     defaultCurrency={defaultCurrency}
                     pending={pendingModal}
                     onClose={() => setModal(null)}

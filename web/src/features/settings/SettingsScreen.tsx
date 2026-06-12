@@ -42,10 +42,7 @@ export function SettingsScreen({
                 setProfile(p);
                 setSalaryText(formatPriceInput(p.salary > 0 ? p.salary : ''));
             })
-            .catch(() => {
-                // Silent: форма продолжит работать с пустыми значениями по умолчанию,
-                // а имя пользователя доступно из сессии.
-            })
+            .catch(() => {})
             .finally(() => {
                 if (!cancelled) setLoadingProfile(false);
             });
@@ -92,8 +89,6 @@ export function SettingsScreen({
                         : prev,
                 );
             }
-            // Sync both currency preferences to localStorage so the next refresh
-            // and any fetchTab calls pick up the new values immediately.
             onDefaultCurrencyChange(currency);
             storage.setDisplayCurrency(displayCurrencyValue);
 
@@ -156,9 +151,7 @@ export function SettingsScreen({
                                 defaultValue={profile?.salary_currency ?? 'RUB'}
                             >
                                 {currencies.map((c) => (
-                                    <option key={c} value={c}>
-                                        {c}
-                                    </option>
+                                    <option key={c} value={c}>{c}</option>
                                 ))}
                             </select>
                         </label>
@@ -175,9 +168,7 @@ export function SettingsScreen({
                             defaultValue={defaultCurrency}
                         >
                             {currencies.map((c) => (
-                                <option key={c} value={c}>
-                                    {c}
-                                </option>
+                                <option key={c} value={c}>{c}</option>
                             ))}
                         </select>
                     </label>
@@ -190,9 +181,7 @@ export function SettingsScreen({
                             defaultValue={profile?.display_currency ?? 'RUB'}
                         >
                             {currencies.map((c) => (
-                                <option key={c} value={c}>
-                                    {c}
-                                </option>
+                                <option key={c} value={c}>{c}</option>
                             ))}
                         </select>
                     </label>
