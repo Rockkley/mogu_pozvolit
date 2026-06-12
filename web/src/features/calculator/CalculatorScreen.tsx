@@ -1,14 +1,14 @@
-import {useEffect, useState} from 'react';
-import type {CalculateResult, Equivalent, ExpenseSummary, ExpenseTab} from '../../types/api';
-import {categoryEmoji, periodLabel} from '../../utils/categories';
-import {formatMoney} from '../../utils/format';
+import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
+import type { CalculateResult, Equivalent, ExpenseCategory, ExpenseTab } from '../../types/api';
+import { categoryEmoji, categoryLabel, periodLabel } from '../../utils/categories';
+import { formatMoney } from '../../utils/format';
 
 interface CalculatorScreenProps {
     onFetchTab: (tab: ExpenseTab) => Promise<CalculateResult | null>;
     onBack: () => void;
 }
 
-export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
+export function CalculatorScreen({ onFetchTab, onBack }: CalculatorScreenProps) {
     const [activeTab, setActiveTab] = useState<ExpenseTab>('all');
     const [data, setData] = useState<CalculateResult | null>(null);
     const [loading, setLoading] = useState(true);
@@ -16,44 +16,132 @@ export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
     const [direction, setDirection] = useState<'left' | 'right'>('right');
     const [updating, setUpdating] = useState(false);
+    const [categoryFilter, setCategoryFilter] = useState<string>('');
+    const [selectedEquivKey, setSelectedEquivKey] = useState<string | null>(null);
+    const [excludedKeys, setExcludedKeys] = useState<Set<string>>(new Set());
+
+    const resetFilters = useCallback(() => {
+        setCategoryFilter('');
+        setSelectedEquivKey(null);
+        setExcludedKeys(new Set());
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
-
         void onFetchTab(activeTab).then((result) => {
             if (cancelled) return;
             setData(result);
             setLoading(false);
         });
-
-        return () => {
-            cancelled = true;
-        };
+        return () => { cancelled = true; };
     }, [activeTab, onFetchTab]);
 
     const handleTabClick = (tab: ExpenseTab) => {
         if (tab === activeTab) return;
         setLoading(true);
         setIndex(0);
+        resetFilters();
         setActiveTab(tab);
     };
 
-    // ── Wish data ─────────────────────────────────────────────────────────
     const wishes = data?.wishes ?? [];
     const safeIndex = wishes.length ? Math.min(Math.max(index, 0), wishes.length - 1) : 0;
     const current = wishes[safeIndex];
-    const allEquivs = current?.equivalents.filter((e) => e.count > 0) ?? [];
-    const best = allEquivs.find((e) => e.is_best) ?? allEquivs[0];
+    const allEquivs = current?.equivalents.filter(e => e.count > 0) ?? [];
 
-    const sortedEquivs = [...allEquivs].sort((a, b) =>
-        sortOrder === 'asc' ? a.count - b.count : b.count - a.count,
+    const equivKey = (e: Equivalent) => `${e.expense_title}-${e.expense_created_at}`;
+
+    const visibleEquivs = useMemo(() => {
+        if (!categoryFilter) return allEquivs;
+        return allEquivs.filter(e => e.category === categoryFilter);
+    }, [allEquivs, categoryFilter]);
+
+    const activeEquivs = useMemo(
+        () => allEquivs.filter(e => !excludedKeys.has(equivKey(e))),
+        [allEquivs, excludedKeys]
+    );
+    const activeVisible = useMemo(
+        () => visibleEquivs.filter(e => !excludedKeys.has(equivKey(e))),
+        [visibleEquivs, excludedKeys]
     );
 
-    // ── Wish switching with slide animation ───────────────────────────────
+    // Лучший эквивалент (выбранный или первый активный)
+    const best = useMemo(() => {
+        if (selectedEquivKey) {
+            const selected = activeEquivs.find(e => equivKey(e) === selectedEquivKey);
+            if (selected) return selected;
+        }
+        return activeVisible.find(e => e.is_best) ?? activeVisible[0];
+    }, [activeVisible, activeEquivs, selectedEquivKey]);
+
+    // Автоматически выделяем лучший эквивалент при старте или смене цели/вкладки
+    useEffect(() => {
+        if (best && !selectedEquivKey) {
+            setSelectedEquivKey(equivKey(best));
+        }
+    }, [best, selectedEquivKey]);
+
+    // Если выбранная трата исключена — сбрасываем выбор
+    useEffect(() => {
+        if (selectedEquivKey && excludedKeys.has(selectedEquivKey)) {
+            setSelectedEquivKey(null);
+        }
+    }, [selectedEquivKey, excludedKeys]);
+
+    const sortedEquivs = useMemo(() => {
+        const arr = [...visibleEquivs];
+        arr.sort((a, b) => (sortOrder === 'asc' ? a.count - b.count : b.count - a.count));
+        return arr;
+    }, [visibleEquivs, sortOrder]);
+
+    const availableCategories = useMemo(() => {
+        const cats = new Set<ExpenseCategory>();
+        allEquivs.forEach(e => cats.add(e.category));
+        return Array.from(cats).sort();
+    }, [allEquivs]);
+
+    const categoryTotals = useMemo(() => {
+        let oneTimeTotal = 0;
+        let monthlyTotal = 0;
+        for (const eq of activeVisible) {
+            if (eq.expense_kind === 'recurring') {
+                const price = eq.expense_price_base;
+                if (eq.period === 'monthly') monthlyTotal += price;
+                else if (eq.period === 'weekly') monthlyTotal += price * 4.33;
+                else if (eq.period === 'every_n_days' && eq.period_days && eq.period_days > 0)
+                    monthlyTotal += (price / eq.period_days) * 30.44;
+            } else {
+                oneTimeTotal += eq.expense_price_base;
+            }
+        }
+        return { oneTimeTotal, monthlyTotal };
+    }, [activeVisible]);
+
+    const effectiveSummary = useMemo(() => {
+        let oneTimeTotal = 0;
+        let monthlyTotal = 0;
+        let weeklyTotal = 0;
+        for (const eq of activeEquivs) {
+            if (eq.expense_kind === 'recurring') {
+                const price = eq.expense_price_base;
+                if (eq.period === 'monthly') monthlyTotal += price;
+                else if (eq.period === 'weekly') {
+                    weeklyTotal += price;
+                    monthlyTotal += price * 4.33;
+                } else if (eq.period === 'every_n_days' && eq.period_days && eq.period_days > 0)
+                    monthlyTotal += (price / eq.period_days) * 30.44;
+            } else {
+                oneTimeTotal += eq.expense_price_base;
+            }
+        }
+        return { oneTimeTotal, monthlyTotal, weeklyTotal };
+    }, [activeEquivs]);
+
     const changeWish = (newIndex: number) => {
         if (newIndex === safeIndex || updating) return;
         setDirection(newIndex > safeIndex ? 'right' : 'left');
         setUpdating(true);
+        resetFilters();
         requestAnimationFrame(() => {
             setIndex(newIndex);
             requestAnimationFrame(() => {
@@ -62,7 +150,6 @@ export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
         });
     };
 
-    // ── Empty state text by tab ───────────────────────────────────────────
     const emptyText =
         activeTab === 'one_time'
             ? 'Нет разовых трат. Добавьте их в разделе «Траты».'
@@ -70,10 +157,27 @@ export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
                 ? 'Нет регулярных трат. Добавьте их в разделе «Траты».'
                 : 'Добавьте хотя бы одну цель и одну трату, чтобы увидеть расчёт.';
 
-    // ── Rates date for footer ─────────────────────────────────────────────
-    const ratesDate = data?.rates_updated_at
-        ? formatRateUpdateDate(data.rates_updated_at)
-        : undefined;
+    const ratesDate = data?.rates_updated_at ? formatRateUpdateDate(data.rates_updated_at) : undefined;
+
+    // Выбор траты – теперь нельзя снять выделение, можно только сменить
+    const handleSelectEquiv = useCallback((key: string) => {
+        setSelectedEquivKey(key);
+    }, []);
+
+    const handleToggleExclude = useCallback((key: string) => {
+        setExcludedKeys(prev => {
+            const next = new Set(prev);
+            if (next.has(key)) {
+                next.delete(key);
+            } else {
+                next.add(key);
+                if (selectedEquivKey === key) {
+                    setSelectedEquivKey(null);
+                }
+            }
+            return next;
+        });
+    }, [selectedEquivKey]);
 
     return (
         <main className="screen calc-screen">
@@ -83,9 +187,8 @@ export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
                 <button className="dot dot-back" type="button" aria-label="Назад" onClick={onBack} />
             </header>
 
-            {/* ── Tabs ── */}
             <div className="calc-tabs" role="tablist" aria-label="Фильтр трат">
-                {(['all', 'one_time', 'recurring'] as ExpenseTab[]).map((tab) => (
+                {(['all', 'one_time', 'recurring'] as ExpenseTab[]).map(tab => (
                     <button
                         key={tab}
                         role="tab"
@@ -99,7 +202,6 @@ export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
                 ))}
             </div>
 
-            {/* ── Content ── */}
             {loading ? (
                 <div className="calc-loading">Считаю…</div>
             ) : !current ? (
@@ -109,14 +211,10 @@ export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
                 </div>
             ) : (
                 <div className="calc-content">
-                    {/* Wish name navigation */}
                     <section className="calc-wish-nav" aria-label="Переключение целей">
                         <div className="calc-wish-names">
                             {wishes.map((wish, i) => (
-                                <span
-                                    className="calc-wish-entry"
-                                    key={`${wish.wish_title}-${wish.wish_created_at}`}
-                                >
+                                <span className="calc-wish-entry" key={`${wish.wish_title}-${wish.wish_created_at}`}>
                                     <button
                                         className={i === safeIndex ? 'calc-wish-current' : 'calc-wish-dimmed'}
                                         type="button"
@@ -125,15 +223,12 @@ export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
                                     >
                                         {wish.wish_title}
                                     </button>
-                                    {i < wishes.length - 1 && (
-                                        <span className="calc-slash"> / </span>
-                                    )}
+                                    {i < wishes.length - 1 && <span className="calc-slash"> / </span>}
                                 </span>
                             ))}
                         </div>
                     </section>
 
-                    {/* Arrow navigation */}
                     <section className="calc-or-block">
                         <div className="calc-arrows">
                             <button
@@ -154,7 +249,6 @@ export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
                         </div>
                     </section>
 
-                    {/* Best result */}
                     <section
                         className={`calc-result-block${updating ? ' updating' : ''} ${direction}`}
                         aria-live="polite"
@@ -162,37 +256,48 @@ export function CalculatorScreen({onFetchTab, onBack}: CalculatorScreenProps) {
                         {best ? (
                             <BestEquivalent equivalent={best} />
                         ) : (
-                            <div className="calc-no-expense">Нет данных по тратам</div>
+                            <div className="calc-no-expense">
+                                {categoryFilter ? 'Нет данных по выбранной категории' : 'Нет данных по тратам'}
+                            </div>
                         )}
                     </section>
 
-                    {/* All equivalents */}
                     {sortedEquivs.length > 0 && (
                         <EquivalentList
                             equivalents={sortedEquivs}
                             sortOrder={sortOrder}
-                            onToggleSort={() => setSortOrder((p) => (p === 'asc' ? 'desc' : 'asc'))}
+                            onToggleSort={() => setSortOrder(p => (p === 'asc' ? 'desc' : 'asc'))}
+                            categoryFilter={categoryFilter}
+                            onCategoryChange={setCategoryFilter}
+                            availableCategories={availableCategories}
+                            selectedKey={selectedEquivKey}
+                            onSelect={handleSelectEquiv}
+                            excludedKeys={excludedKeys}
+                            onToggleExclude={handleToggleExclude}
                         />
                     )}
                 </div>
             )}
 
-            {/* ── Summary footer — sticky at bottom ── */}
-            {!loading && data && (
+            {!loading && current && (
                 <SummaryFooter
-                    summary={data.summary}
-                    tab={activeTab}
-                    base={data.base_currency}
+                    oneTimeTotal={categoryFilter ? categoryTotals.oneTimeTotal : effectiveSummary.oneTimeTotal}
+                    monthlyTotal={categoryFilter ? categoryTotals.monthlyTotal : effectiveSummary.monthlyTotal}
+                    weeklyTotal={effectiveSummary.weeklyTotal}
+                    base={data?.base_currency ?? 'RUB'}
                     ratesDate={ratesDate}
+                    label={categoryFilter
+                        ? `${categoryEmoji(categoryFilter as ExpenseCategory)} ${categoryLabel(categoryFilter as ExpenseCategory)}`
+                        : undefined}
+                    tab={activeTab}
                 />
             )}
         </main>
     );
 }
 
-// ── Sub-components ────────────────────────────────────────────────────────────
-
-function BestEquivalent({equivalent}: { equivalent: Equivalent }) {
+// ── BestEquivalent ────────────────────────────────────────────────────────────
+function BestEquivalent({ equivalent }: { equivalent: Equivalent }) {
     const emoji = categoryEmoji(equivalent.category);
     const pLabel = periodLabel(equivalent.period, equivalent.period_days);
     return (
@@ -207,80 +312,267 @@ function BestEquivalent({equivalent}: { equivalent: Equivalent }) {
     );
 }
 
+// ── EquivalentRow (исправлено двойное переключение при долгом нажатии) ────────
+function EquivalentRow({
+                           equivalent,
+                           isSelected,
+                           isExcluded,
+                           onSelect,
+                           onToggleExclude,
+                       }: {
+    equivalent: Equivalent;
+    isSelected: boolean;
+    isExcluded: boolean;
+    onSelect: (key: string) => void;
+    onToggleExclude: (key: string) => void;
+}) {
+    const key = `${equivalent.expense_title}-${equivalent.expense_created_at}`;
+    const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const longPressTriggered = useRef(false);
+
+    const clearTimer = () => {
+        if (longPressTimer.current) {
+            clearTimeout(longPressTimer.current);
+            longPressTimer.current = null;
+        }
+    };
+
+    const handlePointerDown = () => {
+        if (isExcluded) return;
+        longPressTriggered.current = false;
+        longPressTimer.current = setTimeout(() => {
+            longPressTriggered.current = true;
+            onToggleExclude(key);
+        }, 500);
+    };
+
+    const handlePointerUp = () => {
+        clearTimer();
+        if (isExcluded && !longPressTriggered.current) {
+            onToggleExclude(key);
+        } else if (!isExcluded && !longPressTriggered.current) {
+            onSelect(key);
+        }
+        longPressTriggered.current = false;
+    };
+
+    const handlePointerLeaveOrCancel = () => {
+        clearTimer();
+        longPressTriggered.current = false;
+    };
+
+    const pLabel = periodLabel(equivalent.period, equivalent.period_days);
+
+    return (
+        <article
+            className={`calc-equiv-row${isSelected ? ' selected' : ''}${isExcluded ? ' excluded' : ''}`}
+            style={{
+                opacity: isExcluded ? 0.4 : 1,
+                transition: 'opacity 0.15s',
+                cursor: 'pointer',
+                userSelect: 'none',
+                background: isSelected && !isExcluded ? 'var(--paper)' : undefined,
+            }}
+            onPointerDown={handlePointerDown}
+            onPointerUp={handlePointerUp}
+            onPointerLeave={handlePointerLeaveOrCancel}
+            onPointerCancel={handlePointerLeaveOrCancel}
+        >
+            <strong
+                className="calc-equiv-count"
+                style={{ color: isSelected && !isExcluded ? 'var(--orange)' : undefined }}
+            >
+                {equivalent.count.toLocaleString('ru-RU')}
+            </strong>
+            {categoryEmoji(equivalent.category) && (
+                <span className="calc-equiv-cat" aria-hidden>
+                    {categoryEmoji(equivalent.category)}
+                </span>
+            )}
+            <span className="calc-equiv-name">{equivalent.expense_title}</span>
+            {pLabel && (
+                <span className="calc-period-badge calc-period-badge--sm">{pLabel}</span>
+            )}
+            <small className="calc-equiv-price">
+                {formatMoney(equivalent.expense_price, equivalent.expense_currency)}
+            </small>
+        </article>
+    );
+}
+
+// ── EquivalentList ────────────────────────────────────────────────────────────
 function EquivalentList({
                             equivalents,
                             sortOrder,
                             onToggleSort,
+                            categoryFilter,
+                            onCategoryChange,
+                            availableCategories,
+                            selectedKey,
+                            onSelect,
+                            excludedKeys,
+                            onToggleExclude,
                         }: {
     equivalents: Equivalent[];
     sortOrder: 'asc' | 'desc';
     onToggleSort: () => void;
+    categoryFilter: string;
+    onCategoryChange: (category: string) => void;
+    availableCategories: string[];
+    selectedKey: string | null;
+    onSelect: (key: string) => void;
+    excludedKeys: Set<string>;
+    onToggleExclude: (key: string) => void;
 }) {
+    const [filterOpen, setFilterOpen] = useState(false);
+    const showFilter = availableCategories.length > 1;
+
+    const title = categoryFilter
+        ? `${categoryEmoji(categoryFilter as ExpenseCategory)} ${categoryLabel(categoryFilter as ExpenseCategory)}`
+        : 'Все варианты';
+
     return (
         <section className="calc-all" aria-label="Все варианты">
             <div className="calc-all-head">
-                <h2 className="calc-all-title">Все варианты</h2>
-                {equivalents.length > 1 && (
-                    <button
-                        type="button"
-                        className={`calc-sort-btn ${sortOrder}`}
-                        onClick={onToggleSort}
-                        aria-label="Изменить сортировку"
-                    >
-                        {sortOrder === 'asc' ? '↑' : '↓'}
-                    </button>
-                )}
+                <h2 className="calc-all-title">{title}</h2>
+                <div style={{ display: 'flex', gap: 8 }}>
+                    {showFilter && (
+                        <div style={{ position: 'relative' }}>
+                            <button
+                                type="button"
+                                className={`calc-sort-btn ${categoryFilter ? 'active' : ''}`}
+                                onClick={() => setFilterOpen(prev => !prev)}
+                                aria-label="Фильтр по категории"
+                            >
+                                ⚙
+                            </button>
+                            {filterOpen && (
+                                <div
+                                    style={{
+                                        position: 'absolute',
+                                        right: 0,
+                                        top: '100%',
+                                        marginTop: 4,
+                                        background: 'var(--white)',
+                                        border: '1px solid var(--divider)',
+                                        borderRadius: 12,
+                                        boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
+                                        zIndex: 20,
+                                        minWidth: 200,
+                                        padding: '8px 0',
+                                    }}
+                                >
+                                    <button
+                                        onClick={() => { onCategoryChange(''); setFilterOpen(false); }}
+                                        style={{
+                                            display: 'block',
+                                            width: '100%',
+                                            background: categoryFilter === '' ? 'var(--paper)' : 'transparent',
+                                            border: 'none',
+                                            padding: '8px 16px',
+                                            textAlign: 'left',
+                                            fontSize: 14,
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        Все категории
+                                    </button>
+                                    {availableCategories.map(cat => (
+                                        <button
+                                            key={cat}
+                                            onClick={() => { onCategoryChange(cat); setFilterOpen(false); }}
+                                            style={{
+                                                display: 'block',
+                                                width: '100%',
+                                                background: categoryFilter === cat ? 'var(--paper)' : 'transparent',
+                                                border: 'none',
+                                                padding: '8px 16px',
+                                                textAlign: 'left',
+                                                fontSize: 14,
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            {categoryEmoji(cat as ExpenseCategory)} {categoryLabel(cat as ExpenseCategory)}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    )}
+                    {equivalents.length > 1 && (
+                        <button
+                            type="button"
+                            className={`calc-sort-btn ${sortOrder}`}
+                            onClick={onToggleSort}
+                            aria-label="Изменить сортировку"
+                        >
+                            {sortOrder === 'asc' ? '↑' : '↓'}
+                        </button>
+                    )}
+                </div>
             </div>
-            {equivalents.map((e) => {
-                const pLabel = periodLabel(e.period, e.period_days);
-                return (
-                    <article
-                        className="calc-equiv-row"
-                        key={`${e.expense_title}-${e.expense_created_at}`}
-                    >
-                        <strong className={`calc-equiv-count${e.is_best ? ' best' : ''}`}>
-                            {e.count.toLocaleString('ru-RU')}
-                        </strong>
-                        {categoryEmoji(e.category) && (
-                            <span className="calc-equiv-cat" aria-hidden>
-                                {categoryEmoji(e.category)}
-                            </span>
-                        )}
-                        <span className="calc-equiv-name">{e.expense_title}</span>
-                        {pLabel && (
-                            <span className="calc-period-badge calc-period-badge--sm">{pLabel}</span>
-                        )}
-                        <small className="calc-equiv-price">
-                            {formatMoney(e.expense_price, e.expense_currency)}
-                        </small>
-                    </article>
-                );
-            })}
+            {equivalents.map(e => (
+                <EquivalentRow
+                    key={`${e.expense_title}-${e.expense_created_at}`}
+                    equivalent={e}
+                    isSelected={selectedKey === `${e.expense_title}-${e.expense_created_at}`}
+                    isExcluded={excludedKeys.has(`${e.expense_title}-${e.expense_created_at}`)}
+                    onSelect={onSelect}
+                    onToggleExclude={onToggleExclude}
+                />
+            ))}
         </section>
     );
 }
 
+// ── SummaryFooter ─────────────────────────────────────────────────────────────
 function SummaryFooter({
-                           summary,
-                           tab,
+                           oneTimeTotal,
+                           monthlyTotal,
+                           weeklyTotal,
                            base,
                            ratesDate,
+                           label,
+                           tab,
                        }: {
-    summary: ExpenseSummary;
-    tab: ExpenseTab;
+    oneTimeTotal: number;
+    monthlyTotal: number;
+    weeklyTotal: number;
     base: string;
     ratesDate?: string;
+    label?: string;
+    tab: ExpenseTab;
 }) {
     const ratesLine = ratesDate ? (
         <div className="calc-summary-rates">Курсы валют обновлены: {ratesDate}</div>
     ) : null;
+
+    if (label) {
+        return (
+            <footer className="calc-summary">
+                {oneTimeTotal > 0 && (
+                    <div className="calc-summary-row">
+                        <span className="calc-summary-label">{label} (разовые):</span>
+                        <span className="calc-summary-value">{formatMoney(oneTimeTotal, base)}</span>
+                    </div>
+                )}
+                {monthlyTotal > 0 && (
+                    <div className="calc-summary-row">
+                        <span className="calc-summary-label">{label} / мес:</span>
+                        <span className="calc-summary-value">{formatMoney(monthlyTotal, base)}</span>
+                    </div>
+                )}
+                {ratesLine}
+            </footer>
+        );
+    }
 
     if (tab === 'one_time') {
         return (
             <footer className="calc-summary">
                 <div className="calc-summary-row">
                     <span className="calc-summary-label">Итого разовые:</span>
-                    <span className="calc-summary-value">{formatMoney(summary.total_base, base)}</span>
+                    <span className="calc-summary-value">{formatMoney(oneTimeTotal, base)}</span>
                 </div>
                 {ratesLine}
             </footer>
@@ -292,23 +584,17 @@ function SummaryFooter({
             <footer className="calc-summary">
                 <div className="calc-summary-row">
                     <span className="calc-summary-label">В месяц:</span>
-                    <span className="calc-summary-value">
-                        {formatMoney(summary.total_monthly, base)}
-                    </span>
+                    <span className="calc-summary-value">{formatMoney(monthlyTotal, base)}</span>
                 </div>
                 <div className="calc-summary-row">
                     <span className="calc-summary-label">В неделю:</span>
-                    <span className="calc-summary-value">
-                        {formatMoney(summary.total_weekly, base)}
-                    </span>
+                    <span className="calc-summary-value">{formatMoney(weeklyTotal, base)}</span>
                 </div>
                 {ratesLine}
             </footer>
         );
     }
 
-    // Tab "all"
-    const oneTimeTotal = summary.total_base - summary.total_monthly;
     return (
         <footer className="calc-summary">
             <div className="calc-summary-row">
@@ -317,9 +603,7 @@ function SummaryFooter({
             </div>
             <div className="calc-summary-row">
                 <span className="calc-summary-label">Регулярные / мес:</span>
-                <span className="calc-summary-value">
-                    {formatMoney(summary.total_monthly, base)}
-                </span>
+                <span className="calc-summary-value">{formatMoney(monthlyTotal, base)}</span>
             </div>
             {ratesLine}
         </footer>
