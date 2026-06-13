@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import type { CalculateResult, Equivalent, Item, WishEquivalent } from '../../types/api';
 import { formatMoney } from '../../utils/format';
 
-type HomeNavTarget = 'wishes' | 'expenses' | 'calculator' | 'settings';
+type HomeNavTarget = 'wishes' | 'expenses' | 'calculator' | 'settings' | 'audit';
 
 export interface ShuffleState {
     wish: WishEquivalent | null;
@@ -222,7 +222,6 @@ export function HomeScreen({
 
     if (shuffle.equivalent) {
         const preferredTitle = shuffle.equivalent.expense_title;
-        // baseCalcWish.equivalents is always fresh from calcData — no stale issue here.
         displayEquiv = baseCalcWish
             ? findEquiv(baseCalcWish.equivalents, preferredTitle, false)
             : undefined;
@@ -341,6 +340,7 @@ export function HomeScreen({
                             {displayEquiv ? (
                                 <div className="ob-equiv">
                                     <span className="ob-equiv-row">
+
                                         <span className="ob-equiv-main">
                                             <AnimatedNumber target={getCountParts(displayEquiv).numericValue} />
                                         </span>
@@ -398,6 +398,10 @@ export function HomeScreen({
             <button className="nav-row divrow" type="button" onClick={() => onNavigate('expenses')}>
                 <span className="nav-row-label">Добавить траты</span>
                 <span className="dot dot-green" />
+            </button>
+            <button className="nav-row divrow" type="button" onClick={() => onNavigate('audit')}>
+                <span className="nav-row-label">Найти регулярные расходы</span>
+                <span className="dot dot-purple" />
             </button>
 
             {/* ── Primary CTA ────────────────────────────────── */}

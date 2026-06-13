@@ -5,6 +5,7 @@ import type { ItemPayload } from './api/services';
 import { ConfirmModal } from './components/ConfirmModal';
 import { Toast } from './components/Toast';
 import { AuthScreen } from './features/auth/AuthScreen';
+import { AuditScreen } from './features/audit/AuditScreen';
 import { CalculatorContainer } from './features/calculator/CalculatorContainer'
 import { HomeScreen } from './features/items/HomeScreen';
 import { ItemModal } from './features/items/ItemModal';
@@ -13,10 +14,11 @@ import { SettingsScreen } from './features/settings/SettingsScreen';
 import { useAuth } from './hooks/useAuth';
 import { useItems } from './hooks/useItems';
 import { useToast } from './hooks/useToast';
+
 import type { AuthSession, Equivalent, ExpenseTab, Item, ItemKind, WishEquivalent } from './types/api';
 import { storage } from './utils/storage';
 
-type Screen = 'auth' | 'home' | 'wishes' | 'expenses' | 'calculator' | 'settings';
+type Screen = 'auth' | 'home' | 'wishes' | 'expenses' | 'calculator' | 'settings' | 'audit';
 interface ModalState { kind: ItemKind; item?: Item }
 interface PendingDelete { kind: ItemKind; item: Item }
 
@@ -38,13 +40,17 @@ export function App() {
     const [defaultCurrency, setDefaultCurrency] = useState(() => storage.getDefaultCurrency());
     const [shuffle, setShuffle] = useState<ShuffleState>({ wish: null, equivalent: null });
 
+    // Допустим, курсы валют хранятся в items.rates или мы можем их загрузить отдельно.
+    // Для MVP можно использовать заглушку или попытаться взять из calcData.
+    // В идеале нужно добавить состояние rates и загружать через fx-сервис.
+    const [rates, ] = useState<Record<string, number>>({});
+
     // ── Sorted currencies (USD, EUR, RUB first, then alphabetical) ────────────
     const priorityCurrencies = ['USD', 'EUR', 'RUB'];
     const sortedCurrencies = useMemo(() => {
         const currencies = items.currencies ?? [];
         const priority = currencies.filter(c => priorityCurrencies.includes(c));
         const others = currencies.filter(c => !priorityCurrencies.includes(c));
-        // Сортируем приоритетные в порядке priorityCurrencies, остальные – по алфавиту
         priority.sort((a, b) => priorityCurrencies.indexOf(a) - priorityCurrencies.indexOf(b));
         others.sort((a, b) => a.localeCompare(b));
         return [...priority, ...others];
@@ -62,7 +68,11 @@ export function App() {
     // ── Data loading ──────────────────────────────────────────────────────────
     useEffect(() => {
         if (auth.session) {
-            void items.refresh(auth.session);
+            void items.refresh(auth.session).then(() => {
+                // После обновления данных можно попытаться загрузить курсы валют,
+                // если они не приходят автоматически.
+                // Здесь для примера оставляем заглушку.
+            });
         } else {
             items.clearItems();
         }
@@ -259,6 +269,20 @@ export function App() {
         [session, items],
     );
 
+    // ── Сохранение валюты конвертации ───────────────────────────────────────
+    const handleDisplayCurrencyChange = useCallback(
+        (currency: string) => {
+            if (session) {
+                // Обновляем профиль на сервере
+                userApi.update(session.userId, { display_currency: currency }).catch(() => {});
+            }
+            // Также обновляем локальное хранилище, чтобы HomeScreen сразу увидел
+            storage.setDisplayCurrency(currency);
+            // При необходимости можно также обновить items.calcData или перезапросить данные
+        },
+        [session],
+    );
+
     // ── Render ────────────────────────────────────────────────────────────────
     if (!session || screen === 'auth') {
         return (
@@ -324,10 +348,30 @@ export function App() {
                 />
             )}
 
-            { screen === 'calculator' && (
+            {screen === 'calculator' && (
                 <CalculatorContainer
                     onFetchTab={handleFetchTab}
                     onBack={() => setScreen('home')}
+                />
+            )}
+
+            {screen === 'audit' && (
+                <AuditScreen
+                    session={session}
+                    existingExpenses={items.expenses}
+                    defaultCurrency={defaultCurrency}
+                    currencies={sortedCurrencies}
+                    activeFavoriteExpenseId={items.activeFavoriteExpenseId}
+                    onFavoriteExpenseChange={selectExpense}
+                    refreshItems={() => items.refresh(session)}
+                    onBack={() => setScreen('home')}
+                    onGoToExpenses={() => setScreen('expenses')}
+                    onDone={() => setScreen('home')}
+                    onMessage={showMessage}
+                    // Новые пропсы для конвертации валют
+                    displayCurrency={storage.getDisplayCurrency() || defaultCurrency}
+                    rates={rates}                         // пока заглушка, нужно заполнить реальными курсами
+                    onDisplayCurrencyChange={handleDisplayCurrencyChange}
                 />
             )}
 

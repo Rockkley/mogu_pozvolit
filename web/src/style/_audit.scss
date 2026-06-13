@@ -1,0 +1,680 @@
+// ── Shared base ──────────────────────────────────────────────────────────────
+
+.audit-screen {
+  background: var(--white);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// START SCREEN
+// ═════════════════════════════════════════════════════════════════════════════
+
+.audit-start {
+  flex: 1;
+  overflow-y: auto;
+  padding: 32px 28px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  scrollbar-width: none;
+}
+
+.audit-start-icon {
+  font-size: 52px;
+  line-height: 1;
+  text-align: center;
+  user-select: none;
+}
+
+.audit-start-title {
+  margin: 0;
+  font-family: var(--ff-h);
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -.01em;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.audit-start-desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.audit-start-features {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  background: var(--paper);
+  border-radius: 18px;
+}
+
+.audit-start-feature {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.audit-feature-emoji {
+  font-size: 22px;
+  line-height: 1;
+  flex: none;
+  user-select: none;
+}
+
+.audit-start-time {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// PROGRESS BAR
+// ═════════════════════════════════════════════════════════════════════════════
+
+.audit-progress {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 28px;
+  border-bottom: 1.5px solid var(--divider);
+}
+
+.audit-progress-label {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.audit-progress-bar {
+  height: 4px;
+  background: var(--divider);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.audit-progress-fill {
+  height: 100%;
+  background: var(--orange);
+  border-radius: 999px;
+  transition: width .35s cubic-bezier(.4, 0, .2, 1);
+  will-change: width;
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// STEP CONTENT
+// ═════════════════════════════════════════════════════════════════════════════
+
+.audit-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 28px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  scrollbar-width: none;
+}
+
+// ── Step header ───────────────────────────────────────────────────────────────
+
+.audit-step-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.audit-step-emoji {
+  font-size: 38px;
+  line-height: 1;
+  flex: none;
+  user-select: none;
+  margin-top: 2px;
+}
+
+.audit-step-title {
+  margin: 0 0 4px;
+  font-family: var(--ff-h);
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: -.01em;
+  line-height: 1.25;
+}
+
+.audit-step-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+// ── Suggestion chips ──────────────────────────────────────────────────────────
+
+.audit-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audit-chip-group {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+
+  // When open (price row visible), elevate slightly
+  &.is-open {
+    box-shadow: 0 3px 14px rgba(black, .1);
+  }
+}
+
+.audit-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 13px 16px;
+  border: 2px solid var(--divider);
+  border-radius: 12px;
+  background: var(--white);
+  text-align: left;
+  cursor: pointer;
+  transition: background .13s, border-color .13s, color .13s, border-radius .13s;
+
+  .is-open & {
+    border-radius: 12px 12px 0 0;
+    border-color: var(--ink);
+  }
+
+  &:hover:not(.audit-chip--active) {
+    border-color: rgba($orange, .55);
+    background: rgba($orange, .04);
+  }
+
+  &:focus-visible {
+    outline: 2px solid $orange;
+    outline-offset: 2px;
+    border-radius: 12px;
+  }
+
+  &--active {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+    border-radius: 12px 12px 0 0;
+  }
+}
+
+.audit-chip-emoji {
+  font-size: 20px;
+  line-height: 1;
+  flex: none;
+  user-select: none;
+}
+
+.audit-chip-title {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.audit-chip-badge {
+  flex: none;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .03em;
+  color: var(--muted);
+  background: var(--paper);
+  padding: 3px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.audit-chip-check {
+  flex: none;
+  font-size: 14px;
+  font-weight: 900;
+  color: rgba(255, 255, 255, .9);
+  line-height: 1;
+}
+
+// ── Price row (shared between chip-selected and custom items) ─────────────────
+
+.audit-price-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+}
+
+.audit-price-input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  border-bottom: 2px solid var(--divider);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  font-family: var(--ff-b);
+  outline: 0;
+  font-variant-numeric: tabular-nums;
+
+  &:focus { border-bottom-color: $orange; }
+  &::placeholder { color: var(--divider); }
+}
+
+.audit-price-currency {
+  flex: none;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--muted);
+  letter-spacing: .05em;
+}
+
+// ── Custom items ──────────────────────────────────────────────────────────────
+
+.audit-custom-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audit-custom-item {
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba($ink, .08);
+}
+
+.audit-custom-title {
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1.5px solid var(--divider);
+  background: var(--white);
+  font-size: 14px;
+  font-weight: 700;
+  font-family: var(--ff-b);
+  color: var(--ink);
+  outline: 0;
+
+  &::placeholder { color: var(--muted); }
+
+  &:focus {
+    background: rgba($orange, .025);
+    border-bottom-color: $orange;
+  }
+}
+
+.audit-custom-price-row {
+  background: var(--paper);
+  border-top: 0;
+  border-radius: 0;
+}
+
+.audit-custom-remove {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba($red, .1);
+  color: $red;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background .13s;
+
+  &:hover { background: rgba($red, .22); }
+
+  &:focus-visible {
+    outline: 2px solid $red;
+    outline-offset: 2px;
+  }
+}
+
+// ── Add custom button ─────────────────────────────────────────────────────────
+
+.audit-add-custom {
+  appearance: none;
+  background: transparent;
+  border: 2px dashed var(--divider);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  font-family: var(--ff-b);
+  padding: 13px 16px;
+  border-radius: 12px;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color .13s, color .13s, background .13s;
+
+  &:hover {
+    border-color: $orange;
+    color: $orange;
+    background: rgba($orange, .04);
+  }
+
+  &:focus-visible {
+    outline: 2px solid $orange;
+    outline-offset: 2px;
+  }
+}
+
+// ── Running totals ────────────────────────────────────────────────────────────
+
+.audit-totals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+  background: var(--paper);
+  border-radius: 14px;
+  border: 1.5px solid var(--divider);
+}
+
+.audit-total-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  span {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--muted);
+  }
+
+  strong {
+    font-size: 14px;
+    font-weight: 900;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  &--accent strong {
+    color: $orange;
+  }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// NAVIGATION FOOTER
+// ═════════════════════════════════════════════════════════════════════════════
+
+.audit-nav {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 28px 28px;
+  border-top: 1.5px solid var(--divider);
+  background: var(--white);
+}
+
+.audit-next-btn {
+  margin: 0;
+}
+
+.audit-skip-btn {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  font-family: var(--ff-b);
+  padding: 8px;
+  cursor: pointer;
+  text-align: center;
+  transition: color .13s;
+
+  &:hover:not(:disabled) { color: var(--ink); }
+
+  &:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: 2px solid orange;
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// RESULTS SCREEN
+// ═════════════════════════════════════════════════════════════════════════════
+
+.audit-results {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 28px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  scrollbar-width: none;
+}
+
+// ── Hero count ────────────────────────────────────────────────────────────────
+
+.audit-results-hero {
+  text-align: center;
+  padding: 28px 20px;
+  background: var(--paper);
+  border-radius: 20px;
+}
+
+.audit-results-count {
+  font-family: var(--ff-h);
+  font-size: 64px;
+  font-weight: 950;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.audit-results-count-label {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+// ── Section label ─────────────────────────────────────────────────────────────
+
+.audit-results-section-title {
+  margin: 0 0 12px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+// ── Totals block ──────────────────────────────────────────────────────────────
+
+.audit-results-block {
+  display: flex;
+  flex-direction: column;
+}
+
+.audit-results-total-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 18px;
+  background: var(--paper);
+  border-radius: 12px;
+  margin-bottom: 8px;
+
+  &:last-child { margin-bottom: 0; }
+
+  span {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--muted);
+  }
+
+  strong {
+    font-family: var(--ff-h);
+    font-size: 18px;
+    font-weight: 900;
+    color: var(--ink);
+  }
+}
+
+// ── Category breakdown ────────────────────────────────────────────────────────
+
+.audit-results-cat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1.5px solid var(--divider);
+  border-radius: 10px;
+  margin-bottom: 8px;
+
+  &:last-child { margin-bottom: 0; }
+
+  span {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  strong {
+    font-size: 14px;
+    font-weight: 900;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+}
+
+// ── Expense list ──────────────────────────────────────────────────────────────
+
+.audit-results-list {
+  display: flex;
+  flex-direction: column;
+  border: 1.5px solid var(--divider);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.audit-results-expense {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--divider);
+
+  &:last-child { border-bottom: 0; }
+
+  span:first-child {
+    flex: 1;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  span:last-child {
+    flex: none;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+}
+
+// ── Empty state ───────────────────────────────────────────────────────────────
+
+.audit-results-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 28px;
+  text-align: center;
+}
+
+.audit-results-empty-icon {
+  font-size: 52px;
+  line-height: 1;
+  user-select: none;
+}
+
+.audit-results-empty p {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.audit-results-empty-sub {
+  color: var(--muted) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+}
+
+// ── Actions footer ────────────────────────────────────────────────────────────
+
+.audit-results-actions {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 28px 32px;
+  border-top: 1.5px solid var(--divider);
+  background: var(--white);
+}
+.audit-price-currency {
+  appearance: none;
+  background: transparent;
+  border: none;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--muted);
+  letter-spacing: 0.05em;
+  padding: 4px 0;
+  margin: 0;
+  outline: none;
+  cursor: pointer;
+  // выравнивание с input
+  line-height: 1.5;   // или подберите, чтобы совпадало с input
+}

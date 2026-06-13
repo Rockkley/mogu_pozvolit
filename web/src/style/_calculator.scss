@@ -423,3 +423,21 @@
         }
     }
 }
+.calc-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 12px 28px;
+    border-top: 1.5px solid var(--divider);
+    background: var(--white);
+    flex-shrink: 0;
+}
+
+.calc-page-number {
+    font-size: 14px;
+    font-weight: 900;
+    color: var(--muted);
+    min-width: 28px;
+    text-align: center;
+}
