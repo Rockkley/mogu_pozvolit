@@ -346,7 +346,7 @@ export function HomeScreen({
                                     className="ob-category-bg"
                                     aria-hidden="true"
                                     style={{
-                                        backgroundImage: `url(public/categories/${displayEquiv.category}.webp)`,
+                                        backgroundImage: `url(/static/categories/${displayEquiv.category}.webp)`,
                                         backgroundSize: 'cover',
                                         backgroundPosition: 'center',
                                         position: 'absolute',
