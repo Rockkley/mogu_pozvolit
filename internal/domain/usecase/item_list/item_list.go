@@ -516,6 +516,18 @@ func (u *ItemListUsecase) SupportedCurrencies(ctx context.Context, base string) 
 	return u.fx.SupportedCurrencies(ctx, base)
 }
 
+// GetExchangeRates returns the fx rates map for the given base currency.
+// Map form: 1 base = rates[target] units of target (e.g. base=RUB → rates["USD"]=0.011).
+// This is the same map used internally by Calculate and List, exposed for the
+// frontend so it can convert user-entered amounts without a round-trip through the DB.
+func (u *ItemListUsecase) GetExchangeRates(ctx context.Context, base string) (map[string]float64, error) {
+	if base == "" {
+		base = "RUB"
+	}
+	rates, _, err := u.fx.GetRates(ctx, base)
+	return rates, err
+}
+
 // ── Shared helpers ────────────────────────────────────────────────────────────
 
 func (u *ItemListUsecase) requireUser(ctx context.Context, id uuid.UUID) error {

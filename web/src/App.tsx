@@ -40,11 +40,6 @@ export function App() {
     const [defaultCurrency, setDefaultCurrency] = useState(() => storage.getDefaultCurrency());
     const [shuffle, setShuffle] = useState<ShuffleState>({ wish: null, equivalent: null });
 
-    // Допустим, курсы валют хранятся в items.rates или мы можем их загрузить отдельно.
-    // Для MVP можно использовать заглушку или попытаться взять из calcData.
-    // В идеале нужно добавить состояние rates и загружать через fx-сервис.
-    const [rates, ] = useState<Record<string, number>>({});
-
     // ── Sorted currencies (USD, EUR, RUB first, then alphabetical) ────────────
     const priorityCurrencies = ['USD', 'EUR', 'RUB'];
     const sortedCurrencies = useMemo(() => {
@@ -68,11 +63,7 @@ export function App() {
     // ── Data loading ──────────────────────────────────────────────────────────
     useEffect(() => {
         if (auth.session) {
-            void items.refresh(auth.session).then(() => {
-                // После обновления данных можно попытаться загрузить курсы валют,
-                // если они не приходят автоматически.
-                // Здесь для примера оставляем заглушку.
-            });
+            void items.refresh(auth.session);
         } else {
             items.clearItems();
         }
@@ -269,16 +260,14 @@ export function App() {
         [session, items],
     );
 
-    // ── Сохранение валюты конвертации ───────────────────────────────────────
+    // ── Сохранение валюты конвертации (display_currency) ─────────────────────
+    // Вызывается из AuditScreen при завершении аудита.
     const handleDisplayCurrencyChange = useCallback(
         (currency: string) => {
-            if (session) {
-                // Обновляем профиль на сервере
-                userApi.update(session.userId, { display_currency: currency }).catch(() => {});
-            }
-            // Также обновляем локальное хранилище, чтобы HomeScreen сразу увидел
             storage.setDisplayCurrency(currency);
-            // При необходимости можно также обновить items.calcData или перезапросить данные
+            if (session) {
+                void userApi.update(session.userId, { display_currency: currency }).catch(() => {});
+            }
         },
         [session],
     );
@@ -368,9 +357,7 @@ export function App() {
                     onGoToExpenses={() => setScreen('expenses')}
                     onDone={() => setScreen('home')}
                     onMessage={showMessage}
-                    // Новые пропсы для конвертации валют
                     displayCurrency={storage.getDisplayCurrency() || defaultCurrency}
-                    rates={rates}                         // пока заглушка, нужно заполнить реальными курсами
                     onDisplayCurrencyChange={handleDisplayCurrencyChange}
                 />
             )}

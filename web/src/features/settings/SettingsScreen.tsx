@@ -63,7 +63,7 @@ export function SettingsScreen({
     const salaryTooLong = salaryText.length > SALARY_MAX_LENGTH;
     const salaryValue = parsePriceInput(salaryText);
     const salaryOutOfRange = salaryValue < SALARY_MIN_VALUE || salaryValue > SALARY_MAX_VALUE;
-    const salaryValid = !salaryTooLong && !salaryOutOfRange && salaryText.trim().length > 0;
+    const salaryValid = !salaryTooLong && !salaryOutOfRange && salaryText.trim().length >= 0;
 
     const handleSalaryChange = (value: string) => {
         const formatted = formatPriceInput(value);

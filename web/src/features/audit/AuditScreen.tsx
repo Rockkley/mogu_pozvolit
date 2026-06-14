@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useMemo } from 'react';
+import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import { TopBar } from '../../components/TopBar';
 import { itemApi, userApi } from '../../api/services';
 import type { AuthSession, ExpenseCategory, Item, RecurringPeriod } from '../../types/api';
@@ -124,8 +124,7 @@ export interface AuditScreenProps {
     existingExpenses: Item[];
     defaultCurrency: string;
     currencies: string[];
-    displayCurrency: string;                // текущая валюта конвертации из профиля
-    rates: Record<string, number>;          // курсы валют (1 базовая = rates[target] единиц target)
+    displayCurrency: string;             // начальное значение валюты конвертации из профиля
     activeFavoriteExpenseId: string;
     onFavoriteExpenseChange: (id: string) => void;
     refreshItems: () => Promise<void>;
@@ -133,7 +132,7 @@ export interface AuditScreenProps {
     onGoToExpenses: () => void;
     onDone: () => void;
     onMessage: (msg: string, tone: 'ok' | 'err') => void;
-    onDisplayCurrencyChange: (currency: string) => void;  // сохраняет валюту конвертации в профиль
+    onDisplayCurrencyChange: (currency: string) => void;
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -188,7 +187,6 @@ export function AuditScreen({
                                 defaultCurrency,
                                 currencies,
                                 displayCurrency,
-                                rates,
                                 activeFavoriteExpenseId,
                                 onFavoriteExpenseChange,
                                 refreshItems,
@@ -199,6 +197,12 @@ export function AuditScreen({
                                 onDisplayCurrencyChange,
                             }: AuditScreenProps) {
     const [conversionCurrency, setConversionCurrency] = useState(displayCurrency);
+
+    // Курсы валют с base=conversionCurrency.
+    // Формат: 1 conversionCurrency = rates[target] единиц target.
+    // Конвертация amount FROM → conversionCurrency: amount / rates[fromCurrency].
+    const [localRates, setLocalRates] = useState<Record<string, number>>({});
+
     const nextKeyRef = useRef(0);
 
     const [phase, setPhase] = useState<Phase>('start');
@@ -209,6 +213,36 @@ export function AuditScreen({
     const [allCreated, setAllCreated] = useState<CreatedItem[]>([]);
     const [submitting, setSubmitting] = useState(false);
 
+    // ── Загрузка курсов при смене валюты конвертации ──────────────────────────
+    // Запрашиваем /currencies?base=conversionCurrency.
+    // Ответ содержит rates[fromCurrency] = сколько единиц fromCurrency стоит 1 conversionCurrency.
+    // Таким образом convert(amount, from) = amount / rates[from] даёт amount в conversionCurrency.
+    useEffect(() => {
+        let cancelled = false;
+        itemApi
+            .currencies(conversionCurrency)
+            .then(resp => {
+                if (!cancelled) setLocalRates(resp.rates ?? {});
+            })
+            .catch(() => {
+                if (!cancelled) setLocalRates({});
+            });
+        return () => { cancelled = true; };
+    }, [conversionCurrency]);
+
+    // ── Конвертация amount из fromCurrency в conversionCurrency ───────────────
+    // rates[fromCurrency] = сколько fromCurrency в 1 conversionCurrency
+    // → amount / rates[fromCurrency] = сколько conversionCurrency в amount fromCurrency
+    const convert = useCallback(
+        (amount: number, fromCurrency: string): number => {
+            if (fromCurrency === conversionCurrency || amount === 0) return amount;
+            const rate = localRates[fromCurrency];
+            if (!rate || rate <= 0) return amount; // курсы ещё не загружены — временный fallback
+            return amount / rate;
+        },
+        [localRates, conversionCurrency],
+    );
+
     // Известные названия (чтобы показывать «уже есть»)
     const knownTitles = useMemo(
         () => new Set([
@@ -216,17 +250,6 @@ export function AuditScreen({
             ...allCreated.map(e => norm(e.title)),
         ]),
         [existingExpenses, allCreated],
-    );
-
-    // Конвертация суммы в валюту конвертации
-    const convert = useCallback(
-        (amount: number, fromCurrency: string): number => {
-            if (fromCurrency === conversionCurrency || amount === 0) return amount;
-            const rate = rates[fromCurrency];
-            if (!rate || rate <= 0) return amount; // fallback
-            return amount / rate;   // 1 base = rate * from → 1 from = (1/rate) * base
-        },
-        [rates, conversionCurrency],
     );
 
     // ── State mutators ────────────────────────────────────────────────────────
@@ -385,7 +408,7 @@ export function AuditScreen({
 
             if (isLast) {
                 await refreshItems();
-                // Сохраняем выбранную валюту конвертации в профиль
+                // Сохраняем выбранную валюту конвертации в профиль пользователя (display_currency).
                 onDisplayCurrencyChange(conversionCurrency);
                 setPhase('results');
             } else {
@@ -412,10 +435,10 @@ export function AuditScreen({
     );
     const customItems = currentItems.filter(it => it.isCustom);
 
-    // Выбор валюты конвертации (селектор)
+    // Селектор «Валюта конвертации» — используется в шапке экранов START и STEP
     const conversionSelector = (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="f-label" style={{ margin: 0 }}>Валюта итогов:</span>
+            <span className="f-label" style={{ margin: 0 }}>Валюта конвертации:</span>
             <select
                 className="f-input"
                 value={conversionCurrency}
