@@ -67,6 +67,11 @@ function getExpensePriceLabel(equiv: Equivalent, baseCurrency?: string): string 
     return `${formatted} за 1 шт`;
 }
 
+/** URL изображения категории, работает и в dev (base='/'), и в prod (base='/static/'). */
+function categoryImageUrl(category: string): string {
+    return `${import.meta.env.BASE_URL}categories/${category}.webp`;
+}
+
 /** Компонент плавного счётчика — всегда стартует с 0 */
 function AnimatedNumber({ target }: { target: number }) {
     const [display, setDisplay] = useState(target);
@@ -335,7 +340,6 @@ export function HomeScreen({
                             — или —
                         </button>
 
-                        {/* Нижняя половина – теперь с плавно меняющейся фоновой картинкой */}
                         <div
                             className="ob-bottom"
                             style={!displayEquiv ? { justifyContent: 'center' } : undefined}
@@ -346,7 +350,7 @@ export function HomeScreen({
                                     className="ob-category-bg"
                                     aria-hidden="true"
                                     style={{
-                                        backgroundImage: `url(static/categories/${displayEquiv.category}.webp)`,
+                                        backgroundImage: `url(${categoryImageUrl(displayEquiv.category)})`,
                                         backgroundSize: 'cover',
                                         backgroundPosition: 'center',
                                         position: 'absolute',
