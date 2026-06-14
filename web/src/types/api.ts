@@ -93,6 +93,7 @@ export interface CalculateResult {
 export interface CurrencyResponse {
     base: string;
     currencies: string[];
+    rates: Record<string, number>;
 }
 
 export interface ApiErrorBody {

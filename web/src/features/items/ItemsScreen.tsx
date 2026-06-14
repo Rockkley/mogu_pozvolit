@@ -19,7 +19,7 @@ interface ItemsScreenProps {
     onSelectExpense: (id: string) => void;
 }
 
-const ITEMS_PER_PAGE = 7;
+const ITEMS_PER_PAGE = 6;
 
 export function ItemsScreen({
                                 kind,

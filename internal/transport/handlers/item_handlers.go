@@ -184,6 +184,10 @@ func (h *ItemHandlers) Calculate(w http.ResponseWriter, r *http.Request) {
 	Json(w, http.StatusOK, res)
 }
 
+// Currencies returns the list of supported currency codes for the given base,
+// plus the exchange-rate map (1 base = rates[target] units of target).
+// The rates map lets the frontend convert user-entered amounts locally without
+// a round-trip through the backend (used by the financial audit screen).
 func (h *ItemHandlers) Currencies(w http.ResponseWriter, r *http.Request) {
 	base := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("base")))
 	if base == "" {
@@ -197,7 +201,20 @@ func (h *ItemHandlers) Currencies(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	Json(w, http.StatusOK, map[string]any{"currencies": codes, "base": base})
+	// GetRates is already cached by the fx.Service (singleflight + SQLite store),
+	// so this second call is virtually free — it hits the store, not the network.
+	rates, ratesErr := h.itemUseCase.GetExchangeRates(r.Context(), base)
+	if ratesErr != nil {
+		// Rates are best-effort: return empty map rather than failing the whole request.
+		h.log.Warn("currencies: could not load rates", "base", base, "err", ratesErr)
+		rates = map[string]float64{}
+	}
+
+	Json(w, http.StatusOK, map[string]any{
+		"currencies": codes,
+		"base":       base,
+		"rates":      rates,
+	})
 }
 
 func (h *ItemHandlers) ImportWish(w http.ResponseWriter, r *http.Request) {

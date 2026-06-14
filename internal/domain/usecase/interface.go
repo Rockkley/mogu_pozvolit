@@ -39,4 +39,8 @@ type ItemListService interface {
 	// CalculateWithTab filters equivalents by expense tab (all/one_time/recurring).
 	CalculateWithTab(ctx context.Context, userID uuid.UUID, q itemUC.CalculateQuery) (*itemUC.CalculateResult, error)
 	SupportedCurrencies(ctx context.Context, base string) ([]string, error)
+	// GetExchangeRates returns the fx rates map for the given base currency.
+	// Rates have the form: 1 base = rates[target] units of target.
+	// Used by the /currencies endpoint to expose rates to the frontend.
+	GetExchangeRates(ctx context.Context, base string) (map[string]float64, error)
 }

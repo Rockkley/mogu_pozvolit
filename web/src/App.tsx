@@ -5,6 +5,7 @@ import type { ItemPayload } from './api/services';
 import { ConfirmModal } from './components/ConfirmModal';
 import { Toast } from './components/Toast';
 import { AuthScreen } from './features/auth/AuthScreen';
+import { AuditScreen } from './features/audit/AuditScreen';
 import { CalculatorContainer } from './features/calculator/CalculatorContainer'
 import { HomeScreen } from './features/items/HomeScreen';
 import { ItemModal } from './features/items/ItemModal';
@@ -13,10 +14,11 @@ import { SettingsScreen } from './features/settings/SettingsScreen';
 import { useAuth } from './hooks/useAuth';
 import { useItems } from './hooks/useItems';
 import { useToast } from './hooks/useToast';
+
 import type { AuthSession, Equivalent, ExpenseTab, Item, ItemKind, WishEquivalent } from './types/api';
 import { storage } from './utils/storage';
 
-type Screen = 'auth' | 'home' | 'wishes' | 'expenses' | 'calculator' | 'settings';
+type Screen = 'auth' | 'home' | 'wishes' | 'expenses' | 'calculator' | 'settings' | 'audit';
 interface ModalState { kind: ItemKind; item?: Item }
 interface PendingDelete { kind: ItemKind; item: Item }
 
@@ -44,7 +46,6 @@ export function App() {
         const currencies = items.currencies ?? [];
         const priority = currencies.filter(c => priorityCurrencies.includes(c));
         const others = currencies.filter(c => !priorityCurrencies.includes(c));
-        // Сортируем приоритетные в порядке priorityCurrencies, остальные – по алфавиту
         priority.sort((a, b) => priorityCurrencies.indexOf(a) - priorityCurrencies.indexOf(b));
         others.sort((a, b) => a.localeCompare(b));
         return [...priority, ...others];
@@ -259,6 +260,18 @@ export function App() {
         [session, items],
     );
 
+    // ── Сохранение валюты конвертации (display_currency) ─────────────────────
+    // Вызывается из AuditScreen при завершении аудита.
+    const handleDisplayCurrencyChange = useCallback(
+        (currency: string) => {
+            storage.setDisplayCurrency(currency);
+            if (session) {
+                void userApi.update(session.userId, { display_currency: currency }).catch(() => {});
+            }
+        },
+        [session],
+    );
+
     // ── Render ────────────────────────────────────────────────────────────────
     if (!session || screen === 'auth') {
         return (
@@ -324,10 +337,28 @@ export function App() {
                 />
             )}
 
-            { screen === 'calculator' && (
+            {screen === 'calculator' && (
                 <CalculatorContainer
                     onFetchTab={handleFetchTab}
                     onBack={() => setScreen('home')}
+                />
+            )}
+
+            {screen === 'audit' && (
+                <AuditScreen
+                    session={session}
+                    existingExpenses={items.expenses}
+                    defaultCurrency={defaultCurrency}
+                    currencies={sortedCurrencies}
+                    activeFavoriteExpenseId={items.activeFavoriteExpenseId}
+                    onFavoriteExpenseChange={selectExpense}
+                    refreshItems={() => items.refresh(session)}
+                    onBack={() => setScreen('home')}
+                    onGoToExpenses={() => setScreen('expenses')}
+                    onDone={() => setScreen('home')}
+                    onMessage={showMessage}
+                    displayCurrency={storage.getDisplayCurrency() || defaultCurrency}
+                    onDisplayCurrencyChange={handleDisplayCurrencyChange}
                 />
             )}
 
