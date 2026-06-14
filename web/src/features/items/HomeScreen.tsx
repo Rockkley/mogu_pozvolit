@@ -184,11 +184,7 @@ export function HomeScreen({
         return '';
     })();
 
-
-
     // ── Display equivalent ─────────────────────────────────────
-
-
     const findEquiv = (
         targetEquivalents: Equivalent[],
         preferTitle?: string | null,
@@ -248,6 +244,13 @@ export function HomeScreen({
         }
     }
 
+    // ── Плавная смена фона ────────────────────────────────────
+    const [bgKey, setBgKey] = useState(0);
+    useEffect(() => {
+        if (displayEquiv) {
+            setBgKey(k => k + 1);
+        }
+    }, [displayEquiv?.category]);
 
     // ── Условия показа кнопок восстановления ─────────────────
     const wishIsShuffled = !!shuffle.wish;
@@ -332,15 +335,31 @@ export function HomeScreen({
                             — или —
                         </button>
 
-                        {/* Нижняя половина – всегда отображается */}
+                        {/* Нижняя половина – теперь с плавно меняющейся фоновой картинкой */}
                         <div
                             className="ob-bottom"
                             style={!displayEquiv ? { justifyContent: 'center' } : undefined}
                         >
-                            {displayEquiv ? (
-                                <div className="ob-equiv">
-                                    <span className="ob-equiv-row">
+                            {displayEquiv && (
+                                <div
+                                    key={bgKey}
+                                    className="ob-category-bg"
+                                    aria-hidden="true"
+                                    style={{
+                                        backgroundImage: `url(imgs/categories/${displayEquiv.category}.webp)`,
+                                        backgroundSize: 'cover',
+                                        backgroundPosition: 'center',
+                                        position: 'absolute',
+                                        inset: 0,
+                                        zIndex: 0,
+                                        animation: 'bg-fade-in 0.3s ease-in-out',
+                                    }}
+                                />
+                            )}
 
+                            {displayEquiv ? (
+                                <div className="ob-equiv" style={{ position: 'relative', zIndex: 1 }}>
+                                    <span className="ob-equiv-row">
                                         <span className="ob-equiv-main">
                                             <AnimatedNumber target={getCountParts(displayEquiv).numericValue} />
                                         </span>
