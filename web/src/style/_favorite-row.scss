@@ -61,9 +61,17 @@
     font-weight: 800;
     letter-spacing: .05em;
     text-transform: uppercase;
+    flex: none;
 }
 
+// Название любимой траты: занимает свободное место между меткой и ценой,
+// обрезается многоточием, никогда не переносится на новую строку.
 .fav-name {
     font-size: 15px;
     font-weight: 800;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }

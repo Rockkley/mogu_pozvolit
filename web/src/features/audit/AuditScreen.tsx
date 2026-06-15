@@ -56,7 +56,7 @@ const STEPS: AuditStepDef[] = [
         hint: 'Проверьте подписки:',
         suggestions: [
             { id: 'video',  title: 'Видео (YouTube, Кинопоиск…)',  emoji: '🎬', category: 'subscription', period: 'monthly' },
-            { id: 'music',  title: 'Музыка (Яндекс, Spotify…)',    emoji: '🎵', category: 'subscription', period: 'monthly' },
+            { id: 'music',  title: 'Музыка (Spotify, Яндекс…)',    emoji: '🎵', category: 'subscription', period: 'monthly' },
             { id: 'games',  title: 'Игры (PS Plus, Game Pass…)',    emoji: '🎮', category: 'subscription', period: 'monthly' },
             { id: 'edu',    title: 'Обучение (курсы, приложения)',  emoji: '📚', category: 'education',    period: 'monthly' },
             { id: 'ai',     title: 'AI-сервисы (ChatGPT…)',         emoji: '🤖', category: 'subscription', period: 'monthly' },

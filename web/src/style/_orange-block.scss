@@ -144,21 +144,26 @@
                 font-weight: 700;
                 color: #2a1f14;
                 white-space: nowrap;
-
-                // обязательно для работы FitText
                 overflow: hidden;
-                text-overflow: ellipsis;  // на случай, если шрифт уже минимальный
+                text-overflow: ellipsis;
                 max-width: 100%;
                 flex-shrink: 1;
                 min-width: 0;
 
+                // Если название длиннее 20 символов — применяется --sm (20px).
+                // Вмещает ~30 символов в минимальной ширине контейнера (~300px).
+                &--sm { font-size: 20px; }
+
+                // Если длиннее 30 символов (с префиксом "год/лет") — применяется --xs (16px).
+                // Вмещает ~37 символов.
+                &--xs { font-size: 16px; }
             }
 
             &-price {
+                margin-top: 4px;
                 font-size: 12px;
                 font-weight: 700;
                 color: var(--muted);
-                margin-top: 4px;
                 white-space: nowrap;
             }
         }
@@ -212,7 +217,6 @@
 }
 
 // Убираем верхний отступ для экранов, где заголовок цели сидит на рамке
-// Повышаем специфичность, чтобы не использовать !important
 .screen .orange-block {
     margin-top: 0;
 }
@@ -223,5 +227,5 @@
 }
 @keyframes bg-fade-in {
     from { opacity: 0.5; }
-    to   { opacity: 1; }   // значение можно подстроить под желаемую прозрачность
+    to   { opacity: 1; }
 }

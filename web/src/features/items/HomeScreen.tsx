@@ -270,6 +270,16 @@ export function HomeScreen({
         activeFavExpense !== null &&
         shuffle.equivalent.expense_title !== activeFavExpense.title;
 
+    // ── Размер шрифта метки в оранжевом блоке ────────────────
+    // Если название длиннее 20 символов — уменьшаем шрифт, чтобы влезало.
+    // > 20 символов → ob-equiv-main--sm (20px), охватывает до ~30 символов
+    // > 30 символов → ob-equiv-main--xs (16px), охватывает до ~36 символов (с префиксом "год/лет")
+    const equivParts = displayEquiv ? getCountParts(displayEquiv) : null;
+    const equivLabelSizeClass = !equivParts ? ''
+        : equivParts.label.length > 30 ? 'ob-equiv-main--xs'
+            : equivParts.label.length > 20 ? 'ob-equiv-main--sm'
+                : '';
+
     return (
         <main className="screen home-screen">
             {/* ── Header ──────────────────────────────────────── */}
@@ -361,17 +371,17 @@ export function HomeScreen({
                                 />
                             )}
 
-                            {displayEquiv ? (
+                            {displayEquiv && equivParts ? (
                                 <div className="ob-equiv" style={{ position: 'relative', zIndex: 1 }}>
                                     <span className="ob-equiv-row">
-                                        <span className="ob-equiv-main">
-                                            <AnimatedNumber target={getCountParts(displayEquiv).numericValue} />
+                                            <span className="ob-equiv-main">
+                                            <AnimatedNumber target={equivParts.numericValue} />
                                         </span>
                                         <span
-                                            key={displayEquiv ? `${displayEquiv.expense_title}-${displayEquiv.count}` : 'empty'}
-                                            className="ob-equiv-main fade-in-text"
+                                            key={`${displayEquiv.expense_title}-${displayEquiv.count}`}
+                                            className={`ob-equiv-main${equivLabelSizeClass ? ` ${equivLabelSizeClass}` : ''} fade-in-text`}
                                         >
-                                            {' '}{getCountParts(displayEquiv).label}
+                                            {' '}{equivParts.label}
                                         </span>
                                     </span>
                                     <span className="ob-equiv-price">
