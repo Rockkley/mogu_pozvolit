@@ -60,9 +60,9 @@ export const PERIOD_OPTIONS: PeriodOption[] = [
 
 export function periodLabel(period: RecurringPeriod, periodDays?: number): string {
     switch (period) {
-        case 'monthly':       return 'в месяц';
-        case 'weekly':        return 'в неделю';
-        case 'every_n_days':  return periodDays ? `каждые ${periodDays} дн.` : 'по расписанию';
+        case 'monthly':       return ' в месяц';
+        case 'weekly':        return ' в неделю';
+        case 'every_n_days':  return periodDays ? ` каждые ${periodDays} дн.` : 'по расписанию';
         default:              return '';
     }
 }

@@ -48,7 +48,36 @@
     &.active-goal { font-weight: 950; }
 }
 
-.li-date { margin-top: 2px; color: var(--muted); font-size: 12px; }
+// Emoji shown inline before the title on line 1
+.li-cat-emoji {
+    display: inline-block;
+    margin-right: 5px;
+    font-size: 14px;
+    line-height: 1;
+    vertical-align: -1px;
+}
+
+// Row 2: date · category · period badge — all in a flex row with gaps
+.li-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    margin-top: 3px;
+}
+
+.li-date {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+// Category text (no emoji) on line 2
+.li-category-label {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+}
 
 .li-right {
     display: flex;
