@@ -56,7 +56,7 @@ const STEPS: AuditStepDef[] = [
         hint: 'Проверьте подписки:',
         suggestions: [
             { id: 'video',  title: 'Видео (YouTube, Кинопоиск…)',  emoji: '🎬', category: 'subscription', period: 'monthly' },
-            { id: 'music',  title: 'Музыка (Spotify, Яндекс…)',    emoji: '🎵', category: 'subscription', period: 'monthly' },
+            { id: 'music',  title: 'Музыка (Яндекс, Spotify…)',    emoji: '🎵', category: 'subscription', period: 'monthly' },
             { id: 'games',  title: 'Игры (PS Plus, Game Pass…)',    emoji: '🎮', category: 'subscription', period: 'monthly' },
             { id: 'edu',    title: 'Обучение (курсы, приложения)',  emoji: '📚', category: 'education',    period: 'monthly' },
             { id: 'ai',     title: 'AI-сервисы (ChatGPT…)',         emoji: '🤖', category: 'subscription', period: 'monthly' },
@@ -124,7 +124,7 @@ export interface AuditScreenProps {
     existingExpenses: Item[];
     defaultCurrency: string;
     currencies: string[];
-    displayCurrency: string;             // начальное значение валюты конвертации из профиля
+    displayCurrency: string;
     activeFavoriteExpenseId: string;
     onFavoriteExpenseChange: (id: string) => void;
     refreshItems: () => Promise<void>;
@@ -160,7 +160,6 @@ function groupByCategory(items: CreatedItem[], convert: (amount: number, from: s
     return Array.from(map.values()).sort((a, b) => b.total - a.total);
 }
 
-/** Инициализация элементов шага с учётом уже существующих трат */
 function initStep(step: AuditStepDef, existing: Item[], defaultCurrency: string): StepItem[] {
     return step.suggestions.map(s => {
         const existingItem = existing.find(
@@ -197,13 +196,14 @@ export function AuditScreen({
                                 onDisplayCurrencyChange,
                             }: AuditScreenProps) {
     const [conversionCurrency, setConversionCurrency] = useState(displayCurrency);
-
-    // Курсы валют с base=conversionCurrency.
-    // Формат: 1 conversionCurrency = rates[target] единиц target.
-    // Конвертация amount FROM → conversionCurrency: amount / rates[fromCurrency].
     const [localRates, setLocalRates] = useState<Record<string, number>>({});
-
     const nextKeyRef = useRef(0);
+
+    const [localExpenses, setLocalExpenses] = useState<Item[]>(existingExpenses);
+    const localExpensesRef = useRef<Item[]>(existingExpenses);
+
+    const mountSessionRef = useRef(session);
+    const mountDefaultCurrencyRef = useRef(defaultCurrency);
 
     const [phase, setPhase] = useState<Phase>('start');
     const [stepIndex, setStepIndex] = useState(0);
@@ -213,10 +213,7 @@ export function AuditScreen({
     const [allCreated, setAllCreated] = useState<CreatedItem[]>([]);
     const [submitting, setSubmitting] = useState(false);
 
-    // ── Загрузка курсов при смене валюты конвертации ──────────────────────────
-    // Запрашиваем /currencies?base=conversionCurrency.
-    // Ответ содержит rates[fromCurrency] = сколько единиц fromCurrency стоит 1 conversionCurrency.
-    // Таким образом convert(amount, from) = amount / rates[from] даёт amount в conversionCurrency.
+    // ── Загрузка курсов ───────────────────────────────────────────────────────
     useEffect(() => {
         let cancelled = false;
         itemApi
@@ -230,26 +227,39 @@ export function AuditScreen({
         return () => { cancelled = true; };
     }, [conversionCurrency]);
 
-    // ── Конвертация amount из fromCurrency в conversionCurrency ───────────────
-    // rates[fromCurrency] = сколько fromCurrency в 1 conversionCurrency
-    // → amount / rates[fromCurrency] = сколько conversionCurrency в amount fromCurrency
+    // ── Получение свежих расходов при монтировании ─────────────────────────────
+    useEffect(() => {
+        const userId = mountSessionRef.current.userId;
+        const defCurrency = mountDefaultCurrencyRef.current;
+
+        itemApi.list(userId, 'expenses', 'RUB')
+            .then(response => {
+                const fresh = response.items;
+                localExpensesRef.current = fresh;
+                setLocalExpenses(fresh);
+                setStepStates(STEPS.map(step => initStep(step, fresh, defCurrency)));
+            })
+            .catch(() => {});
+    }, []);
+
+    // ── Конвертация ──────────────────────────────────────────────────────────
     const convert = useCallback(
         (amount: number, fromCurrency: string): number => {
             if (fromCurrency === conversionCurrency || amount === 0) return amount;
             const rate = localRates[fromCurrency];
-            if (!rate || rate <= 0) return amount; // курсы ещё не загружены — временный fallback
+            if (!rate || rate <= 0) return amount;
             return amount / rate;
         },
         [localRates, conversionCurrency],
     );
 
-    // Известные названия (чтобы показывать «уже есть»)
+    // ── Известные названия ─────────────────────────────────────────────────────
     const knownTitles = useMemo(
         () => new Set([
-            ...existingExpenses.map(e => norm(e.title)),
+            ...localExpenses.map(e => norm(e.title)),
             ...allCreated.map(e => norm(e.title)),
         ]),
-        [existingExpenses, allCreated],
+        [localExpenses, allCreated],
     );
 
     // ── State mutators ────────────────────────────────────────────────────────
@@ -332,10 +342,23 @@ export function AuditScreen({
         [mutateStep],
     );
 
-    // ── Save single expense (create or update existing) ──────────────────────
+    // ── Сохранение одного расхода ─────────────────────────────────────────────
     const saveExpense = useCallback(
-        async (title: string, price: number, currency: string, category: ExpenseCategory, period: RecurringPeriod) => {
-            const existing = existingExpenses.find(e => norm(e.title) === norm(title));
+        async (
+            title: string,
+            price: number,
+            currency: string,
+            category: ExpenseCategory,
+            period: RecurringPeriod,
+        ): Promise<CreatedItem> => {
+            const existing = localExpensesRef.current.find(
+                e => norm(e.title) === norm(title) && e.expense_kind === 'recurring',
+            );
+
+            if (existing && existing.price === price && existing.currency === currency) {
+                return { id: existing.id, title, price, currency, category };
+            }
+
             if (existing) {
                 await itemApi.remove(session.userId, 'expenses', existing.id);
                 if (existing.id === activeFavoriteExpenseId) {
@@ -343,6 +366,7 @@ export function AuditScreen({
                     onFavoriteExpenseChange('');
                 }
             }
+
             const { id } = await itemApi.add(session.userId, 'expenses', {
                 title,
                 price,
@@ -351,17 +375,40 @@ export function AuditScreen({
                 category,
                 period,
             });
+
             if (existing && existing.id === activeFavoriteExpenseId) {
                 await userApi.update(session.userId, { favorite_expense_id: id });
                 onFavoriteExpenseChange(id);
             }
-            return { id, title, price, currency, category } as CreatedItem;
+
+            if (existing) {
+                localExpensesRef.current = localExpensesRef.current.map(e =>
+                    e.id === existing.id ? { ...e, id, price, currency, category } : e,
+                );
+            } else {
+                localExpensesRef.current = [
+                    ...localExpensesRef.current,
+                    {
+                        id,
+                        title,
+                        price,
+                        currency,
+                        created_at: Math.floor(Date.now() / 1000),
+                        price_base: price,
+                        expense_kind: 'recurring',
+                        category,
+                        period,
+                        period_days: 0,
+                    } as Item,
+                ];
+            }
+
+            return { id, title, price, currency, category };
         },
-        [session.userId, existingExpenses, activeFavoriteExpenseId, onFavoriteExpenseChange],
+        [session.userId, activeFavoriteExpenseId, onFavoriteExpenseChange],
     );
 
-    // ── Step submission ───────────────────────────────────────────────────────
-
+    // ── Переход к следующему шагу / завершение ────────────────────────────────
     const handleNext = useCallback(
         async (skip: boolean) => {
             const isLast = stepIndex === STEPS.length - 1;
@@ -393,13 +440,21 @@ export function AuditScreen({
                         }
                     }
 
-                    setAllCreated(prev => [...prev, ...batch]);
+                    setAllCreated(prev => {
+                        const batchTitles = new Set(batch.map(b => norm(b.title)));
+                        const withoutReplaced = prev.filter(e => !batchTitles.has(norm(e.title)));
+                        return [...withoutReplaced, ...batch];
+                    });
+
                     setSubmitting(false);
 
                     if (batch.length > 0) {
-                        const totalConverted = batch.reduce((sum, e) => sum + convert(e.price, e.currency), 0);
+                        const totalConverted = batch.reduce(
+                            (sum, e) => sum + convert(e.price, e.currency),
+                            0,
+                        );
                         onMessage(
-                            `Добавлено ${batch.length}\u00a0${pluralRaskhod(batch.length)} на ${formatMoney(totalConverted, conversionCurrency)}/мес`,
+                            `Сохранено ${batch.length}\u00a0${pluralRaskhod(batch.length)} на ${formatMoney(totalConverted, conversionCurrency)}/мес`,
                             'ok',
                         );
                     }
@@ -408,7 +463,6 @@ export function AuditScreen({
 
             if (isLast) {
                 await refreshItems();
-                // Сохраняем выбранную валюту конвертации в профиль пользователя (display_currency).
                 onDisplayCurrencyChange(conversionCurrency);
                 setPhase('results');
             } else {
@@ -417,6 +471,11 @@ export function AuditScreen({
         },
         [stepIndex, stepStates, saveExpense, convert, conversionCurrency, onMessage, refreshItems, onDisplayCurrencyChange],
     );
+
+    // ── Переход на предыдущий шаг ─────────────────────────────────────────────
+    const handlePrev = useCallback(() => {
+        setStepIndex(i => i - 1);
+    }, []);
 
     // ── Computed totals ───────────────────────────────────────────────────────
 
@@ -435,15 +494,15 @@ export function AuditScreen({
     );
     const customItems = currentItems.filter(it => it.isCustom);
 
-    // Селектор «Валюта конвертации» — используется в шапке экранов START и STEP
+    // ── Селектор валюты конвертации  ────────────
     const conversionSelector = (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="f-label" style={{ margin: 0 }}>Валюта конвертации:</span>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <span className="f-label" style={{ margin: 0 }}>Валюта конвертации</span>
             <select
                 className="f-input"
                 value={conversionCurrency}
                 onChange={e => setConversionCurrency(e.target.value)}
-                style={{ width: 'auto', flex: 1, padding: '4px 8px', fontSize: 13 }}
+                style={{ width: 'auto', flex: 'none', padding: '4px 8px', fontSize: 13 }}
             >
                 {currencies.map(c => (
                     <option key={c} value={c}>{c}</option>
@@ -748,20 +807,33 @@ export function AuditScreen({
 
             {/* ── Navigation footer ── */}
             <div className="audit-nav">
-                <button
-                    type="button"
-                    className="btn-main audit-next-btn"
-                    onClick={() => void handleNext(false)}
-                    disabled={submitting}
-                >
-                    {submitting ? (
-                        <span className="spin" />
-                    ) : isLast ? (
-                        'Завершить'
-                    ) : (
-                        'Следующий шаг →'
+                <div style={{ display: 'flex', gap: 8 }}>
+                    {stepIndex > 0 && (
+                        <button
+                            type="button"
+                            className="btn-main secondary"
+                            onClick={handlePrev}
+                            disabled={submitting}
+                        >
+                            ← Назад
+                        </button>
                     )}
-                </button>
+                    <button
+                        type="button"
+                        className="btn-main audit-next-btn"
+                        style={{ flex: 1 }}
+                        onClick={() => void handleNext(false)}
+                        disabled={submitting}
+                    >
+                        {submitting ? (
+                            <span className="spin" />
+                        ) : isLast ? (
+                            'Завершить'
+                        ) : (
+                            'Следующий шаг →'
+                        )}
+                    </button>
+                </div>
                 <button
                     type="button"
                     className="audit-skip-btn"

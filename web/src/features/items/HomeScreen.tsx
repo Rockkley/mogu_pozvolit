@@ -276,8 +276,8 @@ export function HomeScreen({
     // > 30 символов → ob-equiv-main--xs (16px), охватывает до ~36 символов (с префиксом "год/лет")
     const equivParts = displayEquiv ? getCountParts(displayEquiv) : null;
     const equivLabelSizeClass = !equivParts ? ''
-        : equivParts.label.length > 30 ? 'ob-equiv-main--xs'
-            : equivParts.label.length > 20 ? 'ob-equiv-main--sm'
+        : equivParts.label.length > 20 ? 'ob-equiv-main--xs'
+            : equivParts.label.length > 10 ? 'ob-equiv-main--sm'
                 : '';
 
     return (
