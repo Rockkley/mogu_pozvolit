@@ -110,22 +110,18 @@
     align-items: center;
     gap: 14px;
 
-    width: 100%;           // тянется на всю ширину
-    margin: 0;             // без внешних отступов
+    width: calc(100% - 32px);
+    margin: 8px 16px 0;
 
     padding: 16px;
 
     background: var(--white);
 
-    border-left: none;
-    border-right: none;
-    border-top: 1px solid #ece8e4;
-    border-bottom: 1px solid #ece8e4;
-
-    border-radius: 0;      // без скруглений, чтобы сливаться с краями
+    border: 1px solid #ece8e4;
+    border-radius: 18px;
 
     cursor: pointer;
-
+    box-shadow: 0 6px 18px 5px rgba(0,0,0,.06);
     transition:
             transform .15s ease,
             box-shadow .15s ease,
@@ -133,14 +129,13 @@
 
     &:hover {
         transform: translateY(-1px);
-        box-shadow: 0 6px 18px rgba(0,0,0,.06);
+        box-shadow: 0 6px 18px 10px rgba(0,0,0,.06);
     }
 
     &:active {
         transform: scale(.98);
     }
 }
-
 
 .action-card__icon {
     width: 48px;
