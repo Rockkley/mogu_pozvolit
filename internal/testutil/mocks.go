@@ -35,6 +35,10 @@ func NewMockUserRepository() *MockUserRepository {
 	}
 }
 
+func (m *MockUserRepository) UpdateLastSeen(ctx context.Context, id uuid.UUID, t time.Time) error {
+	return nil
+}
+
 func (m *MockUserRepository) CreateUser(_ context.Context, user entity.User) error {
 	if m.CreateErr != nil {
 		return m.CreateErr
