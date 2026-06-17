@@ -352,7 +352,7 @@ export function HomeScreen({
                             } as React.CSSProperties}
                             title={canShuffle ? 'Показать другую цель / трату' : 'Нечего перемешивать'}
                         >
-                            — или —
+                            <span className="icon">═</span> или <span className="icon">═</span>
                         </button>
 
                         <div
