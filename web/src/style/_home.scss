@@ -105,3 +105,106 @@
     }
 
 }
+.action-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    width: 100%;           // тянется на всю ширину
+    margin: 0;             // без внешних отступов
+
+    padding: 16px;
+
+    background: var(--white);
+
+    border-left: none;
+    border-right: none;
+    border-top: 1px solid #ece8e4;
+    border-bottom: 1px solid #ece8e4;
+
+    border-radius: 0;      // без скруглений, чтобы сливаться с краями
+
+    cursor: pointer;
+
+    transition:
+            transform .15s ease,
+            box-shadow .15s ease,
+            border-color .15s ease;
+
+    &:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 6px 18px rgba(0,0,0,.06);
+    }
+
+    &:active {
+        transform: scale(.98);
+    }
+}
+
+
+.action-card__icon {
+    width: 48px;
+    height: 48px;
+
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 14px;
+
+    font-size: 22px;
+}
+
+.action-card__icon--orange {
+    background: rgba(255, 106, 0, .12);
+}
+
+.action-card__icon--blue {
+    background: rgba(54, 127, 255, .12);
+}
+
+.action-card__icon--purple {
+    background: rgba(134, 76, 255, .12);
+}
+
+.action-card__content {
+    flex: 1;
+    min-width: 0;
+
+    // Убираем ненужное justify-content, т.к. это не flex-контейнер
+    // justify-content: left; — удалено
+
+    // Выравнивание текста влево
+    text-align: left;
+}
+
+.action-card__title {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text);
+    text-align: left; // Явно указываем выравнивание
+}
+
+.action-card__subtitle {
+    margin-top: 2px;
+
+    font-size: 13px;
+    font-weight: 600;
+
+    color: var(--muted);
+    text-align: left; // Явно указываем выравнивание
+}
+
+.action-card__arrow {
+    color: #b8b2ac;
+
+    font-size: 28px;
+    line-height: 1;
+
+    flex-shrink: 0;
+
+    // Прижимаем стрелку к правому краю
+    margin-left: auto;
+}

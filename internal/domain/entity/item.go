@@ -57,6 +57,15 @@ const (
 	PeriodEveryNDays RecurringPeriod = "every_n_days" // custom interval, see PeriodDays
 )
 
+// ItemSource indicates how an item was created.
+type ItemSource string
+
+const (
+	SourceManual ItemSource = "manual" // added by the user directly
+	SourceAudit  ItemSource = "audit"  // added via the financial audit wizard
+	SourceImport ItemSource = "import" // pre-filled from a marketplace URL
+)
+
 type Item struct {
 	ID        uuid.UUID
 	UserID    uuid.UUID
@@ -71,6 +80,8 @@ type Item struct {
 	Category    ExpenseCategory
 	Period      RecurringPeriod
 	PeriodDays  int // used when Period == PeriodEveryNDays; 0 otherwise
+
+	Source ItemSource
 }
 
 // DaysPerPeriod returns how many days one period cycle covers.
@@ -93,8 +104,10 @@ func (it Item) DaysPerPeriod() int {
 // Returns 0 for one-time items or items with unknown period.
 func (it Item) MonthlyEquivalent() float64 {
 	days := it.DaysPerPeriod()
+
 	if days <= 0 {
 		return 0
 	}
+
 	return it.Price * 30.0 / float64(days)
 }

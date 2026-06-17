@@ -2,6 +2,8 @@ package repository
 
 import (
 	"context"
+	"time"
+
 	"github.com/google/uuid"
 	"mogu_pozvolit/internal/domain/entity"
 )
@@ -17,6 +19,7 @@ type UserRepositoryInterface interface {
 	DeleteUser(ctx context.Context, id uuid.UUID) error
 	UserExists(ctx context.Context, id uuid.UUID) (bool, error)
 	UpdateUser(ctx context.Context, user entity.User) error
+	UpdateLastSeen(ctx context.Context, id uuid.UUID, t time.Time) error
 	GetUserByEmail(ctx context.Context, email string) (entity.User, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (entity.User, error)
 }

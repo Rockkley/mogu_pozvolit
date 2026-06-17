@@ -1,6 +1,9 @@
 package entity
 
-import "github.com/google/uuid"
+import (
+	"github.com/google/uuid"
+	"time"
+)
 
 type User struct {
 	ID                uuid.UUID
@@ -12,4 +15,6 @@ type User struct {
 	FavoriteExpenseID *uuid.UUID
 	ActiveWishID      *uuid.UUID
 	DisplayCurrency   string
+	CreatedAt         time.Time
+	LastSeenAt        time.Time
 }

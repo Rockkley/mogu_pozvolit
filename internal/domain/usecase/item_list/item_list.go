@@ -560,13 +560,7 @@ func normalizeQuery(q ListQuery) ListQuery {
 	return q
 }
 
-func itemLess(
-	aTitle, bTitle string,
-	aPrice, bPrice float64,
-	aDate, bDate time.Time,
-	key SortKey,
-	dir string,
-) bool {
+func itemLess(aTitle, bTitle string, aPrice, bPrice float64, aDate, bDate time.Time, key SortKey, dir string) bool {
 	asc := dir != "desc"
 
 	switch key {

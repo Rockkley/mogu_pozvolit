@@ -24,9 +24,11 @@ func init() {
 // Hash returns a bcrypt hash of plain.
 func Hash(plain string) (string, error) {
 	b, err := bcrypt.GenerateFromPassword([]byte(plain), cost)
+
 	if err != nil {
 		return "", err
 	}
+
 	return string(b), nil
 }
 

@@ -84,7 +84,7 @@ func main() {
 	}
 
 	go func() {
-		if err := fxSvc.RefreshKnownRates(context.Background(), "RUB"); err != nil {
+		if err = fxSvc.RefreshKnownRates(context.Background(), "RUB"); err != nil {
 			log.Warn("initial fx rates refresh", "err", err)
 		}
 
@@ -96,7 +96,7 @@ func main() {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				if err := fxSvc.RefreshKnownRates(context.Background(), "RUB"); err != nil {
+				if err = fxSvc.RefreshKnownRates(context.Background(), "RUB"); err != nil {
 					log.Warn("scheduled fx rates refresh", "err", err)
 				}
 			}

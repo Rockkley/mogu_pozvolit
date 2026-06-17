@@ -293,7 +293,8 @@ export function HomeScreen({
                     type="button"
                     aria-label="Настройки"
                     onClick={() => onNavigate('settings')}
-                >⚙</button>
+                >⚙
+                </button>
             </section>
 
             {/* ── "Цель сейчас" label ────────────────────────── */}
@@ -352,7 +353,7 @@ export function HomeScreen({
 
                         <div
                             className="ob-bottom"
-                            style={!displayEquiv ? { justifyContent: 'center' } : undefined}
+                            style={!displayEquiv ? {justifyContent: 'center'} : undefined}
                         >
                             {displayEquiv && (
                                 <div
@@ -372,10 +373,10 @@ export function HomeScreen({
                             )}
 
                             {displayEquiv && equivParts ? (
-                                <div className="ob-equiv" style={{ position: 'relative', zIndex: 1 }}>
+                                <div className="ob-equiv" style={{position: 'relative', zIndex: 1}}>
                                     <span className="ob-equiv-row">
                                             <span className="ob-equiv-main">
-                                            <AnimatedNumber target={equivParts.numericValue} />
+                                            <AnimatedNumber target={equivParts.numericValue}/>
                                         </span>
                                         <span
                                             key={`${displayEquiv.expense_title}-${displayEquiv.count}`}
@@ -424,17 +425,70 @@ export function HomeScreen({
             )}
 
             {/* ── Navigation rows ────────────────────────────── */}
-            <button className="nav-row divrow" type="button" onClick={() => onNavigate('wishes')}>
-                <span className="nav-row-label">Добавить цели</span>
-                <span className="dot dot-orange" />
+            <button
+                className="action-card"
+                type="button"
+                onClick={() => onNavigate('wishes')}
+            >
+                <div className="action-card__icon action-card__icon--orange">
+                    🎯
+                </div>
+
+                <div className="action-card__content">
+                    <div className="action-card__title">
+                        Добавить цель
+                    </div>
+
+                    <div className="action-card__subtitle">
+                        На что ты хочешь накопить?
+                    </div>
+                </div>
+
+                <div className="action-card__arrow">›</div>
             </button>
-            <button className="nav-row divrow" type="button" onClick={() => onNavigate('expenses')}>
-                <span className="nav-row-label">Добавить траты</span>
-                <span className="dot dot-green" />
+
+            <button
+                className="action-card"
+                type="button"
+                onClick={() => onNavigate('expenses')}
+            >
+                <div className="action-card__icon action-card__icon--blue">
+                    💳
+                </div>
+
+                <div className="action-card__content">
+                    <div className="action-card__title">
+                        Добавить трату
+                    </div>
+
+                    <div className="action-card__subtitle">
+                        Разовую или регулярную
+                    </div>
+                </div>
+
+                <div className="action-card__arrow">›</div>
             </button>
-            <button className="nav-row divrow" type="button" onClick={() => onNavigate('audit')}>
-                <span className="nav-row-label">Найти регулярные расходы</span>
-                <span className="dot dot-purple" />
+
+            <button
+                className="action-card"
+                type="button"
+                onClick={() => onNavigate('audit')}
+            >
+                <div className="action-card__icon action-card__icon--purple">
+                    🔄
+                </div>
+
+                <div className="action-card__content">
+                    <div className="action-card__title">
+                        Найти регулярные расходы
+                    </div>
+
+                    <div className="action-card__subtitle">
+                        Через увлекательный аудит
+                    </div>
+                </div>
+
+                <div className="action-card__arrow">›</div>
             </button>
 
             {/* ── Primary CTA ────────────────────────────────── */}
@@ -444,7 +498,8 @@ export function HomeScreen({
                     type="button"
                     disabled={!wishes.length || !expenses.length}
                     onClick={() => onNavigate('calculator')}
-                >Расчёт</button>
+                >Расчёт
+                </button>
             </div>
         </main>
     );
