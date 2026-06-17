@@ -72,6 +72,13 @@ function categoryImageUrl(category: string): string {
     return `${import.meta.env.BASE_URL}categories/${category}.webp`;
 }
 
+/** Иконки для кнопок действий (data URI, можно заменить на свои файлы) */
+const ICONS = {
+    goal: `${import.meta.env.BASE_URL}icons/goal.webp`,
+    expense: `${import.meta.env.BASE_URL}icons/expense.webp`,
+    audit: `${import.meta.env.BASE_URL}icons/audit.webp`,
+};
+
 /** Компонент плавного счётчика — всегда стартует с 0 */
 function AnimatedNumber({ target }: { target: number }) {
     const [display, setDisplay] = useState(target);
@@ -271,9 +278,6 @@ export function HomeScreen({
         shuffle.equivalent.expense_title !== activeFavExpense.title;
 
     // ── Размер шрифта метки в оранжевом блоке ────────────────
-    // Если название длиннее 20 символов — уменьшаем шрифт, чтобы влезало.
-    // > 20 символов → ob-equiv-main--sm (20px), охватывает до ~30 символов
-    // > 30 символов → ob-equiv-main--xs (16px), охватывает до ~36 символов (с префиксом "год/лет")
     const equivParts = displayEquiv ? getCountParts(displayEquiv) : null;
     const equivLabelSizeClass = !equivParts ? ''
         : equivParts.label.length > 20 ? 'ob-equiv-main--xs'
@@ -431,7 +435,7 @@ export function HomeScreen({
                 onClick={() => onNavigate('wishes')}
             >
                 <div className="action-card__icon action-card__icon--orange">
-                    🎯
+                    <img src={ICONS.goal} alt="" className="action-card__icon-img" />
                 </div>
 
                 <div className="action-card__content">
@@ -453,7 +457,7 @@ export function HomeScreen({
                 onClick={() => onNavigate('expenses')}
             >
                 <div className="action-card__icon action-card__icon--blue">
-                    💳
+                    <img src={ICONS.expense} alt="" className="action-card__icon-img" />
                 </div>
 
                 <div className="action-card__content">
@@ -475,7 +479,7 @@ export function HomeScreen({
                 onClick={() => onNavigate('audit')}
             >
                 <div className="action-card__icon action-card__icon--purple">
-                    🔄
+                    <img src={ICONS.audit} alt="" className="action-card__icon-img" />
                 </div>
 
                 <div className="action-card__content">

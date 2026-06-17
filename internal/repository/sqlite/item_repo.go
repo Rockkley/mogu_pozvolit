@@ -28,8 +28,8 @@ func (r *ItemRepository) AddItem(ctx context.Context, item entity.Item) error {
 	_, err := r.db.ExecContext(ctx,
 		`INSERT INTO items
 		   (id, user_id, title, price, currency, created_at, item_type,
-		    expense_kind, category, period_code, period_days)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		    expense_kind, category, period_code, period_days, source)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		item.ID.String(),
 		item.UserID.String(),
 		item.Title,
@@ -41,6 +41,7 @@ func (r *ItemRepository) AddItem(ctx context.Context, item entity.Item) error {
 		string(item.Category),
 		string(item.Period),
 		periodDays,
+		string(item.Source),
 	)
 
 	if err != nil {
@@ -57,7 +58,7 @@ func (r *ItemRepository) ListItemsByUserAndType(
 ) ([]entity.Item, error) {
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT id, user_id, title, price, currency, created_at, item_type,
-		        expense_kind, category, period_code, period_days
+		        expense_kind, category, period_code, period_days, source
 		 FROM items
 		 WHERE user_id = ? AND item_type = ?`,
 		userID.String(), string(typ),
@@ -82,6 +83,7 @@ func (r *ItemRepository) ListItemsByUserAndType(
 			categoryStr    string
 			periodStr      string
 			periodDaysNull sql.NullInt64
+			sourceStr      string
 		)
 
 		if err = rows.Scan(
@@ -89,6 +91,7 @@ func (r *ItemRepository) ListItemsByUserAndType(
 			&item.Title, &item.Price, &item.Currency,
 			&createdAtUnix, &itemTypeStr,
 			&expenseKindStr, &categoryStr, &periodStr, &periodDaysNull,
+			&sourceStr,
 		); err != nil {
 			return nil, fmt.Errorf("scan item: %w", err)
 		}
@@ -110,6 +113,7 @@ func (r *ItemRepository) ListItemsByUserAndType(
 		item.ExpenseKind = entity.ExpenseKind(expenseKindStr)
 		item.Category = entity.ExpenseCategory(categoryStr)
 		item.Period = entity.RecurringPeriod(periodStr)
+		item.Source = entity.ItemSource(sourceStr)
 		if periodDaysNull.Valid {
 			item.PeriodDays = int(periodDaysNull.Int64)
 		}

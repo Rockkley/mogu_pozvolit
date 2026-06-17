@@ -203,3 +203,10 @@
     // Прижимаем стрелку к правому краю
     margin-left: auto;
 }
+
+.action-card__icon-img {
+    width: 124px;
+    height: 124px;
+    object-fit: contain;
+    display: block;
+}
