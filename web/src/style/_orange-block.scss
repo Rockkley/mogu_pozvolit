@@ -1,42 +1,409 @@
-.ob-or-btn {
-    appearance: none;
+// ═══════════════════════════════════════════════════════════════════════
+// Orange Block
+// ═══════════════════════════════════════════════════════════════════════
+
+.orange-block {
     position: relative;
-    display: block;
-    width: 100%;
-    padding: 2px 0;
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-    font-size: 10px;
-    font-weight: 900;
-    letter-spacing: .18em;
-    text-align: center;
-    user-select: none;
-    transition: color .15s;
-    line-height: 26px;
+    margin: 16px 20px 10px;
+
+    border-radius: 22px;
+    overflow: hidden;
+
+    border: 1.5px solid rgba($orange, 0.22);
+
+    box-shadow:
+            0 0 0 4px rgba($orange, 0.05),
+            0 8px 28px rgba($orange, 0.12),
+            0 2px 6px rgba($ink, 0.06);
+}
+
+.screen .orange-block {
+    margin-top: 16px;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Split Layout
+// ═══════════════════════════════════════════════════════════════════════
+
+.ob-split {
+    position: relative;
+
+    display: flex;
+    min-height: 245px;
+
+    padding-top: 47px;
+
+    background: var(--white);
+
+    border-radius: inherit;
+    overflow: hidden;
 
     &::after {
-        content: '↻';
+        content: '';
         position: absolute;
-        left: 50%;
-        top: 33%;
-        transform: translate(-50%, -50%) rotate(var(--arrow-rotate, 0deg))  scale(var(--arrow-scale, 1));
-        transform-origin: center 55%;
-        font-size: 74px;
-        font-weight: 900;
-        line-height: 1;
-        color: rgba($orange, .12);
-        transition: .3s ease, color .25s;
+        right: 0;
+        top: 0;
+        bottom: 0;
+
+        width: 58%;
+
+        background: linear-gradient(
+                        148deg,
+                        #fff6f0 0%,
+                        #fde1c6 100%
+        );
+
+        clip-path: polygon(
+                        28% 0%,
+                        100% 0%,
+                        100% 100%,
+                        0% 100%
+        );
+
+        z-index: 0;
         pointer-events: none;
     }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Columns
+// ═══════════════════════════════════════════════════════════════════════
+
+.ob-left,
+.ob-right {
+    flex: 1;
+    min-width: 0;
+
+    position: relative;
+    z-index: 1;
+
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.ob-left {
+    padding: 14px 40px 16px 16px;
+}
+
+.ob-right {
+    padding: 14px 14px 16px 40px;
+    background: transparent;
+}
+
+.ob-right > *:not(.ob-bg-layer) {
+    position: relative;
+    z-index: 2;
+}
+// ═══════════════════════════════════════════════════════════════════════
+// Top Header
+// ═══════════════════════════════════════════════════════════════════════
+
+.ob-top-edge {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+
+    height: 40px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    padding: 0 16px;
+
+    z-index: 20;
+
+    background: rgba(255, 255, 255, 0.55);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(10px);
+
+    border-bottom: 1px solid rgba($orange, 0.18);
+
+    pointer-events: none;
+
+
+    &::after {
+        content: '';
+
+        position: absolute;
+        left: 50%;
+        top: -6px;
+
+        width: 1px;
+        height: 18px;
+
+        background: rgba($orange, 0.25);
+
+        transform: translateX(-50%);
+    }
+}
+
+.ob-top-left,
+.ob-top-right {
+    font-size: 10px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: $orange;
+}
+
+.ob-top-left {
+    padding-left: 10px;
+}
+
+.ob-top-right {
+    padding-right: 10px;
+}
+
+.ob-top-edge::after {
+    content: '';
+
+    position: absolute;
+
+    left: 0;
+    right: 0;
+    bottom: -8px;
+
+    height: 1px;
+
+    background: linear-gradient(
+                    90deg,
+                    transparent 0%,
+                    rgba($orange, 0.18) 10%,
+                    rgba($orange, 0.35) 50%,
+                    rgba($orange, 0.18) 90%,
+                    transparent 100%
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Center Button
+// ═══════════════════════════════════════════════════════════════════════
+
+.ob-or-wrap {
+    position: absolute;
+
+    left: 50%;
+    top: 50%;
+
+    transform: translate(-50%, -50%);
+    z-index: 10;
+
+    &::before {
+        content: '';
+
+        position: absolute;
+        left: 50%;
+        top: -90px;
+        bottom: -90px;
+
+        width: 1px;
+
+        background: linear-gradient(
+                        to bottom,
+                        transparent 0%,
+                        rgba($orange, 0.20) 25%,
+                        rgba($orange, 0.20) 75%,
+                        transparent 100%
+        );
+
+        transform: translateX(-50%);
+
+        z-index: -1;
+        pointer-events: none;
+    }
+}
+
+.ob-or-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    gap: 1px;
+
+    width: 58px;
+    height: 58px;
+
+    border-radius: 50%;
+    border: 2px solid rgba($orange, 0.32);
+
+    background: linear-gradient(
+                    150deg,
+                    #ffffff 55%,
+                    #fff8f3 100%
+    );
+
+    box-shadow:
+            0 0 0 5px rgba($orange, 0.07),
+            0 4px 18px rgba($orange, 0.22),
+            inset 0 1px 2px rgba(255, 255, 255, 0.95);
+
+    cursor: pointer;
+
+    transition:
+            box-shadow 0.2s ease,
+            border-color 0.2s ease,
+            transform 0.15s ease;
+
+    &:hover:not(:disabled) {
+        border-color: rgba($orange, 0.60);
+
+        box-shadow:
+                0 0 0 7px rgba($orange, 0.12),
+                0 6px 22px rgba($orange, 0.32),
+                inset 0 1px 2px rgba(255, 255, 255, 0.95);
+
+        transform: scale(1.06);
+    }
+
+    &:active:not(:disabled) {
+        transform: scale(0.92);
+    }
+
+    &:disabled {
+        opacity: 0.38;
+        cursor: not-allowed;
+    }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: 3px;
+    }
+}
+
+.ob-or-icon {
+    font-size: 20px;
+    line-height: 1;
+
+    color: $orange;
+
+    display: inline-block;
+
+    transform:
+            rotate(var(--arrow-rotate, 0deg))
+            scale(var(--arrow-scale, 1));
+
+    transition:
+            transform 0.38s cubic-bezier(
+                            0.34,
+                            1.56,
+                            0.64,
+                            1
+            );
+
+    will-change: transform;
+
+}
+
+.ob-or-label {
+    margin-top: 1px;
+
+    font-size: 8px;
+    font-weight: 900;
+
+    color: $orange;
+
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    line-height: 1;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Chips
+// ═══════════════════════════════════════════════════════════════════════
+
+.ob-chip {
+    display: inline-flex;
+    align-items: center;
+
+    align-self: flex-start;
+    flex-shrink: 0;
+
+    max-width: 100%;
+
+    padding: 3px 9px;
+
+    border-radius: 999px;
+    border: 1.5px solid rgba($orange, 0.28);
+
+    background: rgba($orange, 0.06);
+
+    color: $orange;
+
+    font-size: 8px;
+    font-weight: 900;
+
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Goal
+// ═══════════════════════════════════════════════════════════════════════
+
+.ob-item-emoji {
+    margin: 5px 0 2px;
+
+    font-size: 46px;
+    line-height: 1;
+
+    user-select: none;
+    flex-shrink: 0;
+}
+
+.ob-goal-name-wrap {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+
+    min-width: 0;
+}
+
+.ob-goal-name {
+    flex: 1;
+    min-width: 0;
+
+    font-size: 15px;
+    font-weight: 900;
+    line-height: 1.2;
+
+    color: var(--ink);
+
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ob-pin-btn {
+    appearance: none;
+
+    padding: 0;
+
+    background: none;
+    border: none;
+
+    font-size: 14px;
+    line-height: 1;
+
+    cursor: pointer;
+
+    opacity: 0.78;
+    flex-shrink: 0;
+
+    transition:
+            opacity 0.15s,
+            transform 0.15s;
 
     &:hover {
-        color: $orange;
-
-        &::after {
-            font-size: 76px;
-            color: rgba($orange, .28);
-        }
+        opacity: 1;
+        transform: scale(1.22);
     }
 
     &:focus-visible {
@@ -46,186 +413,403 @@
     }
 }
 
-// Статические «или» и «пусто»
-.ob-or, .ob-empty {
-    padding: 10px 0;
-    color: var(--muted);
-    font-size: 12px;
+.ob-goal-price {
+    font-family: var(--ff-h);
+    font-size: 22px;
     font-weight: 900;
-    letter-spacing: .1em;
-    text-align: center;
-    text-transform: uppercase;
-}
-.ob-empty {
-    letter-spacing: 0;
-    text-transform: none;
-}
+    line-height: 1.1;
 
-// Цены
-.ob-price {
-    font-size: 32px;
-    font-weight: 700;
-}
-.ob-equiv {
-    font-size: 28px;
-    font-weight: 700;
-    text-align: right;
-}
+    color: var(--ink);
 
-// ── Двухцветный оранжевый блок ──
-.orange-block {
-    position: relative;
-    margin: 0 20px 20px !important;
-    padding: 0 !important;
+    white-space: nowrap;
     overflow: hidden;
-    display: grid !important;
-    grid-template-rows: 1fr auto 1fr;
-    min-height: 210px;
-    border: none !important;
-    border-radius: 20px !important;
-    background: transparent !important;
-    @include orange-shadow;
+    text-overflow: ellipsis;
 
-    &::before {
-        content: '';
-        position: absolute;
-        inset: 0;
-        border-radius: 20px;
-        padding: 2.5px;
-        @include orange-border-gradient;
-        -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-        -webkit-mask-composite: xor;
-        mask-composite: exclude;
-        pointer-events: none;
-        z-index: 10;
-    }
-
-    .ob-top {
-        background: linear-gradient(210deg, #ffffff 0%, #ffffff 75%, #FDF2E8 100%);
-        display: flex;
-        align-items: center;
-        padding: 28px 28px 18px;
-        border-radius: 18px 18px 0 0;
-        position: relative;
-        z-index: 1;
-
-        .ob-price {
-            font-size: 34px;
-            line-height: 1.1;
-            width: 100%;
-            text-shadow: 0 1px 0 rgba(255, 255, 255, .9);
-        }
-    }
-
-    .ob-bottom {
-        background: linear-gradient(30deg, #ffffff 0%, #ffffff 35%, #FEF2E8 100%);
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-        padding: 18px 28px 28px;
-        border-radius: 0 0 18px 18px;
-        position: relative;
-        z-index: 1;
-        box-shadow: inset 0 6px 20px rgba($orange, 0.07);
-        container-type: inline-size;
-        container-name: ob-bottom;
-        overflow: hidden;
-
-        .ob-equiv {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-end;
-            text-align: right;
-            width: 100%;
-
-            &-main {
-                font-size: 26px;
-                line-height: 1.2;
-                font-weight: 700;
-                color: #2a1f14;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                max-width: 100%;
-                flex-shrink: 1;
-                min-width: 0;
-
-                // Если название длиннее 20 символов — применяется --sm (20px).
-                // Вмещает ~30 символов в минимальной ширине контейнера (~300px).
-                &--sm { font-size: 20px; }
-
-                // Если длиннее 30 символов (с префиксом "год/лет") — применяется --xs (16px).
-                // Вмещает ~37 символов.
-                &--xs { font-size: 16px; }
-            }
-
-            &-price {
-                margin-top: 4px;
-                font-size: 12px;
-                font-weight: 700;
-                color: var(--muted);
-                white-space: nowrap;
-            }
-        }
-    }
-
-    .ob-or-btn,
-    .ob-or {
-        grid-row: 2;
-        @include orange-center-gradient;
-        border: none !important;
-        border-radius: 0;
-        padding: 2px 0;
-        width: 100%;
-        font-size: 10px;
-        font-weight: 900;
-        letter-spacing: .18em;
-        color: #8b7e74;
-        line-height: 26px;
-        text-transform: uppercase;
-        position: relative;
-        z-index: 2;
-        box-shadow:
-                inset 0 5px 12px rgba($orange, 0.06),
-                inset 0 -5px 12px rgba($orange, 0.05);
-        cursor: pointer;
-
-        &:focus-visible {
-            outline: 2px solid $orange;
-            outline-offset: 2px;
-            border-radius: 4px;
-        }
-    }
-
-    // Пустое состояние
-    &:has(.ob-empty) {
-        display: flex !important;
-        grid-template-rows: unset;
-        min-height: unset;
-    }
-
-    .ob-empty {
-        background: linear-gradient(145deg, #ffffff, #FEF2E8);
-        padding: 36px 28px;
-        text-align: center;
-        width: 100%;
-        border-radius: 18px;
-        position: relative;
-        z-index: 1;
-    }
-
+    letter-spacing: -0.01em;
 }
 
-// Убираем верхний отступ для экранов, где заголовок цели сидит на рамке
-.screen .orange-block {
-    margin-top: 0;
-}
+.ob-price-sublabel {
+    margin-top: -1px;
 
-.add-spending {
-    font-size: 15px;
+    font-size: 10px;
     font-weight: 700;
+
+    color: var(--muted);
 }
+
+// ═══════════════════════════════════════════════════════════════════════
+// Equivalent
+// ═══════════════════════════════════════════════════════════════════════
+
+.ob-equiv-count {
+    font-family: var(--ff-h);
+    font-size: 34px;
+    font-weight: 950;
+    line-height: 1;
+
+    color: var(--ink);
+
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    letter-spacing: -0.02em;
+}
+
+.ob-equiv-label {
+    max-width: 100%;
+
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1.25;
+
+    color: var(--ink);
+
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ob-equiv-price {
+    margin-top: -2px;
+
+    font-size: 10px;
+    font-weight: 700;
+
+    color: var(--muted);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Variants
+// ═══════════════════════════════════════════════════════════════════════
+
+.ob-variants-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+
+    align-self: flex-start;
+
+    margin-top: 5px;
+    padding: 4px 10px;
+
+    border-radius: 999px;
+    border: 1.5px solid rgba($orange, 0.30);
+
+    background: rgba($orange, 0.07);
+
+    color: $orange;
+
+    font-size: 9px;
+    font-weight: 900;
+
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+
+    cursor: pointer;
+
+    transition: background 0.15s;
+
+    &:hover {
+        background: rgba($orange, 0.15);
+    }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: 2px;
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Empty States
+// ═══════════════════════════════════════════════════════════════════════
+
+.ob-no-expense {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    flex: 1;
+
+    padding: 12px 0;
+
+    text-align: center;
+    line-height: 1.65;
+
+    font-size: 12px;
+    font-weight: 700;
+
+    color: rgba($ink, 0.38);
+}
+
+.ob-empty {
+    padding: 40px 28px;
+
+    text-align: center;
+    line-height: 1.6;
+
+    font-size: 14px;
+    font-weight: 700;
+
+    color: var(--muted);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Background
+// ═══════════════════════════════════════════════════════════════════════
+
 @keyframes bg-fade-in {
-    from { opacity: 0.5; }
-    to   { opacity: 1; }
+    from { opacity: 0; }
+    to { opacity: 0.15; }
+}
+
+.ob-category-bg {
+    position: absolute;
+    inset: 0;
+
+    z-index: 0;
+
+    background-size: cover;
+    background-position: center;
+
+    pointer-events: none;
+
+    animation: bg-fade-in 0.3s ease-in-out;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Favourite Pill
+// ═══════════════════════════════════════════════════════════════════════
+
+.fav-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    margin: 2px 20px 10px;
+    padding: 12px 14px;
+
+    border-radius: 16px;
+    border: 1px solid rgba($orange, 0.18);
+
+    background: linear-gradient(
+                    135deg,
+                    rgba(255, 140, 60, 0.10),
+                    rgba(255, 255, 255, 0.9)
+    );
+
+    box-shadow:
+            0 6px 18px rgba($orange, 0.18),
+            0 1px 3px rgba($ink, 0.05);
+
+    cursor: pointer;
+
+    transition:
+            transform 0.15s ease,
+            box-shadow 0.15s ease;
+
+    &:active {
+        transform: scale(0.98);
+    }
+
+    &:disabled {
+        opacity: 0.45;
+    }
+
+    &.is-shuffled {
+        border-color: rgba($orange, 0.45);
+
+        box-shadow:
+                0 10px 26px rgba($orange, 0.12),
+                0 1px 3px rgba($ink, 0.06);
+    }
+}
+
+.fav-pill__left {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    min-width: 0;
+}
+
+.fav-pill__label {
+    font-size: 10px;
+    font-weight: 800;
+
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+
+    color: rgba($ink, 0.55);
+}
+
+.fav-pill__name {
+    font-size: 14px;
+    font-weight: 800;
+
+    color: var(--ink);
+
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fav-pill__right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.fav-pill__price {
+    font-size: 13px;
+    font-weight: 900;
+
+    color: var(--ink);
+
+    white-space: nowrap;
+}
+
+.fav-pill__action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 26px;
+    height: 26px;
+
+    border-radius: 50%;
+    border: 1px solid rgba($orange, 0.25);
+
+    background: rgba($orange, 0.12);
+
+    color: $orange;
+    font-size: 14px;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Responsive
+// ═══════════════════════════════════════════════════════════════════════
+
+@media (max-width: 380px) {
+    .ob-item-emoji {
+        font-size: 36px;
+        margin: 4px 0 1px;
+    }
+
+    .ob-goal-price {
+        font-size: 18px;
+    }
+
+    .ob-equiv-count {
+        font-size: 26px;
+    }
+
+    .ob-goal-name {
+        font-size: 13px;
+    }
+
+    .ob-equiv-label {
+        font-size: 11px;
+    }
+
+    .ob-chip {
+        font-size: 7px;
+        padding: 2px 7px;
+    }
+
+    .ob-or-btn {
+        width: 50px;
+        height: 50px;
+    }
+
+    .ob-or-icon {
+        font-size: 17px;
+    }
+
+    .ob-left {
+        padding-left: 12px;
+        padding-right: 32px;
+    }
+
+    .ob-right {
+        padding-left: 32px;
+        padding-right: 12px;
+    }
+}
+.ob-top-divider {
+    position: absolute;
+
+    left: 50%;
+    top: 8px;
+    bottom: 8px;
+
+    width: 1px;
+
+    background: rgba($orange, 0.25);
+
+    transform: translateX(-50%);
+}
+.fav-pill {
+    cursor: default;
+}
+
+.fav-pill:active {
+    transform: none;
+}
+
+.fav-pill.is-shuffled {
+    cursor: pointer;
+}
+
+.fav-pill.is-shuffled:active {
+    transform: scale(0.98);
+}
+// Двухслойный кроссфейд фона
+.ob-bg-layer {
+    position: absolute;
+
+    top: 0;
+    right: 0;
+    bottom: 0;
+
+    width: 58%;
+
+    overflow: hidden;
+
+    clip-path: polygon(
+                    28% 0%,
+                    100% 0%,
+                    100% 100%,
+                    0% 100%
+    );
+
+    z-index: 1;
+    pointer-events: none;
+}
+
+.ob-bg {
+    position: absolute;
+    inset: 0;
+
+    background-size: cover;
+    background-position: center;
+
+    transition:
+            opacity 420ms ease,
+            transform 700ms ease,
+            filter 700ms ease;
+
+    will-change: opacity, transform, filter;
+
+    &.show {
+        opacity: 1;
+        transform: scale(1.08);
+        filter: blur(0);
+    }
+
+    &.hide {
+        opacity: 0;
+        transform: scale(1.02);
+        filter: blur(6px);
+    }
 }
