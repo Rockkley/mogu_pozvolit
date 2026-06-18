@@ -169,7 +169,6 @@ export function HomeScreen({
             {/* ── Orange block ────────────────────────────────── */}
             <OrangeBlock
                 activeWish={activeWish}
-                displayWish={displayWish}
                 baseCurrency={baseCurrency}
                 displayTitle={displayTitle}
                 displayPrice={displayPrice}
