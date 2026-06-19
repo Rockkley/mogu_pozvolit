@@ -1,6 +1,6 @@
 import type { CalculateResult, Equivalent, Item, WishEquivalent } from '../../types/api';
 import { formatMoney } from '../../utils/format';
-import { OrangeBlock } from '../../components/OrangeBlock';
+import { OrangeBlock } from '../../components/orange_block/OrangeBlock';
 import { ActionCard } from '../../components/ActionCard';
 import { FavouriteExpensePill } from '../../components/FavouriteExpensePill';
 const ICONS = {

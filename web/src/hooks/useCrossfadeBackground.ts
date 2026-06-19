@@ -1,9 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 export function useCrossfadeBackground(
     active: boolean,
-    getUrl: () => string,
-): { prev: string | null; current: string | null; toggle: boolean } {
+    url: string | null,
+): {
+    prev: string | null;
+    current: string | null;
+    toggle: boolean;
+} {
     const [bg, setBg] = useState({
         prev: null as string | null,
         current: null as string | null,
@@ -11,23 +15,20 @@ export function useCrossfadeBackground(
     });
 
     useEffect(() => {
-        if (!active) return;
-
-        const nextUrl = getUrl();
+        if (!active || !url) return;
 
         setBg(prev => {
-            // ничего не поменялось
-            if (prev.current === nextUrl) {
+            if (prev.current === url) {
                 return prev;
             }
 
             return {
                 prev: prev.current,
-                current: nextUrl,
+                current: url,
                 toggle: !prev.toggle,
             };
         });
-    }, [active, getUrl]);
+    }, [active, url]);
 
     return bg;
 }

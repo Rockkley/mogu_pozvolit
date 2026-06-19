@@ -800,3 +800,21 @@
         filter: blur(6px);
     }
 }
+.ob-right {
+    position: relative;
+    padding: 14px 14px 16px;
+}
+
+.ob-right .ob-item-emoji {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+
+    margin: 0;
+    z-index: 3;
+}
+.ob-right {
+    --emoji-size: 46px;
+
+    padding-top: calc(var(--emoji-size) + 24px);
+}
