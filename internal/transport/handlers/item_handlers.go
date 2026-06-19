@@ -109,6 +109,7 @@ func (h *ItemHandlers) listItems(
 			Category:    string(it.Item.Category),
 			Period:      string(it.Item.Period),
 			PeriodDays:  it.Item.PeriodDays,
+			Source:      string(it.Item.Source),
 		}
 	}
 

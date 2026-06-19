@@ -60,6 +60,7 @@ func (u *ItemListUsecase) addItem(ctx context.Context, userID uuid.UUID, d dto.A
 		Category:    d.Category,
 		Period:      d.Period,
 		PeriodDays:  d.PeriodDays,
+		Source:      d.Source,
 	}
 
 	if err := u.items.AddItem(ctx, item); err != nil {
@@ -560,7 +561,13 @@ func normalizeQuery(q ListQuery) ListQuery {
 	return q
 }
 
-func itemLess(aTitle, bTitle string, aPrice, bPrice float64, aDate, bDate time.Time, key SortKey, dir string) bool {
+func itemLess(
+	aTitle, bTitle string,
+	aPrice, bPrice float64,
+	aDate, bDate time.Time,
+	key SortKey,
+	dir string,
+) bool {
 	asc := dir != "desc"
 
 	switch key {

@@ -72,7 +72,6 @@
 .ob-left,
 .ob-right {
     flex: 1;
-    min-width: 0;
 
     position: relative;
     z-index: 1;
@@ -83,11 +82,11 @@
 }
 
 .ob-left {
-    padding: 14px 40px 16px 16px;
+    padding: 14px 40px 0 16px;
 }
 
 .ob-right {
-    padding: 14px 14px 16px 40px;
+    padding: 14px 14px 16px;
     background: transparent;
 }
 
@@ -224,8 +223,8 @@
 
     gap: 1px;
 
-    width: 58px;
-    height: 58px;
+    width: clamp(50px, 6vw, 58px);
+    height: clamp(50px, 6vw, 58px);
 
     border-radius: 50%;
     border: 2px solid rgba($orange, 0.32);
@@ -367,7 +366,6 @@
 }
 
 .ob-goal-name {
-    flex: 1;
     min-width: 0;
 
     font-size: 15px;
@@ -383,7 +381,6 @@
 
 .ob-pin-btn {
     appearance: none;
-
     padding: 0;
 
     background: none;
@@ -396,7 +393,6 @@
 
     opacity: 0.78;
     flex-shrink: 0;
-
     transition:
             opacity 0.15s,
             transform 0.15s;
@@ -726,15 +722,6 @@
         font-size: 17px;
     }
 
-    .ob-left {
-        padding-left: 12px;
-        padding-right: 32px;
-    }
-
-    .ob-right {
-        padding-left: 32px;
-        padding-right: 12px;
-    }
 }
 .ob-top-divider {
     position: absolute;

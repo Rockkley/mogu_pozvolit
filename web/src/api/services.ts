@@ -5,6 +5,7 @@ import type {
     CurrencyResponse,
     ExpenseTab,
     Item,
+    ItemSource,
     ListResponse,
     UserProfile,
 } from '../types/api';
@@ -23,6 +24,8 @@ export interface ItemPayload {
     category?: string;
     period?: string;
     period_days?: number;
+    /** Provenance of this item — omit for manual entries (backend defaults to ''). */
+    source?: ItemSource;
 }
 
 export interface UpdateUserPayload {

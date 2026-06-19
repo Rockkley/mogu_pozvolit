@@ -17,6 +17,7 @@ type AddItemDTO struct {
 	Category    entity.ExpenseCategory `json:"category,omitempty"`
 	Period      entity.RecurringPeriod `json:"period,omitempty"`
 	PeriodDays  int                    `json:"period_days,omitempty"`
+	Source      entity.ItemSource      `json:"source,omitempty"`
 }
 
 func (d *AddItemDTO) Validate() error {
@@ -54,6 +55,14 @@ func (d *AddItemDTO) Validate() error {
 		default:
 			return apperrors.NewValidation("recurring expense requires a valid period: weekly|monthly|every_n_days")
 		}
+	}
+
+	// Validate source
+	switch d.Source {
+	case entity.SourceManual, entity.SourceAudit, entity.SourceImport, "":
+		// ok
+	default:
+		return apperrors.NewValidation("invalid source: must be 'manual', 'audit', or 'import'")
 	}
 
 	return nil

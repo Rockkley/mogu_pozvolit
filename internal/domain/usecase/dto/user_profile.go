@@ -15,6 +15,10 @@ type UserProfileDTO struct {
 	ActiveWishID      string    `json:"active_wish_id,omitempty"`
 	// DisplayCurrency is the ISO 4217 code used for price conversion on the home screen.
 	DisplayCurrency string `json:"display_currency"`
+	// CreatedAt is the unix timestamp of registration (0 for legacy users).
+	CreatedAt int64 `json:"created_at"`
+	// LastSeenAt is the unix timestamp of the most recent successful login (0 if never recorded).
+	LastSeenAt int64 `json:"last_seen_at"`
 }
 
 func (d UserProfileDTO) Validate() error {

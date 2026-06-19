@@ -13,8 +13,6 @@ import (
 
 // ---- MockUserRepository -----------------------------------------------------
 
-// MockUserRepository is an in-memory implementation of repository.UserRepositoryInterface.
-// Fields named *Err, when non-nil, are returned as errors from the corresponding method.
 type MockUserRepository struct {
 	mu         sync.RWMutex
 	users      map[uuid.UUID]entity.User
@@ -26,6 +24,7 @@ type MockUserRepository struct {
 	DeleteErr     error
 	UpdateErr     error
 	ExistsErr     error
+	LastSeenErr   error
 }
 
 func NewMockUserRepository() *MockUserRepository {
@@ -33,10 +32,6 @@ func NewMockUserRepository() *MockUserRepository {
 		users:      make(map[uuid.UUID]entity.User),
 		emailIndex: make(map[string]uuid.UUID),
 	}
-}
-
-func (m *MockUserRepository) UpdateLastSeen(ctx context.Context, id uuid.UUID, t time.Time) error {
-	return nil
 }
 
 func (m *MockUserRepository) CreateUser(_ context.Context, user entity.User) error {
@@ -47,6 +42,9 @@ func (m *MockUserRepository) CreateUser(_ context.Context, user entity.User) err
 	defer m.mu.Unlock()
 	if _, exists := m.emailIndex[user.Email]; exists {
 		return apperrors.ErrEmailTaken
+	}
+	if user.CreatedAt.IsZero() {
+		user.CreatedAt = time.Now().UTC()
 	}
 	m.users[user.ID] = user
 	m.emailIndex[user.Email] = user.ID
@@ -113,11 +111,9 @@ func (m *MockUserRepository) UpdateUser(_ context.Context, user entity.User) err
 	if _, ok := m.users[user.ID]; !ok {
 		return apperrors.ErrUserNotFound
 	}
-	// Check email uniqueness for a different user
 	if existingID, taken := m.emailIndex[user.Email]; taken && existingID != user.ID {
 		return apperrors.ErrEmailTaken
 	}
-	// Update email index if email changed
 	old := m.users[user.ID]
 	if old.Email != user.Email {
 		delete(m.emailIndex, old.Email)
@@ -127,11 +123,30 @@ func (m *MockUserRepository) UpdateUser(_ context.Context, user entity.User) err
 	return nil
 }
 
+// UpdateLastSeen records the last-login timestamp in the in-memory store.
+func (m *MockUserRepository) UpdateLastSeen(_ context.Context, id uuid.UUID, t time.Time) error {
+	if m.LastSeenErr != nil {
+		return m.LastSeenErr
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	u, ok := m.users[id]
+	if !ok {
+		return nil // best-effort — not an error if user vanished
+	}
+	u.LastSeenAt = t
+	m.users[id] = u
+	return nil
+}
+
 // Helpers for test setup
 
 func (m *MockUserRepository) Seed(user entity.User) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if user.CreatedAt.IsZero() {
+		user.CreatedAt = time.Now().UTC()
+	}
 	m.users[user.ID] = user
 	m.emailIndex[user.Email] = user.ID
 }

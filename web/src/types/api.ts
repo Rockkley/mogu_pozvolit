@@ -6,6 +6,7 @@ export type ExpenseCategory =
     | 'gym' | 'education' | 'other' | '';
 export type RecurringPeriod = 'weekly' | 'monthly' | 'every_n_days' | '';
 export type ExpenseTab = 'all' | 'one_time' | 'recurring';
+export type ItemSource = 'manual' | 'audit' | 'import' | '';
 
 export interface AuthSession {
     token: string;
@@ -25,6 +26,10 @@ export interface UserProfile {
     active_wish_id?: string;
     /** ISO 4217 currency code for price conversion on the home screen. Defaults to "RUB". */
     display_currency?: string;
+    /** Unix timestamp of registration. 0 for legacy users created before migration 0006. */
+    created_at?: number;
+    /** Unix timestamp of the most recent successful login. 0 if never recorded. */
+    last_seen_at?: number;
 }
 
 export interface Item {
@@ -38,6 +43,8 @@ export interface Item {
     category: ExpenseCategory;
     period: RecurringPeriod;
     period_days?: number;
+    /** How the item was created. Empty string for legacy items. */
+    source?: ItemSource;
 }
 
 export interface ListResponse<T> {

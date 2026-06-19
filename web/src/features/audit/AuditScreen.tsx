@@ -374,6 +374,7 @@ export function AuditScreen({
                 expense_kind: 'recurring',
                 category,
                 period,
+                source: 'audit'
             });
 
             if (existing && existing.id === activeFavoriteExpenseId) {

@@ -69,7 +69,7 @@ func (a *AuthUsecase) Login(ctx context.Context, d dto.LoginDTO) (token string, 
 	if genErr != nil {
 		err = fmt.Errorf("generate token: %w", genErr)
 
-		return
+		return "", uuid.Nil, "", err
 	}
 
 	session := entity.Session{
@@ -81,7 +81,13 @@ func (a *AuthUsecase) Login(ctx context.Context, d dto.LoginDTO) (token string, 
 	if createErr := a.sessions.CreateSession(ctx, session); createErr != nil {
 		err = fmt.Errorf("create session: %w", createErr)
 
-		return
+		return "", uuid.Nil, "", err
+	}
+
+	if err = a.users.UpdateLastSeen(ctx, user.ID, time.Now().UTC()); err != nil {
+		err = fmt.Errorf("update last seen: %w", err)
+
+		return "", uuid.Nil, "", err
 	}
 
 	return token, user.ID, user.Nickname, nil

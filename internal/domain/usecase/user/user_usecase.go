@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"mogu_pozvolit/internal/domain/apperrors"
@@ -38,6 +39,7 @@ func (u *UserUsecase) CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid
 		Salary:          0,
 		SalaryCurrency:  "RUB",
 		DisplayCurrency: "RUB",
+		CreatedAt:       time.Now().UTC(),
 	}
 
 	if err = u.repo.CreateUser(ctx, usr); err != nil {
@@ -144,6 +146,14 @@ func userToDTO(usr entity.User) dto.UserProfileDTO {
 		displayCurrency = "RUB"
 	}
 
+	var createdAt, lastSeenAt int64
+	if !usr.CreatedAt.IsZero() {
+		createdAt = usr.CreatedAt.Unix()
+	}
+	if !usr.LastSeenAt.IsZero() {
+		lastSeenAt = usr.LastSeenAt.Unix()
+	}
+
 	return dto.UserProfileDTO{
 		ID:                usr.ID,
 		Nickname:          usr.Nickname,
@@ -153,5 +163,7 @@ func userToDTO(usr entity.User) dto.UserProfileDTO {
 		FavoriteExpenseID: favExpenseID,
 		ActiveWishID:      activeWishID,
 		DisplayCurrency:   displayCurrency,
+		CreatedAt:         createdAt,
+		LastSeenAt:        lastSeenAt,
 	}
 }

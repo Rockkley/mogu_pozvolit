@@ -11,4 +11,5 @@ type ItemOut struct {
 	Category    string  `json:"category,omitempty"`
 	Period      string  `json:"period,omitempty"`
 	PeriodDays  int     `json:"period_days,omitempty"`
+	Source      string  `json:"source,omitempty"`
 }
