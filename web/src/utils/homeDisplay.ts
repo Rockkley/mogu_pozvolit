@@ -13,19 +13,37 @@ export function yearsLabel(n: number): string {
 }
 
 /** Возвращает числовое значение для счётчика и текст */
-export function getCountParts(equiv: Equivalent): { numericValue: number; label: string } {
+export function getCountParts(
+    equiv: Equivalent,
+): { numericValue: number; label: string } {
     const { count, expense_title: title, expense_kind } = equiv;
 
     if (expense_kind === 'recurring' && count >= 12) {
         const years = count / 12;
-        const frac = years - Math.floor(years);
-        if (frac >= 0.9 || frac <= 0.1) {
+
+        // До 3 лет — округляем для более человеческого вида
+        if (years < 3) {
             const rounded = Math.round(years);
-            return { numericValue: rounded, label: `${yearsLabel(rounded)} ${title}` };
+
+            return {
+                numericValue: rounded,
+                label: `${yearsLabel(rounded)} ${title}`,
+            };
         }
+
+        // От 3 лет и выше — только полные годы
+        const fullYears = Math.floor(years);
+
+        return {
+            numericValue: fullYears,
+            label: `${yearsLabel(fullYears)} ${title}`,
+        };
     }
 
-    return { numericValue: count, label: title };
+    return {
+        numericValue: count,
+        label: title,
+    };
 }
 
 /** Формирует описание цены за единицу траты */
