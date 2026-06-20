@@ -5,7 +5,6 @@ import {
     getCountParts,
     getExpensePriceLabel,
     categoryImageUrl,
-    formatLargeNumber,
 } from '../../utils/homeDisplay';
 
 interface Props {
@@ -13,37 +12,55 @@ interface Props {
     baseCurrency?: string;
 }
 
-export function OrangeEquivalentPanel({ displayEquiv, baseCurrency }: Props) {
+export function OrangeEquivalentPanel({
+                                          displayEquiv,
+                                          baseCurrency,
+                                      }: Props) {
     if (!displayEquiv) {
         return (
             <div className="ob-right">
-                <div className="ob-no-expense">Добавьте<br />траты для<br />расчёта</div>
+                <div className="ob-no-expense">
+                    Добавьте<br />траты для<br />расчёта
+                </div>
             </div>
         );
     }
 
-    const { numericValue, label, title } = getCountParts(displayEquiv);
-
-    // Для чисел >= 1000 используем форматирование, иначе стандартное
-    const format = numericValue >= 1000 ? formatLargeNumber : undefined;
+    const { numericValue, label, title, format } = getCountParts(displayEquiv);
 
     return (
         <div className="ob-right has-emoji">
-            <div key={displayEquiv.category} className="ob-category-bg"
-                 style={{ backgroundImage: `url(${categoryImageUrl(displayEquiv.category)})` }} />
+            <div
+                key={displayEquiv.category}
+                className="ob-category-bg"
+                aria-hidden="true"
+                style={{
+                    backgroundImage: `url(${categoryImageUrl(displayEquiv.category)})`,
+                }}
+            />
 
-            <div className="ob-item-emoji">{categoryEmoji(displayEquiv.category)}</div>
-
-            {/* Первая строка: анимированное число с суффиксом */}
-            <div className="ob-equiv-count">
-                <AnimatedNumber target={numericValue} format={format} />
+            <div className="ob-item-emoji" aria-hidden>
+                {categoryEmoji(displayEquiv.category)}
             </div>
 
-            {/* Вторая строка: название траты */}
-            <span className="ob-equiv-label">
-                {title ?? label}
-            </span>
+            {/* Первая строка: число + подпись (склонение / "шт." / компактное значение) */}
+            <div className="ob-equiv-count">
+                <AnimatedNumber target={numericValue} format={format} />
+                {label && (
+                    <span className="ob-equiv-label ob-equiv-label--inline">
+                        {' '}{label}
+                    </span>
+                )}
+            </div>
 
+            {/* Вторая строка: название траты (если отделено) */}
+            {title && (
+                <span className="ob-equiv-label">
+                    {title}
+                </span>
+            )}
+
+            {/* Цена */}
             <span className="ob-equiv-price">
                 {getExpensePriceLabel(displayEquiv, baseCurrency)}
             </span>

@@ -1,5 +1,5 @@
 import type { Equivalent } from '../types/api';
-import { formatMoney } from './format'; // ← исправленный путь
+import { formatMoney } from './format';
 
 /** Склонение слова "год" */
 export function yearsLabel(n: number): string {
@@ -28,36 +28,51 @@ export function formatLargeNumber(n: number): string {
     return n.toLocaleString('ru-RU');
 }
 
-/** Возвращает числовое значение для счётчика и текст */
 export function getCountParts(equiv: Equivalent): {
     numericValue: number;
-    label: string;
-    title?: string;        // отдельное название, если label не содержит его
+    label?: string;          // подпись рядом с числом (склонение, компактное число, "шт." или название)
+    title?: string;          // отдельное название траты
+    format?: (n: number) => string; // функция форматирования для AnimatedNumber
 } {
     const { count, expense_title: title, expense_kind } = equiv;
 
+    // Регулярные траты, конвертируемые в годы
     if (expense_kind === 'recurring' && count >= 12) {
         const years = count / 12;
         if (years < 3) {
             const rounded = Math.round(years);
-            return { numericValue: rounded, label: `${yearsLabel(rounded)} ${title}` };
+            return {
+                numericValue: rounded,
+                label: yearsLabel(rounded),   // "года"
+                title: title,                 // "Spotify"
+            };
         }
         const fullYears = Math.floor(years);
-        return { numericValue: fullYears, label: `${yearsLabel(fullYears)} ${title}` };
-    }
-
-    if (count >= 1000) {
         return {
-            numericValue: count,
-            label: formatLargeNumber(count),   // "2,5 тыс"
-            title: title,                      // "Бургер"
+            numericValue: fullYears,
+            label: yearsLabel(fullYears),     // "лет"
+            title: title,
         };
     }
 
-    return { numericValue: count, label: title };
+    // Большие числа – компактный формат
+    if (count >= 1000) {
+        return {
+            numericValue: count,
+            label: undefined,                 // не выводим отдельно
+            title: title,                     // "Бургер"
+            format: formatLargeNumber,        // форматирование для анимации
+        };
+    }
+
+    // Обычные числа – показываем "шт." и название отдельно
+    return {
+        numericValue: count,
+        label: 'шт.',
+        title: title,                         // "Бургер"
+    };
 }
 
-/** Формирует описание цены за единицу траты */
 export function getExpensePriceLabel(equiv: Equivalent, baseCurrency?: string): string {
     const price = equiv.expense_price_base || equiv.expense_price;
     const currency = equiv.expense_price_base
@@ -75,7 +90,6 @@ export function getExpensePriceLabel(equiv: Equivalent, baseCurrency?: string): 
     return `${formatted} за 1 шт`;
 }
 
-/** Подбирает эмодзи по ключевым словам в названии желания */
 export function getWishEmoji(title: string): string {
     const t = title.toLowerCase();
     if (/машин|автомобил|авто\b/.test(t)) return '🚗';
@@ -96,7 +110,6 @@ export function getWishEmoji(title: string): string {
     return '⭐';
 }
 
-/** URL изображения категории, работает и в dev (base='/'), и в prod (base='/static/'). */
 export function categoryImageUrl(category: string): string {
     return `${import.meta.env.BASE_URL}categories/${category}.webp`;
 }
