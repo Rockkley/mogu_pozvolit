@@ -11,6 +11,16 @@ export function yearsLabel(n: number): string {
     return 'лет';
 }
 
+/** Склонение слова "месяц" */
+export function monthsLabel(n: number): string {
+    const lastTwo = n % 100;
+    const lastOne = n % 10;
+    if (lastTwo >= 11 && lastTwo <= 19) return 'месяцев';
+    if (lastOne === 1) return 'месяц';
+    if (lastOne >= 2 && lastOne <= 4) return 'месяца';
+    return 'месяцев';
+}
+
 /** Компактное представление больших чисел */
 export function formatLargeNumber(n: number): string {
     if (n >= 1_000_000_000) {
@@ -36,7 +46,7 @@ export function getCountParts(equiv: Equivalent): {
 } {
     const { count, expense_title: title, expense_kind } = equiv;
 
-    // Регулярные траты, конвертируемые в годы
+    // Регулярные траты, конвертируемые в годы (>= 12 месяцев)
     if (expense_kind === 'recurring' && count >= 12) {
         const years = count / 12;
         if (years < 3) {
@@ -55,21 +65,38 @@ export function getCountParts(equiv: Equivalent): {
         };
     }
 
-    // Большие числа – компактный формат
-    if (count >= 1000) {
+    // Регулярные траты, отображаемые в месяцах (count < 12)
+    if (expense_kind === 'recurring') {
+        // Большие числа месяцев (>= 1000) — компактный формат, но такое вряд ли бывает,
+        // обработаем аналогично нерегулярным.
+        if (count >= 1000) {
+            return {
+                numericValue: count,
+                title: title,
+                format: formatLargeNumber,
+            };
+        }
         return {
             numericValue: count,
-            label: undefined,                 // не выводим отдельно
-            title: title,                     // "Бургер"
-            format: formatLargeNumber,        // форматирование для анимации
+            label: monthsLabel(count),   // "месяца"
+            title: title,
         };
     }
 
-    // Обычные числа – показываем "шт." и название отдельно
+    // Нерегулярные (разовые) траты
+    if (count >= 1000) {
+        return {
+            numericValue: count,
+            title: title,
+            format: formatLargeNumber,
+        };
+    }
+
+    // Обычные числа разовых трат — показываем "шт."
     return {
         numericValue: count,
         label: 'шт.',
-        title: title,                         // "Бургер"
+        title: title,
     };
 }
 

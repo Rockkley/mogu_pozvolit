@@ -64,7 +64,7 @@ func main() {
 			From:     cfg.SMTP.From,
 			TLSMode:  cfg.SMTP.TLSMode,
 		}, log)
-		log.Info("email sender configured", "host", cfg.SMTP.Host, "port", cfg.SMTP.Port, "username", cfg.SMTP.Username, "password", cfg.SMTP.Password)
+		log.Info("email sender configured", "host", cfg.SMTP.Host, "port", cfg.SMTP.Port)
 	} else {
 		log.Warn("SMTP_HOST not set — password reset emails will be logged, not sent")
 	}
