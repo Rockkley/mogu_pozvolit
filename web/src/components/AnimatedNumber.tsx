@@ -2,13 +2,18 @@ import { useState, useRef, useEffect } from 'react';
 
 interface AnimatedNumberProps {
     target: number;
+    format?: (n: number) => string;
 }
 
-export function AnimatedNumber({ target }: AnimatedNumberProps) {
-    const [display, setDisplay] = useState(0);
+export function AnimatedNumber({ target, format }: AnimatedNumberProps) {
+    const [display, setDisplay] = useState(target);
+    const prevTargetRef = useRef(target);
     const frameRef = useRef<number | null>(null);
 
     useEffect(() => {
+        if (target === prevTargetRef.current) return;
+        prevTargetRef.current = target;
+
         const start = display;
         const duration = 200;
         const startTime = performance.now();
@@ -27,11 +32,11 @@ export function AnimatedNumber({ target }: AnimatedNumberProps) {
         };
 
         frameRef.current = requestAnimationFrame(step);
-
         return () => {
             if (frameRef.current) cancelAnimationFrame(frameRef.current);
         };
     }, [target]);
 
-    return <>{display.toLocaleString('ru-RU')}</>;
+    const text = format ? format(display) : display.toLocaleString('ru-RU');
+    return <>{text}</>;
 }

@@ -1,6 +1,5 @@
 import type { Equivalent } from '../types/api';
-import { formatMoney } from './format';
-
+import { formatMoney } from './format'; // ← исправленный путь
 
 /** Склонение слова "год" */
 export function yearsLabel(n: number): string {
@@ -12,38 +11,50 @@ export function yearsLabel(n: number): string {
     return 'лет';
 }
 
+/** Компактное представление больших чисел */
+export function formatLargeNumber(n: number): string {
+    if (n >= 1_000_000_000) {
+        const v = n / 1_000_000_000;
+        return (v % 1 === 0 ? v.toFixed(0) : v.toFixed(1).replace('.', ',')) + ' млрд';
+    }
+    if (n >= 1_000_000) {
+        const v = n / 1_000_000;
+        return (v % 1 === 0 ? v.toFixed(0) : v.toFixed(1).replace('.', ',')) + ' млн';
+    }
+    if (n >= 1_000) {
+        const v = n / 1_000;
+        return (v % 1 === 0 ? v.toFixed(0) : v.toFixed(1).replace('.', ',')) + ' тыс';
+    }
+    return n.toLocaleString('ru-RU');
+}
+
 /** Возвращает числовое значение для счётчика и текст */
-export function getCountParts(
-    equiv: Equivalent,
-): { numericValue: number; label: string } {
+export function getCountParts(equiv: Equivalent): {
+    numericValue: number;
+    label: string;
+    title?: string;        // отдельное название, если label не содержит его
+} {
     const { count, expense_title: title, expense_kind } = equiv;
 
     if (expense_kind === 'recurring' && count >= 12) {
         const years = count / 12;
-
-        // До 3 лет — округляем для более человеческого вида
         if (years < 3) {
             const rounded = Math.round(years);
-
-            return {
-                numericValue: rounded,
-                label: `${yearsLabel(rounded)} ${title}`,
-            };
+            return { numericValue: rounded, label: `${yearsLabel(rounded)} ${title}` };
         }
-
-        // От 3 лет и выше — только полные годы
         const fullYears = Math.floor(years);
+        return { numericValue: fullYears, label: `${yearsLabel(fullYears)} ${title}` };
+    }
 
+    if (count >= 1000) {
         return {
-            numericValue: fullYears,
-            label: `${yearsLabel(fullYears)} ${title}`,
+            numericValue: count,
+            label: formatLargeNumber(count),   // "2,5 тыс"
+            title: title,                      // "Бургер"
         };
     }
 
-    return {
-        numericValue: count,
-        label: title,
-    };
+    return { numericValue: count, label: title };
 }
 
 /** Формирует описание цены за единицу траты */

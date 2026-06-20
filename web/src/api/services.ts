@@ -71,6 +71,28 @@ export const userApi = {
     },
 };
 
+export const passwordApi = {
+    /**
+     * Requests a password reset for the given email.
+     * The server ALWAYS responds 200 regardless of whether the email exists
+     * (to prevent email enumeration). A temporary password is sent by email.
+     */
+    async reset(email: string): Promise<void> {
+        await apiClient.post<{ message: string }>('/password/reset', { email });
+    },
+
+    /**
+     * Changes the password for the authenticated user.
+     * Requires the current password for verification.
+     */
+    change(userId: string, oldPassword: string, newPassword: string): Promise<void> {
+        return apiClient.patch<void>(`/users/${userId}/password`, {
+            old_password: oldPassword,
+            new_password: newPassword,
+        });
+    },
+};
+
 export const itemApi = {
     currencies(base = 'RUB'): Promise<CurrencyResponse> {
         return apiClient.get(`/currencies?base=${encodeURIComponent(base)}`);

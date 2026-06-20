@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type React from 'react';
-import { userApi, type UpdateUserPayload } from '../../api/services';
+import { passwordApi, userApi, type UpdateUserPayload } from '../../api/services';
 import { TopBar } from '../../components/TopBar';
 import type { AuthSession, UserProfile } from '../../types/api';
 import { formatPriceInput, parsePriceInput } from '../../utils/price';
@@ -17,9 +17,9 @@ interface SettingsScreenProps {
     onMessage: (message: string, tone: 'ok' | 'err') => void;
 }
 
-// ── Константы ограничений ─────────────────────────────────────────────────
+// ── Validation constants ───────────────────────────────────────────────────────
 const NICKNAME_MAX_LENGTH = 50;
-const SALARY_MAX_LENGTH = 12;        // символов
+const SALARY_MAX_LENGTH = 12;
 const SALARY_MAX_VALUE = 1_000_000_000_000;
 const SALARY_MIN_VALUE = 0;
 
@@ -33,12 +33,23 @@ export function SettingsScreen({
                                    onNicknameChange,
                                    onMessage,
                                }: SettingsScreenProps) {
+    // ── Profile form state ────────────────────────────────────────────────────
     const [pending, setPending] = useState(false);
     const [profile, setProfile] = useState<UserProfile | null>(null);
     const [salaryText, setSalaryText] = useState('');
     const [loadingProfile, setLoadingProfile] = useState(true);
 
-    // ── Загрузка профиля ──────────────────────────────────────────────────
+    // ── Password change state ─────────────────────────────────────────────────
+    const [oldPassword, setOldPassword] = useState('');
+    const [newPassword, setNewPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
+    const [passwordPending, setPasswordPending] = useState(false);
+    const [showPasswords, setShowPasswords] = useState(false);
+
+    // ── Вкладки ───────────────────────────────────────────────────────────────
+    const [activeTab, setActiveTab] = useState<'profile' | 'security'>('profile');
+
+    // ── Load profile ──────────────────────────────────────────────────────────
     useEffect(() => {
         let cancelled = false;
 
@@ -54,24 +65,27 @@ export function SettingsScreen({
                 if (!cancelled) setLoadingProfile(false);
             });
 
-        return () => {
-            cancelled = true;
-        };
+        return () => { cancelled = true; };
     }, [session.userId]);
 
-    // ── Валидация ──────────────────────────────────────────────────────────
+    // ── Salary validation ─────────────────────────────────────────────────────
     const salaryTooLong = salaryText.length > SALARY_MAX_LENGTH;
     const salaryValue = parsePriceInput(salaryText);
     const salaryOutOfRange = salaryValue < SALARY_MIN_VALUE || salaryValue > SALARY_MAX_VALUE;
-    const salaryValid = !salaryTooLong && !salaryOutOfRange && salaryText.trim().length >= 0;
+    const salaryValid = !salaryTooLong && !salaryOutOfRange;
 
     const handleSalaryChange = (value: string) => {
         const formatted = formatPriceInput(value);
-        if (formatted.length <= SALARY_MAX_LENGTH) {
-            setSalaryText(formatted);
-        }
+        if (formatted.length <= SALARY_MAX_LENGTH) setSalaryText(formatted);
     };
 
+    // ── Password validation ───────────────────────────────────────────────────
+    const passwordsMatch = newPassword === confirmPassword;
+    const newPasswordLongEnough = newPassword.length >= 8;
+    const passwordFormValid =
+        oldPassword.length > 0 && newPasswordLongEnough && passwordsMatch;
+
+    // ── Handlers ──────────────────────────────────────────────────────────────
     const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -79,9 +93,8 @@ export function SettingsScreen({
         const currency = String(form.get('currency'));
         const salaryCurrency = String(form.get('salaryCurrency'));
         const displayCurrencyValue = String(form.get('displayCurrency'));
-        const salaryValue = parsePriceInput(salaryText);
+        const salaryVal = parsePriceInput(salaryText);
 
-        // Дополнительная проверка на серверной стороне тоже будет, но фронтовая обязательна
         if (nickname.length > NICKNAME_MAX_LENGTH) {
             onMessage(`Имя не должно превышать ${NICKNAME_MAX_LENGTH} символов`, 'err');
             return;
@@ -93,8 +106,7 @@ export function SettingsScreen({
 
         const patch: UpdateUserPayload = {};
         if (nickname && nickname !== session.nickname) patch.nickname = nickname;
-        if (salaryValue >= 0 && salaryValue !== (profile?.salary ?? 0))
-            patch.salary = salaryValue;
+        if (salaryVal >= 0 && salaryVal !== (profile?.salary ?? 0)) patch.salary = salaryVal;
         if (salaryCurrency !== (profile?.salary_currency ?? 'RUB'))
             patch.salary_currency = salaryCurrency;
         if (displayCurrencyValue !== (profile?.display_currency ?? 'RUB'))
@@ -121,7 +133,6 @@ export function SettingsScreen({
             }
             onDefaultCurrencyChange(currency);
             storage.setDisplayCurrency(displayCurrencyValue);
-
             onMessage('Настройки сохранены', 'ok');
             onBack();
         } catch (error) {
@@ -134,102 +145,229 @@ export function SettingsScreen({
         }
     };
 
+    const handleChangePassword = async (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!passwordFormValid) return;
+
+        setPasswordPending(true);
+        try {
+            await passwordApi.change(session.userId, oldPassword, newPassword);
+            // Clear fields on success
+            setOldPassword('');
+            setNewPassword('');
+            setConfirmPassword('');
+            onMessage('Пароль успешно изменён', 'ok');
+        } catch (error) {
+            onMessage(
+                error instanceof Error ? error.message : 'Не удалось изменить пароль',
+                'err',
+            );
+        } finally {
+            setPasswordPending(false);
+        }
+    };
+
+    // ── Render ────────────────────────────────────────────────────────────────
     return (
         <main className="screen settings-screen">
             <TopBar title="Настройки" onBack={onBack} />
 
-            {loadingProfile ? (
-                <p className="list-loading">Загружаем профиль…</p>
-            ) : (
-                <form className="settings-form" onSubmit={handleSubmit}>
-                    {/* ── Profile ─────────────────────────────────────────── */}
-                    <p className="settings-section-label">Профиль</p>
+            {/* ── Вкладки ────────────────────────────────────────────────────── */}
+            <div className="calc-tabs" role="tablist" aria-label="Разделы настроек">
+                <button
+                    role="tab"
+                    type="button"
+                    className={`calc-tab${activeTab === 'profile' ? ' active' : ''}`}
+                    aria-selected={activeTab === 'profile'}
+                    onClick={() => setActiveTab('profile')}
+                >
+                    Профиль
+                </button>
+                <button
+                    role="tab"
+                    type="button"
+                    className={`calc-tab${activeTab === 'security' ? ' active' : ''}`}
+                    aria-selected={activeTab === 'security'}
+                    onClick={() => setActiveTab('security')}
+                >
+                    Безопасность
+                </button>
+            </div>
 
-                    <div className="f-row">
-                        <label className="f-col">
-                            <span className="f-label">Имя</span>
-                            <input
-                                className="f-input"
-                                name="nickname"
-                                defaultValue={profile?.nickname ?? session.nickname}
-                                maxLength={NICKNAME_MAX_LENGTH}
-                            />
-                        </label>
-                    </div>
+            {/* ── Контент вкладки Профиль ────────────────────────────────────── */}
+            {activeTab === 'profile' && (
+                loadingProfile ? (
+                    <p className="list-loading">Загружаем профиль…</p>
+                ) : (
+                    <form className="settings-form" onSubmit={handleSubmit}>
+                        {/* Profile */}
+                        <p className="settings-section-label">Профиль</p>
+                        <div className="f-row">
+                            <label className="f-col">
+                                <span className="f-label">Имя</span>
+                                <input
+                                    className="f-input"
+                                    name="nickname"
+                                    defaultValue={profile?.nickname ?? session.nickname}
+                                    maxLength={NICKNAME_MAX_LENGTH}
+                                />
+                            </label>
+                        </div>
 
-                    {/* ── Salary ──────────────────────────────────────────── */}
-                    <p className="settings-section-label">Зарплата</p>
+                        {/* Salary */}
+                        <p className="settings-section-label">Зарплата</p>
+                        <div className="f-row price-row">
+                            <label>
+                                <span className="f-label">Сумма в месяц</span>
+                                <input
+                                    className={`f-input price-input${
+                                        salaryTooLong || salaryOutOfRange ? ' input-error' : ''
+                                    }`}
+                                    name="salary"
+                                    inputMode="decimal"
+                                    value={salaryText}
+                                    onChange={(e) => handleSalaryChange(e.target.value)}
+                                    placeholder="0"
+                                />
+                                {salaryTooLong && (
+                                    <span className="field-hint field-error">Слишком длинное число</span>
+                                )}
+                                {!salaryTooLong && salaryOutOfRange && (
+                                    <span className="field-hint field-error">
+                                        Зарплата от 0 до{' '}
+                                        {SALARY_MAX_VALUE.toLocaleString('ru-RU')}
+                                    </span>
+                                )}
+                            </label>
+                            <label>
+                                <span className="f-label">Валюта</span>
+                                <select
+                                    className="f-input"
+                                    name="salaryCurrency"
+                                    defaultValue={profile?.salary_currency ?? 'RUB'}
+                                >
+                                    {currencies.map((c) => (
+                                        <option key={c} value={c}>{c}</option>
+                                    ))}
+                                </select>
+                            </label>
+                        </div>
 
-                    <div className="f-row price-row">
+                        {/* App preferences */}
+                        <p className="settings-section-label">Приложение</p>
                         <label>
-                            <span className="f-label">Сумма в месяц</span>
-                            <input
-                                className={`f-input price-input${salaryTooLong || salaryOutOfRange ? ' input-error' : ''}`}
-                                name="salary"
-                                inputMode="decimal"
-                                value={salaryText}
-                                onChange={(e) => handleSalaryChange(e.target.value)}
-                                placeholder="0"
-                            />
-                            {salaryTooLong && (
-                                <span className="field-hint field-error">Слишком длинное число</span>
-                            )}
-                            {!salaryTooLong && salaryOutOfRange && (
-                                <span className="field-hint field-error">
-                                    Зарплата должна быть от 0 до {SALARY_MAX_VALUE.toLocaleString('ru-RU')}
-                                </span>
-                            )}
-                        </label>
-                        <label>
-                            <span className="f-label">Валюта</span>
+                            <span className="f-label">Валюта по умолчанию</span>
                             <select
                                 className="f-input"
-                                name="salaryCurrency"
-                                defaultValue={profile?.salary_currency ?? 'RUB'}
+                                name="currency"
+                                defaultValue={defaultCurrency}
                             >
                                 {currencies.map((c) => (
                                     <option key={c} value={c}>{c}</option>
                                 ))}
                             </select>
                         </label>
-                    </div>
+                        <label>
+                            <span className="f-label">Валюта конвертации</span>
+                            <select
+                                className="f-input"
+                                name="displayCurrency"
+                                defaultValue={profile?.display_currency ?? 'RUB'}
+                            >
+                                {currencies.map((c) => (
+                                    <option key={c} value={c}>{c}</option>
+                                ))}
+                            </select>
+                        </label>
 
-                    {/* ── App preferences ─────────────────────────────────── */}
-                    <p className="settings-section-label">Приложение</p>
+                        <button className="btn-main" type="submit" disabled={pending}>
+                            {pending ? <span className="spin" /> : 'Сохранить'}
+                        </button>
+                    </form>
+                )
+            )}
+
+            {/* ── Контент вкладки Безопасность ──────────────────────────────── */}
+            {activeTab === 'security' && (
+                <form
+                    className="settings-form settings-form--security"
+                    onSubmit={handleChangePassword}
+                >
+                    <p className="settings-section-label">Безопасность</p>
 
                     <label>
-                        <span className="f-label">Валюта по умолчанию</span>
-                        <select
+                        <span className="f-label">Текущий пароль</span>
+                        <input
                             className="f-input"
-                            name="currency"
-                            defaultValue={defaultCurrency}
-                        >
-                            {currencies.map((c) => (
-                                <option key={c} value={c}>{c}</option>
-                            ))}
-                        </select>
+                            type={showPasswords ? 'text' : 'password'}
+                            autoComplete="current-password"
+                            value={oldPassword}
+                            onChange={(e) => setOldPassword(e.target.value)}
+                            placeholder="Введите текущий пароль"
+                        />
                     </label>
 
                     <label>
-                        <span className="f-label">Валюта конвертации</span>
-                        <select
-                            className="f-input"
-                            name="displayCurrency"
-                            defaultValue={profile?.display_currency ?? 'RUB'}
-                        >
-                            {currencies.map((c) => (
-                                <option key={c} value={c}>{c}</option>
-                            ))}
-                        </select>
+                        <span className="f-label">Новый пароль</span>
+                        <input
+                            className={`f-input${
+                                newPassword.length > 0 && !newPasswordLongEnough
+                                    ? ' input-error'
+                                    : ''
+                            }`}
+                            type={showPasswords ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            value={newPassword}
+                            onChange={(e) => setNewPassword(e.target.value)}
+                            placeholder="Минимум 8 символов"
+                        />
+                        {newPassword.length > 0 && !newPasswordLongEnough && (
+                            <span className="field-hint field-error">
+                                Пароль должен быть не менее 8 символов
+                            </span>
+                        )}
                     </label>
 
-                    <button className="btn-main" disabled={pending}>
-                        {pending ? <span className="spin" /> : 'Сохранить'}
+                    <label>
+                        <span className="f-label">Повторите новый пароль</span>
+                        <input
+                            className={`f-input${
+                                confirmPassword.length > 0 && !passwordsMatch
+                                    ? ' input-error'
+                                    : ''
+                            }`}
+                            type={showPasswords ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            value={confirmPassword}
+                            onChange={(e) => setConfirmPassword(e.target.value)}
+                            placeholder="Повторите новый пароль"
+                        />
+                        {confirmPassword.length > 0 && !passwordsMatch && (
+                            <span className="field-hint field-error">Пароли не совпадают</span>
+                        )}
+                    </label>
+
+                    {/* Show/hide passwords toggle */}
+                    <label className="settings-show-passwords">
+                        <input
+                            type="checkbox"
+                            checked={showPasswords}
+                            onChange={(e) => setShowPasswords(e.target.checked)}
+                        />
+                        Показать пароли
+                    </label>
+
+                    <button
+                        className="btn-main"
+                        type="submit"
+                        disabled={passwordPending || !passwordFormValid}
+                    >
+                        {passwordPending ? <span className="spin" /> : 'Изменить пароль'}
                     </button>
                 </form>
             )}
 
-            {/* ── Logout — always visible ──────────────────────────────────── */}
+            {/* ── LOGOUT ────────────────────────────────────────────────────── */}
             <button className="nav-row logout-row" type="button" onClick={onLogout}>
                 <span className="nav-row-label">Выйти из аккаунта</span>
                 <span className="dot dot-red" />

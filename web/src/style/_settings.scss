@@ -32,3 +32,27 @@
     color: var(--red);
     border-top: 1.5px solid var(--divider);
 }
+// Форма смены пароля — отделяется разделительной линией сверху
+.settings-form--security {
+    border-top: 1.5px solid var(--divider);
+    padding-top: 24px;
+}
+
+// Чекбокс «Показать пароли» со всеми стилями
+.settings-show-passwords {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+    user-select: none;
+
+    input[type='checkbox'] {
+        width: 16px;
+        height: 16px;
+        accent-color: var(--orange);
+        cursor: pointer;
+    }
+}

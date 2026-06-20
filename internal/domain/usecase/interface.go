@@ -19,6 +19,15 @@ type UserService interface {
 	UpdateUserProfile(ctx context.Context, userID uuid.UUID, d dto.UpdateUserProfileDTO) error
 	GetUserByEmail(ctx context.Context, email string) (dto.UserProfileDTO, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (dto.UserProfileDTO, error)
+
+	// ResetPassword generates and persists a new random password for the account
+	// with the given email. Returns ("", "") when no account matches — the caller
+	// cannot distinguish the two outcomes to prevent email enumeration.
+	// The caller is responsible for delivering newPassword to userEmail (e.g. SMTP).
+	ResetPassword(ctx context.Context, email string) (newPassword, userEmail string, err error)
+
+	// ChangePassword verifies the old password and replaces it with newPassword.
+	ChangePassword(ctx context.Context, userID uuid.UUID, d dto.ChangePasswordDTO) error
 }
 
 type AuthService interface {

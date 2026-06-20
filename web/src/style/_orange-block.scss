@@ -577,49 +577,7 @@
 // Favourite Pill
 // ═══════════════════════════════════════════════════════════════════════
 
-.fav-pill {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
 
-    margin: 2px 20px 10px;
-    padding: 12px 14px;
-
-    border-radius: 16px;
-    border: 1px solid rgba($orange, 0.18);
-
-    background: linear-gradient(
-                    135deg,
-                    rgba(255, 140, 60, 0.10),
-                    rgba(255, 255, 255, 0.9)
-    );
-
-    box-shadow:
-            0 6px 18px rgba($orange, 0.18),
-            0 1px 3px rgba($ink, 0.05);
-
-    cursor: pointer;
-
-    transition:
-            transform 0.15s ease,
-            box-shadow 0.15s ease;
-
-    &:active {
-        transform: scale(0.98);
-    }
-
-    &:disabled {
-        opacity: 0.45;
-    }
-
-    &.is-shuffled {
-        border-color: rgba($orange, 0.45);
-
-        box-shadow:
-                0 10px 26px rgba($orange, 0.12),
-                0 1px 3px rgba($ink, 0.06);
-    }
-}
 
 .fav-pill__left {
     display: flex;
@@ -807,7 +765,7 @@
 
 .ob-right .ob-item-emoji {
     position: absolute;
-    top: 14px;
+    top: 4px;
     right: 14px;
 
     margin: 0;
@@ -817,4 +775,635 @@
     --emoji-size: 46px;
 
     padding-top: calc(var(--emoji-size) + 24px);
+}
+// ═══════════════════════════════════════════════════════════════════════
+// Orange Block
+// ═══════════════════════════════════════════════════════════════════════
+
+.orange-block {
+    position: relative;
+    margin: 16px 20px 10px;
+
+    border-radius: 22px;
+    overflow: hidden;
+
+    border: 1.5px solid rgba($orange, 0.22);
+
+    box-shadow:
+            0 0 0 4px rgba($orange, 0.05),
+            0 8px 28px rgba($orange, 0.12),
+            0 2px 6px rgba($ink, 0.06);
+}
+
+.screen .orange-block {
+    margin-top: 16px;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Split Layout
+// ═══════════════════════════════════════════════════════════════════════
+
+.ob-split {
+    position: relative;
+
+    display: flex;
+    min-height: 245px;
+
+    padding-top: 47px;
+
+    background: var(--white);
+
+    border-radius: inherit;
+    overflow: hidden;
+
+    &::after {
+        content: '';
+        position: absolute;
+        right: 0;
+        top: 0;
+        bottom: 0;
+
+        width: 58%;
+
+        background: linear-gradient(
+                        148deg,
+                        #fff6f0 0%,
+                        #fde1c6 100%
+        );
+
+        clip-path: polygon(
+                        28% 0%,
+                        100% 0%,
+                        100% 100%,
+                        0% 100%
+        );
+
+        z-index: 0;
+        pointer-events: none;
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Columns
+// ═══════════════════════════════════════════════════════════════════════
+
+.ob-left,
+.ob-right {
+    flex: 1;
+
+    position: relative;
+    z-index: 1;
+
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.ob-left {
+    padding: 14px 40px 0 16px;
+}
+
+.ob-right {
+    position: relative;
+    padding: 14px 14px 16px;
+    background: transparent;
+
+    // Grid позволяет зафиксировать эмодзи в углу
+    display: grid;
+    grid-template-rows: auto 1fr;
+    grid-template-columns: 1fr auto;
+
+    > * {
+        position: relative;
+        z-index: 2;
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Top Header
+// ═══════════════════════════════════════════════════════════════════════
+
+.ob-top-edge {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+
+    height: 40px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    padding: 0 16px;
+
+    z-index: 20;
+
+    background: rgba(255, 255, 255, 0.55);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(10px);
+
+    border-bottom: 1px solid rgba($orange, 0.18);
+
+    pointer-events: none;
+
+    &::after {
+        content: '';
+
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -8px;
+
+        height: 1px;
+
+        background: linear-gradient(
+                        90deg,
+                        transparent 0%,
+                        rgba($orange, 0.18) 10%,
+                        rgba($orange, 0.35) 50%,
+                        rgba($orange, 0.18) 90%,
+                        transparent 100%
+        );
+    }
+}
+
+.ob-top-divider {
+    position: absolute;
+    left: 50%;
+    top: 8px;
+    bottom: 8px;
+    width: 1px;
+    background: rgba($orange, 0.25);
+    transform: translateX(-50%);
+}
+
+.ob-top-left,
+.ob-top-right {
+    font-size: 10px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: $orange;
+}
+
+.ob-top-left {
+    padding-left: 10px;
+}
+
+.ob-top-right {
+    padding-right: 10px;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Center Button
+// ═══════════════════════════════════════════════════════════════════════
+
+.ob-or-wrap {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 10;
+
+    &::before {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: -90px;
+        bottom: -90px;
+        width: 1px;
+        background: linear-gradient(
+                        to bottom,
+                        transparent 0%,
+                        rgba($orange, 0.20) 25%,
+                        rgba($orange, 0.20) 75%,
+                        transparent 100%
+        );
+        transform: translateX(-50%);
+        z-index: -1;
+        pointer-events: none;
+    }
+}
+
+.ob-or-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    width: clamp(50px, 6vw, 58px);
+    height: clamp(50px, 6vw, 58px);
+    border-radius: 50%;
+    border: 2px solid rgba($orange, 0.32);
+    background: linear-gradient(150deg, #ffffff 55%, #fff8f3 100%);
+    box-shadow:
+            0 0 0 5px rgba($orange, 0.07),
+            0 4px 18px rgba($orange, 0.22),
+            inset 0 1px 2px rgba(255, 255, 255, 0.95);
+    cursor: pointer;
+    transition:
+            box-shadow 0.2s ease,
+            border-color 0.2s ease,
+            transform 0.15s ease;
+
+    &:hover:not(:disabled) {
+        border-color: rgba($orange, 0.60);
+        box-shadow:
+                0 0 0 7px rgba($orange, 0.12),
+                0 6px 22px rgba($orange, 0.32),
+                inset 0 1px 2px rgba(255, 255, 255, 0.95);
+        transform: scale(1.06);
+    }
+
+    &:active:not(:disabled) {
+        transform: scale(0.92);
+    }
+
+    &:disabled {
+        opacity: 0.38;
+        cursor: not-allowed;
+    }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: 3px;
+    }
+}
+
+.ob-or-icon {
+    font-size: 20px;
+    line-height: 1;
+    color: $orange;
+    display: inline-block;
+    transform: rotate(var(--arrow-rotate, 0deg)) scale(var(--arrow-scale, 1));
+    transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+    will-change: transform;
+}
+
+.ob-or-label {
+    margin-top: 1px;
+    font-size: 8px;
+    font-weight: 900;
+    color: $orange;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    line-height: 1;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Chips
+// ═══════════════════════════════════════════════════════════════════════
+
+.ob-chip {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    flex-shrink: 0;
+    max-width: 100%;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1.5px solid rgba($orange, 0.28);
+    background: rgba($orange, 0.06);
+    color: $orange;
+    font-size: 8px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Goal
+// ═══════════════════════════════════════════════════════════════════════
+
+.ob-item-emoji {
+    margin: 0;
+    font-size: 46px;
+    line-height: 1;
+    user-select: none;
+    flex-shrink: 0;
+
+    // Внутри об‑right позиционируем в верхний правый угол
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+    align-self: start;
+}
+
+.ob-goal-name-wrap {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+}
+
+.ob-goal-name {
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 900;
+    line-height: 1.2;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ob-pin-btn {
+    appearance: none;
+    padding: 0;
+    background: none;
+    border: none;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0.78;
+    flex-shrink: 0;
+    transition: opacity 0.15s, transform 0.15s;
+
+    &:hover {
+        opacity: 1;
+        transform: scale(1.22);
+    }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: 2px;
+        border-radius: 4px;
+    }
+}
+
+.ob-goal-price {
+    font-family: var(--ff-h);
+    font-size: 22px;
+    font-weight: 900;
+    line-height: 1.1;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    letter-spacing: -0.01em;
+}
+
+.ob-price-sublabel {
+    margin-top: -1px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Equivalent
+// ═══════════════════════════════════════════════════════════════════════
+
+.ob-equiv-count {
+    font-family: var(--ff-h);
+    font-size: 34px;
+    font-weight: 950;
+    line-height: 1;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    letter-spacing: -0.02em;
+
+    // контент занимает оставшееся место
+    grid-column: 1;
+    grid-row: 2;
+    align-self: end;
+}
+
+.ob-equiv-label {
+    max-width: 100%;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    grid-column: 1;
+    grid-row: 3;
+}
+
+.ob-equiv-price {
+    margin-top: -2px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+
+    grid-column: 1;
+    grid-row: 4;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Variants
+// ═══════════════════════════════════════════════════════════════════════
+
+.ob-variants-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    align-self: flex-start;
+    margin-top: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1.5px solid rgba($orange, 0.30);
+    background: rgba($orange, 0.07);
+    color: $orange;
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s;
+
+    &:hover {
+        background: rgba($orange, 0.15);
+    }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: 2px;
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Empty States
+// ═══════════════════════════════════════════════════════════════════════
+
+.ob-no-expense {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    padding: 12px 0;
+    text-align: center;
+    line-height: 1.65;
+    font-size: 12px;
+    font-weight: 700;
+    color: rgba($ink, 0.38);
+}
+
+.ob-empty {
+    padding: 40px 28px;
+    text-align: center;
+    line-height: 1.6;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Background
+// ═══════════════════════════════════════════════════════════════════════
+
+@keyframes bg-fade-in {
+    from { opacity: 0; }
+    to { opacity: 0.15; }
+}
+
+.ob-category-bg {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background-size: cover;
+    background-position: center;
+    pointer-events: none;
+    animation: bg-fade-in 0.3s ease-in-out;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Favourite Pill
+// ═══════════════════════════════════════════════════════════════════════
+
+.fav-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 2px 20px 10px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    border: 1px solid rgba($orange, 0.18);
+    background: linear-gradient(135deg, rgba(255, 140, 60, 0.10), rgba(255, 255, 255, 0.9));
+    box-shadow: 0 6px 18px rgba($orange, 0.18), 0 1px 3px rgba($ink, 0.05);
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+
+    &:active {
+        transform: scale(0.98);
+    }
+
+    &:disabled {
+        opacity: 0.45;
+    }
+
+    &.is-shuffled {
+        border-color: rgba($orange, 0.45);
+        box-shadow: 0 10px 26px rgba($orange, 0.12), 0 1px 3px rgba($ink, 0.06);
+    }
+}
+
+.fav-pill__left {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.fav-pill__label {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba($ink, 0.55);
+}
+
+.fav-pill__name {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fav-pill__right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.fav-pill__price {
+    font-size: 13px;
+    font-weight: 900;
+    color: var(--ink);
+    white-space: nowrap;
+}
+
+.fav-pill__action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid rgba($orange, 0.25);
+    background: rgba($orange, 0.12);
+    color: $orange;
+    font-size: 14px;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Responsive
+// ═══════════════════════════════════════════════════════════════════════
+
+@media (max-width: 380px) {
+    .ob-item-emoji {
+        font-size: 36px;
+    }
+
+    .ob-goal-price {
+        font-size: 18px;
+    }
+
+    .ob-equiv-count {
+        font-size: 26px;
+    }
+
+    .ob-goal-name {
+        font-size: 13px;
+    }
+
+    .ob-equiv-label {
+        font-size: 11px;
+    }
+
+    .ob-chip {
+        font-size: 7px;
+        padding: 2px 7px;
+    }
+
+    .ob-or-btn {
+        width: 50px;
+        height: 50px;
+    }
+
+    .ob-or-icon {
+        font-size: 17px;
+    }
+}
+.ob-equiv-label--compact {
+    font-family: var(--ff-h);
+    font-size: 13px;          // можно 20px, если нужно крупнее
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    letter-spacing: -0.02em;
 }

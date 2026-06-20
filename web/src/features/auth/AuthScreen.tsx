@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useState } from 'react';
-import { authApi, type RegisterPayload } from '../../api/services';
+import { authApi, passwordApi, type RegisterPayload } from '../../api/services';
 import type { AuthSession } from '../../types/api';
 
 interface AuthScreenProps {
@@ -9,17 +9,26 @@ interface AuthScreenProps {
 }
 
 type AuthTab = 'login' | 'register';
+/** 'tabs' shows login/register tab UI; 'forgot' shows the reset-password form. */
+type AuthView = 'tabs' | 'forgot';
 
 export function AuthScreen({ onAuthenticated, onMessage }: AuthScreenProps) {
   const [tab, setTab] = useState<AuthTab>('login');
+  const [view, setView] = useState<AuthView>('tabs');
   const [pending, setPending] = useState(false);
+  // True once the reset request has been submitted (success or not).
+  const [forgotSubmitted, setForgotSubmitted] = useState(false);
 
+  // ── Login ─────────────────────────────────────────────────────────────────
   const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setPending(true);
     try {
-      const session = await authApi.login(String(form.get('email')).trim(), String(form.get('password')));
+      const session = await authApi.login(
+          String(form.get('email')).trim(),
+          String(form.get('password')),
+      );
       onAuthenticated(session);
     } catch (error) {
       onMessage(error instanceof Error ? error.message : 'Не удалось войти', 'err');
@@ -28,6 +37,7 @@ export function AuthScreen({ onAuthenticated, onMessage }: AuthScreenProps) {
     }
   };
 
+  // ── Register ──────────────────────────────────────────────────────────────
   const handleRegister = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -42,36 +52,209 @@ export function AuthScreen({ onAuthenticated, onMessage }: AuthScreenProps) {
       onMessage('Аккаунт создан. Теперь войдите.', 'ok');
       setTab('login');
     } catch (error) {
-      onMessage(error instanceof Error ? error.message : 'Не удалось зарегистрироваться', 'err');
+      onMessage(
+          error instanceof Error ? error.message : 'Не удалось зарегистрироваться',
+          'err',
+      );
     } finally {
       setPending(false);
     }
   };
 
+  // ── Forgot password ───────────────────────────────────────────────────────
+  const handleForgotPassword = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get('email')).trim();
+    setPending(true);
+    try {
+      await passwordApi.reset(email);
+    } catch {
+      // Server always returns 200 — errors here are network issues.
+      // We still show the same "check your email" message to avoid
+      // confusing the user with technical details.
+    } finally {
+      setPending(false);
+      setForgotSubmitted(true);
+    }
+  };
+
+  const goBackToLogin = () => {
+    setView('tabs');
+    setForgotSubmitted(false);
+  };
+
+  // ═════════════════════════════════════════════════════════════════════════
+  // FORGOT PASSWORD VIEW
+  // ═════════════════════════════════════════════════════════════════════════
+  if (view === 'forgot') {
+    return (
+        <main className="auth-screen">
+          <div className="auth-logo">Могу<br /><span>Позволить</span></div>
+          <p className="auth-subtitle">Восстановление доступа</p>
+
+          {forgotSubmitted ? (
+              // Success state — always shown after submit regardless of email existence
+              <div className="auth-form">
+                <div style={{
+                  padding: '20px',
+                  background: 'var(--paper)',
+                  borderRadius: '12px',
+                  border: '1.5px solid var(--divider)',
+                  color: 'var(--ink)',
+                  fontSize: '14px',
+                  fontWeight: 700,
+                  lineHeight: 1.65,
+                }}>
+                  📬 Если аккаунт с таким email существует, мы отправили письмо с временным паролем. Проверьте папку «Спам», если письмо не пришло.
+                </div>
+                <p style={{
+                  margin: '4px 0 0',
+                  color: 'var(--muted)',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                }}>
+                  После входа смените пароль в настройках.
+                </p>
+                <button className="btn-main" type="button" onClick={goBackToLogin}>
+                  Войти
+                </button>
+              </div>
+          ) : (
+              // Email input form
+              <form className="auth-form" onSubmit={handleForgotPassword}>
+                <p style={{
+                  margin: '0 0 4px',
+                  color: 'var(--muted)',
+                  fontSize: '14px',
+                  fontWeight: 700,
+                  lineHeight: 1.6,
+                }}>
+                  Введите email, указанный при регистрации. Мы отправим письмо с временным паролем.
+                </p>
+                <Field
+                    label="Email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                />
+                <button className="btn-main" type="submit" disabled={pending}>
+                  {pending ? <span className="spin" /> : 'Отправить письмо'}
+                </button>
+                <button
+                    className="btn-main secondary"
+                    type="button"
+                    style={{ marginTop: 0 }}
+                    onClick={goBackToLogin}
+                >
+                  ← Назад к входу
+                </button>
+              </form>
+          )}
+        </main>
+    );
+  }
+
+  // ═════════════════════════════════════════════════════════════════════════
+  // TABS VIEW (login / register)
+  // ═════════════════════════════════════════════════════════════════════════
   return (
       <main className="auth-screen">
         <div className="auth-logo">Могу<br /><span>Позволить</span></div>
         <p className="auth-subtitle">Сравните мечту с ежедневными расходами</p>
 
         <div className="auth-tabs" role="tablist" aria-label="Авторизация">
-          <button className={`auth-tab ${tab === 'login' ? 'active' : ''}`} type="button" onClick={() => setTab('login')}>Вход</button>
-          <button className={`auth-tab ${tab === 'register' ? 'active' : ''}`} type="button" onClick={() => setTab('register')}>Регистрация</button>
+          <button
+              className={`auth-tab ${tab === 'login' ? 'active' : ''}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === 'login'}
+              onClick={() => setTab('login')}
+          >
+            Вход
+          </button>
+          <button
+              className={`auth-tab ${tab === 'register' ? 'active' : ''}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === 'register'}
+              onClick={() => setTab('register')}
+          >
+            Регистрация
+          </button>
         </div>
 
         {tab === 'login' ? (
             <form className="auth-form" onSubmit={handleLogin}>
-              <Field label="Email" name="email" type="email" autoComplete="email" required />
-              <Field label="Пароль" name="password" type="password" autoComplete="current-password" minLength={8} required />
-              <button className="btn-main" disabled={pending}>{pending ? <span className="spin" /> : 'Войти'}</button>
+              <Field
+                  label="Email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+              />
+              <Field
+                  label="Пароль"
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  minLength={8}
+                  required
+              />
+              <button className="btn-main" type="submit" disabled={pending}>
+                {pending ? <span className="spin" /> : 'Войти'}
+              </button>
+              {/* Forgot password link */}
+              <button
+                  type="button"
+                  onClick={() => setView('forgot')}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: '6px 0 0',
+                    color: 'var(--muted)',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    textAlign: 'center',
+                    width: '100%',
+                    transition: 'color .15s',
+                  }}
+                  onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.color = 'var(--ink)'; }}
+                  onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.color = 'var(--muted)'; }}
+              >
+                Забыли пароль?
+              </button>
             </form>
         ) : (
             <form className="auth-form" onSubmit={handleRegister}>
               <div className="f-row">
-                <Field label="Никнейм" name="nickname" autoComplete="given-name" required />
+                <Field
+                    label="Никнейм"
+                    name="nickname"
+                    autoComplete="given-name"
+                    required
+                />
               </div>
-              <Field label="Email" name="email" type="email" autoComplete="email" required />
-              <Field label="Пароль" name="password" type="password" autoComplete="new-password" minLength={8} required />
-              <button className="btn-main" disabled={pending}>{pending ? <span className="spin" /> : 'Создать аккаунт'}</button>
+              <Field
+                  label="Email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+              />
+              <Field
+                  label="Пароль"
+                  name="password"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  required
+              />
+              <button className="btn-main" type="submit" disabled={pending}>
+                {pending ? <span className="spin" /> : 'Создать аккаунт'}
+              </button>
             </form>
         )}
       </main>

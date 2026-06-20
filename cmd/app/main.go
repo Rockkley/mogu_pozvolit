@@ -21,6 +21,7 @@ import (
 	"mogu_pozvolit/internal/importer/providers/wildberries"
 	"mogu_pozvolit/internal/repository/sqlite"
 	h "mogu_pozvolit/internal/transport/handlers"
+	"mogu_pozvolit/pkg/email"
 )
 
 func main() {
@@ -32,12 +33,10 @@ func main() {
 	defer stop()
 
 	db, err := sqlite.Open(cfg.DBPath)
-
 	if err != nil {
 		log.Error("open db", "err", err)
 		os.Exit(1)
 	}
-
 	defer db.Close()
 
 	// ── Repositories ──────────────────────────────────────────────────────────
@@ -53,21 +52,37 @@ func main() {
 	auth := authUC.New(userRepo, sessionRepo, cfg.SessionTTL)
 	items := itemlistUC.New(itemRepo, userRepo, fxSvc)
 
-	// ── Scraper ──────────────────────────────────────────────────────────────
+	// ── Email ─────────────────────────────────────────────────────────────────
+	var emailSender *email.Sender
+
+	if cfg.SMTP != nil {
+		emailSender = email.NewSender(config.SMTPConfig{
+			Host:     cfg.SMTP.Host,
+			Port:     cfg.SMTP.Port,
+			Username: cfg.SMTP.Username,
+			Password: cfg.SMTP.Password,
+			From:     cfg.SMTP.From,
+			TLSMode:  cfg.SMTP.TLSMode,
+		}, log)
+		log.Info("email sender configured", "host", cfg.SMTP.Host, "port", cfg.SMTP.Port, "username", cfg.SMTP.Username, "password", cfg.SMTP.Password)
+	} else {
+		log.Warn("SMTP_HOST not set — password reset emails will be logged, not sent")
+	}
+
+	// ── Scraper ───────────────────────────────────────────────────────────────
 	importHTTP := httpclient.New(20 * time.Second)
 
-	// Браузерный провайдер для Ozon (обходит антибот-защиту)
 	ozonProv, _, browserCleanup := ozonBrowser.New()
-	defer browserCleanup() // освободим ресурсы браузера при выходе
+	defer browserCleanup()
 
 	importerSvc := importer.New(
-		ozonProv,                    // Ozon через chromedp
-		wildberries.New(importHTTP), // Wildberries пока через HTTP
+		ozonProv,
+		wildberries.New(importHTTP),
 	)
 
 	// ── Transport ─────────────────────────────────────────────────────────────
 	appHandlers := h.NewHandlers(
-		h.NewUserHandlers(users, log),
+		h.NewUserHandlers(users, emailSender, log),
 		h.NewAuthHandlers(auth, log),
 		h.NewItemHandlers(items, importerSvc, log),
 		importerSvc,
@@ -83,8 +98,9 @@ func main() {
 		IdleTimeout:  cfg.IdleTimeout,
 	}
 
+	// ── Background FX refresh ─────────────────────────────────────────────────
 	go func() {
-		if err = fxSvc.RefreshKnownRates(context.Background(), "RUB"); err != nil {
+		if err := fxSvc.RefreshKnownRates(context.Background(), "RUB"); err != nil {
 			log.Warn("initial fx rates refresh", "err", err)
 		}
 
@@ -96,14 +112,14 @@ func main() {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				if err = fxSvc.RefreshKnownRates(context.Background(), "RUB"); err != nil {
+				if err := fxSvc.RefreshKnownRates(context.Background(), "RUB"); err != nil {
 					log.Warn("scheduled fx rates refresh", "err", err)
 				}
 			}
 		}
 	}()
 
-	// ── Фоновая очистка истёкших сессий ──────────────────────────────────────
+	// ── Background session cleanup ────────────────────────────────────────────
 	go func() {
 		ticker := time.NewTicker(time.Hour)
 		defer ticker.Stop()
@@ -122,7 +138,6 @@ func main() {
 
 	go func() {
 		log.Info("server starting", "addr", cfg.HTTPAddr)
-
 		if err = srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Error("server error", "err", err)
 			os.Exit(1)

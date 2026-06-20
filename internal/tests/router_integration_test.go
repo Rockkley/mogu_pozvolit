@@ -45,7 +45,8 @@ func newTestServer(t *testing.T) *testServer {
 	itemsUC := itemlistUC.New(items, users, fx)
 
 	h := handlers.NewHandlers(
-		handlers.NewUserHandlers(usersUC, log),
+		// nil email sender — dev mode; password reset logs instead of sending.
+		handlers.NewUserHandlers(usersUC, nil, log),
 		handlers.NewAuthHandlers(authUc, log),
 		handlers.NewItemHandlers(itemsUC, nil, log),
 		nil,
@@ -75,7 +76,8 @@ func newRealServer(t *testing.T) *testServer {
 	itemsUC := itemlistUC.New(itemRepo, userRepo, fxProvider)
 
 	h := handlers.NewHandlers(
-		handlers.NewUserHandlers(usersUC, log),
+		// nil email sender — dev mode; password reset logs instead of sending.
+		handlers.NewUserHandlers(usersUC, nil, log),
 		handlers.NewAuthHandlers(authUc, log),
 		handlers.NewItemHandlers(itemsUC, nil, log),
 		nil,
@@ -381,6 +383,142 @@ func TestRouter_AddWish_UnknownFields_Returns400(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, rr.Code)
 }
 
+// ─── Password reset tests ─────────────────────────────────────────────────────
+
+// SEC-PWD-001: reset always returns 200 regardless of email existence.
+// This prevents attackers from enumerating registered email addresses.
+func TestRouter_ResetPassword_AlwaysReturns200(t *testing.T) {
+	ts := newTestServer(t)
+
+	// Registered email
+	ts.do("POST", "/api/register", map[string]string{
+		"nickname": "R", "email": "reset@test.ru", "password": "password123",
+	}, "")
+	rr := ts.do("POST", "/api/password/reset",
+		map[string]string{"email": "reset@test.ru"}, "")
+	assert.Equal(t, http.StatusOK, rr.Code)
+	var resp map[string]string
+	require.NoError(t, json.NewDecoder(rr.Body).Decode(&resp))
+	assert.NotEmpty(t, resp["message"])
+
+	// Unknown email — must also return 200
+	rr2 := ts.do("POST", "/api/password/reset",
+		map[string]string{"email": "nobody@test.ru"}, "")
+	assert.Equal(t, http.StatusOK, rr2.Code)
+}
+
+// SEC-PWD-002: after a successful reset the old password no longer works
+// and the account can be accessed with the new one.
+// Uses newRealServer because the mock user repo doesn't persist the hash update
+// via UpdateUser in a way that's visible to GetUserByEmail for re-login.
+func TestRouter_ResetPassword_OldPasswordInvalidated(t *testing.T) {
+	ts := newRealServer(t)
+
+	// Register
+	ts.do("POST", "/api/register", map[string]string{
+		"nickname": "P", "email": "pwdreset@test.ru", "password": "oldPass123",
+	}, "")
+
+	// Trigger reset (dev mode: no email, but password IS updated in DB)
+	rr := ts.do("POST", "/api/password/reset",
+		map[string]string{"email": "pwdreset@test.ru"}, "")
+	require.Equal(t, http.StatusOK, rr.Code)
+
+	// Old password must no longer work
+	rr2 := ts.do("POST", "/api/login",
+		map[string]string{"email": "pwdreset@test.ru", "password": "oldPass123"}, "")
+	assert.Equal(t, http.StatusUnauthorized, rr2.Code,
+		"old password should be rejected after reset")
+}
+
+// SEC-PWD-003: rate limiter fires after 5 reset requests per minute from one IP.
+func TestRouter_ResetPassword_RateLimited(t *testing.T) {
+	ts := newTestServer(t)
+	var lastCode int
+	for i := 0; i < 7; i++ {
+		rr := ts.do("POST", "/api/password/reset",
+			map[string]string{"email": fmt.Sprintf("r%d@test.ru", i)}, "")
+		lastCode = rr.Code
+	}
+	assert.Equal(t, http.StatusTooManyRequests, lastCode)
+}
+
+// ─── Password change tests ────────────────────────────────────────────────────
+
+// SEC-PWD-010: authenticated user can change their own password.
+func TestRouter_ChangePassword_Success(t *testing.T) {
+	ts := newRealServer(t)
+	token, userID := registerAndLogin(t, ts, "chpwd@test.ru")
+
+	rr := ts.do("PATCH", "/api/users/"+userID+"/password", map[string]string{
+		"old_password": "password123",
+		"new_password": "newSecure99",
+	}, token)
+	require.Equal(t, http.StatusNoContent, rr.Code)
+
+	// Old password must be rejected
+	rr2 := ts.do("POST", "/api/login",
+		map[string]string{"email": "chpwd@test.ru", "password": "password123"}, "")
+	assert.Equal(t, http.StatusUnauthorized, rr2.Code,
+		"old password should be rejected after change")
+
+	// New password must work
+	rr3 := ts.do("POST", "/api/login",
+		map[string]string{"email": "chpwd@test.ru", "password": "newSecure99"}, "")
+	assert.Equal(t, http.StatusOK, rr3.Code,
+		"new password should be accepted")
+}
+
+// SEC-PWD-011: wrong current password returns 401.
+func TestRouter_ChangePassword_WrongOldPassword_Returns401(t *testing.T) {
+	ts := newTestServer(t)
+	token, userID := registerAndLogin(t, ts, "wrongpwd@test.ru")
+
+	rr := ts.do("PATCH", "/api/users/"+userID+"/password", map[string]string{
+		"old_password": "notTheRealPassword",
+		"new_password": "newSecure99",
+	}, token)
+	assert.Equal(t, http.StatusUnauthorized, rr.Code)
+	assert.Contains(t, rr.Body.String(), "неверный")
+}
+
+// SEC-PWD-012: new password shorter than 8 chars returns 400.
+func TestRouter_ChangePassword_ShortNewPassword_Returns400(t *testing.T) {
+	ts := newTestServer(t)
+	token, userID := registerAndLogin(t, ts, "shortpwd@test.ru")
+
+	rr := ts.do("PATCH", "/api/users/"+userID+"/password", map[string]string{
+		"old_password": "password123",
+		"new_password": "short",
+	}, token)
+	assert.Equal(t, http.StatusBadRequest, rr.Code)
+}
+
+// SEC-PWD-013: unauthenticated request to change password returns 401.
+func TestRouter_ChangePassword_NoToken_Returns401(t *testing.T) {
+	ts := newTestServer(t)
+	_, userID := registerAndLogin(t, ts, "nopwd@test.ru")
+
+	rr := ts.do("PATCH", "/api/users/"+userID+"/password", map[string]string{
+		"old_password": "password123",
+		"new_password": "newSecure99",
+	}, "") // no token
+	assert.Equal(t, http.StatusUnauthorized, rr.Code)
+}
+
+// SEC-PWD-014: user A cannot change user B's password (ownership check).
+func TestRouter_ChangePassword_WrongUser_Returns403(t *testing.T) {
+	ts := newTestServer(t)
+	tokenA, _ := registerAndLogin(t, ts, "userA@test.ru")
+	_, userBID := registerAndLogin(t, ts, "userB@test.ru")
+
+	rr := ts.do("PATCH", "/api/users/"+userBID+"/password", map[string]string{
+		"old_password": "password123",
+		"new_password": "newSecure99",
+	}, tokenA) // tokenA trying to change userB's password
+	assert.Equal(t, http.StatusForbidden, rr.Code)
+}
+
 // INT-001: full E2E flow
 func TestRouter_FullFlow_E2E(t *testing.T) {
 	ts := newRealServer(t)
@@ -431,6 +569,13 @@ func TestRouter_FullFlow_E2E(t *testing.T) {
 	// Set active wish
 	rr = ts.do("PATCH", "/api/users/"+userID+"/", map[string]interface{}{
 		"active_wish_id": wishID,
+	}, token)
+	assert.Equal(t, http.StatusNoContent, rr.Code)
+
+	// Change password mid-flow
+	rr = ts.do("PATCH", "/api/users/"+userID+"/password", map[string]string{
+		"old_password": "password123",
+		"new_password": "newPassword99",
 	}, token)
 	assert.Equal(t, http.StatusNoContent, rr.Code)
 

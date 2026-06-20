@@ -29,16 +29,21 @@ func NewRouter(ctx context.Context, h *Handlers, auth TokenValidator) *chi.Mux {
 	})
 
 	r.Route("/api", func(r chi.Router) {
+		// ── Public endpoints (rate-limited) ───────────────────────────────────
 		r.With(rateLimiter(ctx, 10, time.Minute)).Post("/register", h.Users.Register)
 		r.With(rateLimiter(ctx, 10, time.Minute)).Post("/login", h.Auth.Login)
 
+		// Password reset is public and rate-limited to 5 req/min per IP to
+		// limit brute-force attempts against the endpoint.
+		r.With(rateLimiter(ctx, 5, time.Minute)).Post("/password/reset", h.Users.ResetPassword)
+
 		r.Get("/currencies", h.Items.Currencies)
 
+		// ── Authenticated endpoints ───────────────────────────────────────────
 		r.Group(func(r chi.Router) {
 			r.Use(AuthMiddleware(auth))
 
 			r.Post("/logout", h.Auth.Logout)
-
 			r.Post("/wishes/import", h.Items.ImportWish)
 
 			r.Route("/users/{userID}", func(r chi.Router) {
@@ -46,6 +51,9 @@ func NewRouter(ctx context.Context, h *Handlers, auth TokenValidator) *chi.Mux {
 
 				r.Get("/", h.Users.GetProfile)
 				r.Patch("/", h.Users.UpdateProfile)
+
+				// Password change requires auth + ownership — same as other user routes.
+				r.Patch("/password", h.Users.ChangePassword)
 
 				r.Post("/wishes", h.Items.AddWish)
 				r.Get("/wishes", h.Items.ListWishes)
@@ -57,7 +65,6 @@ func NewRouter(ctx context.Context, h *Handlers, auth TokenValidator) *chi.Mux {
 
 				r.Get("/calculate", h.Items.Calculate)
 			})
-
 		})
 	})
 
@@ -83,7 +90,7 @@ func securityHeaders(next http.Handler) http.Handler {
 
 // rateLimiter is a simple in-memory per-IP limiter.
 // max — maximum requests per window.
-// Used only for public endpoints (/login, /register).
+// Used only for public endpoints (/login, /register, /password/reset).
 //
 // For a multi-replica production deployment, replace with a Redis-backed solution.
 //

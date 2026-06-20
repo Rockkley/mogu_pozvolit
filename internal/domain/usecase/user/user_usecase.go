@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -128,6 +129,69 @@ func (u *UserUsecase) GetUserByID(ctx context.Context, id uuid.UUID) (dto.UserPr
 
 func (u *UserUsecase) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 	return u.repo.DeleteUser(ctx, userID)
+}
+
+// ResetPassword generates a new random password for the account with the given
+// email. If no account exists for that email the function returns ("", "", nil)
+// so the caller cannot distinguish the two outcomes (email-enumeration
+// prevention). A bcrypt timing-safe check is still performed to equalise
+// latency.
+//
+// When a user is found the new password hash is persisted immediately.
+// The caller receives (newPassword, userEmail) and is responsible for
+// delivering newPassword to the user (e.g. via email).
+func (u *UserUsecase) ResetPassword(ctx context.Context, email string) (newPassword, userEmail string, err error) {
+	usr, fetchErr := u.repo.GetUserByEmail(ctx, email)
+	if fetchErr != nil {
+		if errors.Is(fetchErr, apperrors.ErrUserNotFound) {
+			// Equalise response time — prevent email enumeration via timing.
+			password.TimingSafeCheck(email)
+			return "", "", nil
+		}
+		return "", "", fmt.Errorf("reset password: get user: %w", fetchErr)
+	}
+
+	generated, genErr := password.GenerateRandom(12)
+	if genErr != nil {
+		return "", "", fmt.Errorf("reset password: generate: %w", genErr)
+	}
+
+	hash, hashErr := password.Hash(generated)
+	if hashErr != nil {
+		return "", "", fmt.Errorf("reset password: hash: %w", hashErr)
+	}
+
+	usr.PasswordHash = hash
+	if updateErr := u.repo.UpdateUser(ctx, usr); updateErr != nil {
+		return "", "", fmt.Errorf("reset password: update: %w", updateErr)
+	}
+
+	return generated, usr.Email, nil
+}
+
+// ChangePassword verifies oldPassword against the stored hash and, on success,
+// replaces it with a hash of newPassword.
+func (u *UserUsecase) ChangePassword(ctx context.Context, userID uuid.UUID, d dto.ChangePasswordDTO) error {
+	if err := d.Validate(); err != nil {
+		return err
+	}
+
+	usr, err := u.repo.GetUserByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+
+	if !password.Verify(usr.PasswordHash, d.OldPassword) {
+		return apperrors.ErrInvalidCredentials
+	}
+
+	hash, err := password.Hash(d.NewPassword)
+	if err != nil {
+		return fmt.Errorf("change password: hash: %w", err)
+	}
+
+	usr.PasswordHash = hash
+	return u.repo.UpdateUser(ctx, usr)
 }
 
 func userToDTO(usr entity.User) dto.UserProfileDTO {
