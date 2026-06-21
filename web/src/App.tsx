@@ -300,6 +300,9 @@ export function App() {
                     onRestoreWish={handleRestoreWish}
                     onRestoreExpense={handleRestoreExpense}
                     onNavigate={setScreen}
+                    userSalary={items.userSalary}
+                    userSalaryCurrency={items.userSalaryCurrency}
+                    exchangeRates={items.exchangeRates}
                 />
             )}
 

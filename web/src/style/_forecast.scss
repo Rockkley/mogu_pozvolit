@@ -1,0 +1,141 @@
+// ── Forecast months badge (in ob-top) ────────────────────────────────────────
+
+.ob-months-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba($orange, .12);
+  color: $orange;
+  font-size: 12px;
+  font-weight: 900;
+  font-family: var(--ff-b);
+  cursor: pointer;
+  transition: background .13s, transform .1s;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) { background: rgba($orange, .22); }
+  &:active:not(:disabled) { transform: scale(.94); }
+
+  &--empty {
+    background: rgba($ink, .06);
+    color: var(--muted);
+
+    &:hover:not(:disabled) { background: rgba($ink, .11); }
+  }
+
+  &:focus-visible {
+    outline: 2px solid $orange;
+    outline-offset: 2px;
+    border-radius: 999px;
+  }
+}
+
+// ── Forecast modal card ───────────────────────────────────────────────────────
+
+.forecast-card {
+  // Overrides
+  padding: 24px 24px 28px;
+
+  .forecast-hero {
+    text-align: center;
+    padding: 18px 0 22px;
+    border-bottom: 1.5px solid var(--divider);
+    margin-bottom: 18px;
+  }
+
+  .forecast-months {
+    font-family: var(--ff-h);
+    font-size: 38px;
+    font-weight: 950;
+    color: $orange;
+    line-height: 1.1;
+  }
+
+  .forecast-subtitle {
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .forecast-rows {
+    display: flex;
+    flex-direction: column;
+    border: 1.5px solid var(--divider);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 4px;
+  }
+
+  .forecast-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--divider);
+
+    &:last-child { border-bottom: 0; }
+
+    span {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    strong {
+      font-size: 15px;
+      font-weight: 900;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    &--accent {
+      background: rgba($green, .07);
+
+      span { color: $green; font-weight: 800; }
+      strong { color: $green; }
+    }
+
+    &--negative {
+      background: rgba($red, .07);
+
+      span { color: $red; }
+      strong { color: $red; }
+    }
+  }
+
+  .forecast-hint {
+    margin: 10px 16px 2px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.5;
+    padding: 8px 0 4px;
+    border-top: 1px solid var(--divider);
+  }
+
+  .forecast-empty {
+    padding: 8px 0 12px;
+
+    p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.55;
+    }
+  }
+
+  .forecast-settings-btn {
+    margin-top: 16px;
+    padding: 13px 20px;
+    font-size: 12px;
+  }
+}

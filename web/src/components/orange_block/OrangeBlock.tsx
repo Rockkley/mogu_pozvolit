@@ -17,6 +17,9 @@ interface OrangeBlockProps {
     canRestoreWish: boolean;
     onShuffle: () => void;
     onRestoreWish: () => void;
+    monthsToGoal?: number | null;
+    forecastState?: 'positive' | 'warning' | 'negative' | null;
+    onForecastOpen: () => void;
 }
 
 export function OrangeBlock({
@@ -30,6 +33,9 @@ export function OrangeBlock({
                                 canRestoreWish,
                                 onShuffle,
                                 onRestoreWish,
+                                monthsToGoal,
+                                forecastState,
+                                onForecastOpen,
                             }: OrangeBlockProps) {
     const bgUrl = displayEquiv
         ? categoryImageUrl(displayEquiv.category)
@@ -50,7 +56,6 @@ export function OrangeBlock({
     return (
         <section className="orange-block">
             <div className="ob-split">
-
                 {displayEquiv && (
                     <div className="ob-bg-layer">
                         <div
@@ -76,6 +81,9 @@ export function OrangeBlock({
                     wishDiffers={wishDiffers}
                     canRestoreWish={canRestoreWish}
                     onRestoreWish={onRestoreWish}
+                    monthsToGoal={monthsToGoal}
+                    forecastState={forecastState}
+                    onForecastOpen={onForecastOpen}
                 />
 
                 <OrangeShuffleButton
@@ -87,7 +95,6 @@ export function OrangeBlock({
                     displayEquiv={displayEquiv}
                     baseCurrency={baseCurrency}
                 />
-
             </div>
         </section>
     );

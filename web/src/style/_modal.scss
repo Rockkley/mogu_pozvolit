@@ -174,3 +174,142 @@
     font-weight: 700;
     line-height: 1.4;
 }
+.forecast-savings {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 8px 12px;
+    background: var(--paper);
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--muted);
+
+    strong {
+        font-family: var(--ff-h);
+        font-size: 16px;
+        font-weight: 900;
+        color: var(--ink);
+    }
+}
+.forecast-card {
+    // общие стили модалки (уже есть .modal)
+
+    // цветовые акценты
+    &--positive {
+        border-left: 4px solid var(--green);
+    }
+    &--warning {
+        border-left: 4px solid var(--orange);
+    }
+    &--negative {
+        border-left: 4px solid var(--red);
+    }
+
+    .forecast-state-label {
+        font-size: 13px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        margin-bottom: 12px;
+        color: var(--muted);
+    }
+
+    .forecast-hero {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    .forecast-months {
+        font-family: var(--ff-h);
+        font-size: 28px;
+        font-weight: 950;
+        line-height: 1;
+    }
+
+    .forecast-free-line {
+        font-size: 13px;
+        color: var(--muted);
+    }
+
+    .forecast-rows {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 16px;
+    }
+
+    .forecast-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 14px;
+        font-weight: 700;
+
+        &--accent {
+            color: var(--orange);
+        }
+    }
+
+    .forecast-empty {
+        text-align: center;
+        padding: 20px 0;
+        color: var(--muted);
+        font-size: 14px;
+        font-weight: 700;
+    }
+
+    .forecast-settings-btn {
+        margin-top: 20px;
+    }
+}
+// Ограничиваем ширину модалки под основной контейнер
+.modal {
+    width: min(100%, 500px);   // было 640px
+    padding: 22px;
+    background: var(--white);
+    box-shadow: 0 -12px 36px var(--shadow);
+    border-radius: 24px;       // для мобильных
+}
+
+// Стили для формулы
+.forecast-formula {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 20px;
+    padding: 16px;
+    background: var(--paper);
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 700;
+
+    &__row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+
+        &--operator {
+            justify-content: center;
+            font-size: 18px;
+            font-weight: 900;
+            color: var(--muted);
+        }
+
+        &--result {
+            strong {
+                font-family: var(--ff-h);
+                font-size: 20px;
+                font-weight: 900;
+                color: var(--ink);
+            }
+        }
+    }
+}
+.forecast-row--negative {
+    color: var(--red);
+}

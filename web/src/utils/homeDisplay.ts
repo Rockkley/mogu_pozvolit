@@ -29,11 +29,11 @@ export function formatLargeNumber(n: number): string {
     }
     if (n >= 1_000_000) {
         const v = n / 1_000_000;
-        return (v % 1 === 0 ? v.toFixed(0) : v.toFixed(1).replace('.', ',')) + ' млн';
+        return (v % 1 === 0 ? v.toFixed(0) : v.toFixed(1).replace('.', ',')) + ' млн.';
     }
     if (n >= 1_000) {
         const v = n / 1_000;
-        return (v % 1 === 0 ? v.toFixed(0) : v.toFixed(1).replace('.', ',')) + ' тыс';
+        return (v % 1 === 0 ? v.toFixed(0) : v.toFixed(1).replace('.', ',')) + ' тыс.';
     }
     return n.toLocaleString('ru-RU');
 }
@@ -54,7 +54,7 @@ export function getCountParts(equiv: Equivalent): {
             return {
                 numericValue: rounded,
                 label: yearsLabel(rounded),   // "года"
-                title: title,                 // "Spotify"
+                title: title,
             };
         }
         const fullYears = Math.floor(years);

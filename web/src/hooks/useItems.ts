@@ -12,6 +12,9 @@ export interface UseItemsReturn {
     activeFavoriteExpenseId: string;
     loading: boolean;
     error: string | null;
+    userSalary: number;
+    userSalaryCurrency: string;
+    exchangeRates: Record<string, number>;
     setActiveWishId: (id: string) => void;
     setActiveFavoriteExpenseId: (id: string) => void;
     refresh: (session: AuthSession) => Promise<void>;
@@ -28,6 +31,9 @@ export function useItems(): UseItemsReturn {
     const [calcData, setCalcData] = useState<CalculateResult | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [userSalary, setUserSalary] = useState(0);
+    const [userSalaryCurrency, setUserSalaryCurrency] = useState('RUB');
+    const [exchangeRates, setExchangeRates] = useState<Record<string, number>>({});
 
     const [activeWishId, setActiveWishIdState] = useState<string>(
         () => storage.getActiveWishId(),
@@ -51,27 +57,28 @@ export function useItems(): UseItemsReturn {
         storage.setActiveFavoriteExpenseId(id);
     }, []);
 
-    // Empty deps [] → stable reference across renders.
     const refresh = useCallback(async (session: AuthSession) => {
         setLoading(true);
         setError(null);
 
         try {
-            // Step 1: load profile to determine the display (conversion) currency.
-            // Server value wins; fall back to localStorage cache; then RUB.
             const profileResponse = await userApi.profile(session.userId).catch(() => null);
             const base =
                 profileResponse?.display_currency?.trim() ||
                 storage.getDisplayCurrency() ||
                 'RUB';
-            // Keep localStorage cache in sync with the server so fetchTab() is consistent.
             storage.setDisplayCurrency(base);
 
-            // Step 2: load currencies, wishes and expenses in parallel with the correct base.
+            // Fetch salary from profile
+            if (profileResponse) {
+                setUserSalary(profileResponse.salary ?? 0);
+                setUserSalaryCurrency(profileResponse.salary_currency ?? 'RUB');
+            }
+
             const [currencyResponse, wishesResponse, expensesResponse] = await Promise.all([
                 itemApi
                     .currencies(base)
-                    .catch(() => ({ base, currencies: FALLBACK_CURRENCIES })),
+                    .catch(() => ({ base, currencies: FALLBACK_CURRENCIES, rates: {} as Record<string, number> })),
                 itemApi.list(session.userId, 'wishes', base),
                 itemApi.list(session.userId, 'expenses', base),
             ]);
@@ -81,6 +88,9 @@ export function useItems(): UseItemsReturn {
                     ? currencyResponse.currencies
                     : FALLBACK_CURRENCIES,
             );
+            // Store exchange rates for forecast calculations
+            setExchangeRates(currencyResponse.rates ?? {});
+
             setWishes(wishesResponse.items);
             setExpenses(expensesResponse.items);
 
@@ -121,11 +131,10 @@ export function useItems(): UseItemsReturn {
         } finally {
             setLoading(false);
         }
-    }, []); // ← intentionally empty: reads via refs and storage
+    }, []);
 
     const fetchTab = useCallback(
         async (session: AuthSession, tab: ExpenseTab): Promise<CalculateResult | null> => {
-            // Use display currency so the calculator screen matches the home screen.
             const base = storage.getDisplayCurrency() || 'RUB';
             try {
                 return await itemApi.calculate(session.userId, base, tab);
@@ -142,6 +151,9 @@ export function useItems(): UseItemsReturn {
         setCurrencies(FALLBACK_CURRENCIES);
         setCalcData(null);
         setError(null);
+        setUserSalary(0);
+        setUserSalaryCurrency('RUB');
+        setExchangeRates({});
         activeWishIdRef.current = '';
         setActiveWishIdState('');
         storage.setActiveWishId('');
@@ -159,6 +171,9 @@ export function useItems(): UseItemsReturn {
         activeFavoriteExpenseId,
         loading,
         error,
+        userSalary,
+        userSalaryCurrency,
+        exchangeRates,
         setActiveWishId,
         setActiveFavoriteExpenseId,
         refresh,
