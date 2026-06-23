@@ -1,15 +1,12 @@
-import { useState } from 'react';
+
+import { useState, useMemo } from 'react';
 import type { CalculateResult, Equivalent, Item, WishEquivalent } from '../../types/api';
 import { formatMoney } from '../../utils/format';
 import { OrangeBlock } from '../../components/orange_block/OrangeBlock';
 import { ActionCard } from '../../components/ActionCard';
 import { FavouriteExpensePill } from '../../components/FavouriteExpensePill';
+import { SavingsModal, type BadgeData } from '../../components/SavingsModal';
 
-const ICONS = {
-    goal:    `${import.meta.env.BASE_URL}icons/goal.webp`,
-    expense: `${import.meta.env.BASE_URL}icons/expense.webp`,
-    audit:   `${import.meta.env.BASE_URL}icons/audit.webp`,
-};
 
 type HomeNavTarget = 'wishes' | 'expenses' | 'calculator' | 'settings' | 'audit';
 
@@ -17,9 +14,6 @@ export interface ShuffleState {
     wish: WishEquivalent | null;
     equivalent: Equivalent | null;
 }
-
-/** Состояние прогноза накопления */
-export type ForecastState = 'positive' | 'warning' | 'negative' | null;
 
 interface HomeScreenProps {
     nickname: string;
@@ -30,78 +24,16 @@ interface HomeScreenProps {
     calcData: CalculateResult | null;
     shuffle: ShuffleState;
     canShuffle: boolean;
-    userSalary: number;
-    userSalaryCurrency: string;
-    exchangeRates: Record<string, number>;
+    salary: number;
+    salaryCurrency: string;
+    cushion: number;
+    cushionCurrency: string;
+    rates: Record<string, number>;
     onNavigate: (screen: HomeNavTarget) => void;
     onShuffle: (currentWishTitle: string, currentExpenseTitle: string) => void;
     onRestoreWish: () => void;
     onRestoreExpense: () => void;
 }
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-function yearsLabel(n: number): string {
-    const t = n % 100;
-    const o = n % 10;
-    if (t >= 11 && t <= 19) return 'лет';
-    if (o === 1) return 'год';
-    if (o >= 2 && o <= 4) return 'года';
-    return 'лет';
-}
-
-function monthsWord(n: number): string {
-    const t = n % 100;
-    const o = n % 10;
-    if (o === 1 && t !== 11) return 'месяц';
-    if (o >= 2 && o <= 4 && (t < 12 || t > 14)) return 'месяца';
-    return 'месяцев';
-}
-
-function formatMonthsFull(months: number): string {
-    if (months < 12) return `${months} ${monthsWord(months)}`;
-    const years = Math.floor(months / 12);
-    const rem   = months % 12;
-    const y = `${years} ${yearsLabel(years)}`;
-    return rem === 0 ? y : `${y} ${rem} ${monthsWord(rem)}`;
-}
-
-/** Короткий текст для бейджа: "3 мес." | "2 года" */
-export function badgeMonthsText(months: number): string {
-    if (months < 12) return `${months} мес.···`;
-    const y = Math.round(months / 12);
-    return `${y} ${yearsLabel(y)}`;
-}
-
-/** Иконка-часы (SVG, цвет наследуется через currentColor) */
-function ClockIcon({ size = 20 }: { size?: number }) {
-    return (
-        <svg
-            width={size}
-            height={size}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
-            style={{ flexShrink: 0 }}
-        >
-            <circle cx="12" cy="12" r="10" />
-            <polyline points="12 6 12 12 16 14" />
-        </svg>
-    );
-}
-
-/** Метки для состояния прогноза */
-const FORECAST_LABELS: Record<NonNullable<ForecastState>, string> = {
-    positive: 'Положительный прогноз',
-    warning:  'Мало свободных средств',
-    negative: 'Расходы выше дохода',
-};
-
-// ── Component ─────────────────────────────────────────────────────────────────
 
 export function HomeScreen({
                                nickname,
@@ -112,42 +44,98 @@ export function HomeScreen({
                                calcData,
                                shuffle,
                                canShuffle,
-                               userSalary,
-                               userSalaryCurrency,
-                               exchangeRates,
+                               salary,
+                               salaryCurrency,
+                               cushion,
+                               cushionCurrency,
+                               rates,
                                onNavigate,
                                onShuffle,
                                onRestoreWish,
                                onRestoreExpense,
                            }: HomeScreenProps) {
-    const [forecastOpen, setForecastOpen] = useState(false);
 
-    // ── Active wish & favourite expense ──────────────────────────────
-    const activeWish      = wishes.find((w) => w.id === activeWishId) ?? wishes[0] ?? null;
+    const [savingsModalOpen, setSavingsModalOpen] = useState(false);
+
+    // ── Active wish & favourite expense ─────────────────────────────────
+    const activeWish = wishes.find((w) => w.id === activeWishId) ?? wishes[0] ?? null;
     const activeFavExpense = expenses.find((e) => e.id === activeFavoriteExpenseId) ?? null;
 
-    // ── Display wish ────────────────────────────────────────────────
-    const displayWish  = shuffle.wish ?? null;
+    const displayWish = shuffle.wish ?? null;
     const baseCurrency = calcData?.base_currency;
     const displayTitle = displayWish?.wish_title ?? activeWish?.title;
     const baseCalcWish = calcData?.wishes.find((w) => w.wish_title === displayTitle) ?? null;
 
+    // Цена отображаемой цели в базовой валюте
+    const displayGoalPriceBase =
+        baseCalcWish?.wish_price_base ??
+        displayWish?.wish_price_base ??
+        activeWish?.price_base ??
+        activeWish?.price ??
+        0;
+
     const displayPrice = (() => {
         if (displayWish) {
-            const source = baseCalcWish ?? displayWish;
-            const price    = source.wish_price_base || source.wish_price;
-            const currency = source.wish_price_base ? (baseCurrency ?? source.wish_currency) : source.wish_currency;
-            return formatMoney(price, currency);
+            const src = baseCalcWish ?? displayWish;
+            const price = src.wish_price_base || src.wish_price;
+            const cur = src.wish_price_base ? (baseCurrency ?? src.wish_currency) : src.wish_currency;
+            return formatMoney(price, cur);
         }
         if (activeWish) {
-            const price    = activeWish.price_base || activeWish.price;
-            const currency = activeWish.price_base ? (baseCurrency ?? activeWish.currency) : activeWish.currency;
-            return formatMoney(price, currency);
+            const price = activeWish.price_base || activeWish.price;
+            const cur = activeWish.price_base ? (baseCurrency ?? activeWish.currency) : activeWish.currency;
+            return formatMoney(price, cur);
         }
         return '';
     })();
 
-    // ── Display equivalent ──────────────────────────────────────────
+    // ── Прогноз накоплений (на основе отображаемой цели) ────────────────
+    const badgeData = useMemo((): BadgeData | null => {
+        if (!salary || !displayGoalPriceBase) return null;
+
+        const base = baseCurrency ?? 'RUB';
+        const monthlyExpenses = calcData?.summary?.total_monthly ?? 0;
+
+        const toBase = (amount: number, from: string): number => {
+            if (!amount) return 0;
+            if (from === base) return amount;
+            const rate = rates[from];
+            return rate && rate > 0 ? amount / rate : amount;
+        };
+
+        const salaryBase = toBase(salary, salaryCurrency);
+        const cushionBase = toBase(cushion, cushionCurrency);
+        const freeCashFlow = salaryBase - monthlyExpenses;
+        if (freeCashFlow <= 0) return null;
+
+        const cushionMonths = monthlyExpenses > 0 ? cushionBase / monthlyExpenses : Infinity;
+
+        let k: number;
+        if (cushionMonths < 1) k = 0.3;
+        else if (cushionMonths < 3) k = 0.5;
+        else if (cushionMonths < 6) k = 0.8;
+        else k = 1.0;
+
+        const safeSavings = freeCashFlow * k;
+        if (safeSavings <= 0) return null;
+
+        const months = Math.max(1, Math.ceil(displayGoalPriceBase / safeSavings));
+
+        return {
+            months,
+            k,
+            safeSavings,
+            freeCashFlow,
+            salaryBase,
+            cushionBase,
+            cushionMonths,
+            monthlyExpenses,
+            goalPriceBase: displayGoalPriceBase,
+            base,
+        };
+    }, [salary, salaryCurrency, cushion, cushionCurrency, displayGoalPriceBase, calcData, rates, baseCurrency]);
+
+    // ── Display equivalent ──────────────────────────────────────────────
     const findEquiv = (
         pool: Equivalent[],
         preferTitle?: string | null,
@@ -155,18 +143,13 @@ export function HomeScreen({
     ): Equivalent | undefined => {
         const candidates = allowZero ? pool : pool.filter((e) => e.count > 0);
         if (preferTitle) {
-            const m = candidates.find((e) => e.expense_title === preferTitle);
-            if (m) return m;
-            if (allowZero) return pool.find((e) => e.expense_title === preferTitle);
-            return undefined;
+            return candidates.find((e) => e.expense_title === preferTitle)
+                ?? (allowZero ? pool.find((e) => e.expense_title === preferTitle) : undefined);
         }
         if (activeFavExpense) {
             const fav = candidates.find((e) => e.expense_title === activeFavExpense.title);
             if (fav) return fav;
-            if (allowZero) {
-                const z = pool.find((e) => e.expense_title === activeFavExpense.title);
-                if (z) return z;
-            }
+            if (allowZero) return pool.find((e) => e.expense_title === activeFavExpense.title);
         }
         return candidates.find((e) => e.is_best) ?? candidates[0];
     };
@@ -181,15 +164,15 @@ export function HomeScreen({
             displayEquiv = findEquiv(baseCalcWish.equivalents, activeFavExpense.title, true);
             if (!displayEquiv) {
                 displayEquiv = {
-                    expense_title:     activeFavExpense.title,
-                    expense_price:     activeFavExpense.price,
-                    expense_currency:  activeFavExpense.currency,
+                    expense_title: activeFavExpense.title,
+                    expense_price: activeFavExpense.price,
+                    expense_currency: activeFavExpense.currency,
                     expense_price_base: activeFavExpense.price_base,
                     expense_created_at: activeFavExpense.created_at,
-                    expense_kind:      activeFavExpense.expense_kind,
-                    category:          activeFavExpense.category,
-                    period:            activeFavExpense.period,
-                    period_days:       activeFavExpense.period_days,
+                    expense_kind: activeFavExpense.expense_kind,
+                    category: activeFavExpense.category,
+                    period: activeFavExpense.period,
+                    period_days: activeFavExpense.period_days,
                     count: 0,
                     is_best: false,
                 };
@@ -201,63 +184,27 @@ export function HomeScreen({
 
     const handleShuffle = () => onShuffle(displayTitle ?? '', displayEquiv?.expense_title ?? '');
 
-    // ── Restore visibility ──────────────────────────────────────────
-    const wishDiffers =
-        !!shuffle.wish && activeWish !== null && displayWish?.wish_title !== activeWish.title;
-    const canRestoreWish = !!activeWish;
-    const expenseIsShuffled =
-        !!shuffle.equivalent &&
-        activeFavExpense !== null &&
-        shuffle.equivalent.expense_title !== activeFavExpense.title;
+    const wishDiffers = !!shuffle.wish && !!activeWish && shuffle.wish.wish_title !== activeWish.title;
+    const expenseIsShuffled = !!shuffle.equivalent && !!activeFavExpense && shuffle.equivalent.expense_title !== activeFavExpense.title;
 
-    // ── Forecast calculations ───────────────────────────────────────
-    // rates: 1 baseCurrency = rates[X] единиц X → salary / rates[salaryCurrency] = salary в base
-    const baseCurrencyFallback = baseCurrency ?? 'RUB';
-    const salaryRate =
-        userSalaryCurrency === baseCurrencyFallback
-            ? 1
-            : (exchangeRates[userSalaryCurrency] ?? 0);
-    const salaryInBase =
-        userSalary > 0 && salaryRate > 0 ? userSalary / salaryRate : 0;
-
-    const monthlyExpenses = calcData?.summary?.total_monthly ?? 0;
-    const freePerMonth    = salaryInBase > 0 ? salaryInBase - monthlyExpenses : 0;
-    const wishPriceBase   =
-        baseCalcWish?.wish_price_base || activeWish?.price_base || activeWish?.price || 0;
-    const monthsToGoal: number | null =
-        freePerMonth > 0 && wishPriceBase > 0
-            ? Math.ceil(wishPriceBase / freePerMonth)
-            : null;
-
-    // Состояние прогноза:
-    //   positive — ≤ 12 мес до цели
-    //   warning  — > 12 мес, но остаток положительный
-    //   negative — расходы > доходов
-    //   null     — нет зарплаты или нет цели
-    const forecastState: ForecastState = (() => {
-        if (salaryInBase <= 0) return null;
-        if (freePerMonth <= 0) return 'negative';
-        if (monthsToGoal === null) return null;
-        return monthsToGoal <= 12 ? 'positive' : 'warning';
-    })();
+    // ── Данные для бейджа и модалки ─────────────────────────────────────
+    const forecastMonths = badgeData?.months ?? null;
+    const forecastState: 'positive' | 'warning' | 'negative' | null = badgeData
+        ? (badgeData.k >= 0.8 ? 'positive' : badgeData.k >= 0.5 ? 'warning' : 'negative')
+        : null;
 
     return (
         <main className="screen home-screen">
-            {/* ── Header ────────────────────────────────────────── */}
+            {/* Header */}
             <section className="home-title-area">
                 <div>
                     <div className="home-logo">Могу <span>Позволить</span></div>
                     <p className="home-user">{nickname ? `Привет, ${nickname}` : 'Привет!'}</p>
                 </div>
-                <button
-                    className="settings-btn"
-                    type="button"
-                    aria-label="Настройки"
-                    onClick={() => onNavigate('settings')}
-                >⚙</button>
+                <button className="settings-btn" type="button" aria-label="Настройки" onClick={() => onNavigate('settings')}>⚙</button>
             </section>
 
-            {/* ── Orange block ──────────────────────────────────── */}
+            {/* Orange block */}
             <OrangeBlock
                 activeWish={activeWish}
                 baseCurrency={baseCurrency}
@@ -266,15 +213,15 @@ export function HomeScreen({
                 displayEquiv={displayEquiv}
                 canShuffle={canShuffle}
                 wishDiffers={wishDiffers}
-                canRestoreWish={canRestoreWish}
-                monthsToGoal={monthsToGoal}
+                canRestoreWish={!!activeWish}
+                monthsToGoal={forecastMonths}
                 forecastState={forecastState}
                 onShuffle={handleShuffle}
                 onRestoreWish={onRestoreWish}
-                onForecastOpen={() => setForecastOpen(true)}
+                onForecastOpen={() => setSavingsModalOpen(true)}
             />
 
-            {/* ── Favourite expense pill ────────────────────────── */}
+            {/* Favourite expense pill */}
             {activeFavExpense && (
                 <FavouriteExpensePill
                     expense={activeFavExpense}
@@ -283,156 +230,25 @@ export function HomeScreen({
                 />
             )}
 
-            {/* ── Navigation rows ───────────────────────────────── */}
-            <ActionCard
-                icon={ICONS.goal}
-                iconClass="action-card__icon--orange"
-                title="Добавить цель"
-                subtitle="На что ты хочешь накопить?"
-                onClick={() => onNavigate('wishes')}
-            />
-            <ActionCard
-                icon={ICONS.expense}
-                iconClass="action-card__icon--blue"
-                title="Добавить трату"
-                subtitle="Разовую или регулярную"
-                onClick={() => onNavigate('expenses')}
-            />
-            <ActionCard
-                icon={ICONS.audit}
-                iconClass="action-card__icon--purple"
-                title="Найти регулярные расходы"
-                subtitle="Через увлекательный аудит"
-                onClick={() => onNavigate('audit')}
-            />
+            {/* Navigation */}
+            <ActionCard icon={`${import.meta.env.BASE_URL}icons/goal.webp`} iconClass="action-card__icon--orange" title="Добавить цель" subtitle="На что ты хочешь накопить?" onClick={() => onNavigate('wishes')} />
+            <ActionCard icon={`${import.meta.env.BASE_URL}icons/expense.webp`} iconClass="action-card__icon--blue" title="Добавить трату" subtitle="Разовую или регулярную" onClick={() => onNavigate('expenses')} />
+            <ActionCard icon={`${import.meta.env.BASE_URL}icons/audit.webp`} iconClass="action-card__icon--purple" title="Найти регулярные расходы" subtitle="Через увлекательный аудит" onClick={() => onNavigate('audit')} />
 
-            {/* ── Primary CTA ───────────────────────────────────── */}
+            {/* CTA */}
             <div className="calc-btn-wrap">
-                <button
-                    className="btn-stamp"
-                    type="button"
-                    disabled={!wishes.length || !expenses.length}
-                    onClick={() => onNavigate('calculator')}
-                >Расчёт</button>
+                <button className="btn-stamp" type="button" disabled={!wishes.length || !expenses.length} onClick={() => onNavigate('calculator')}>
+                    Расчёт
+                </button>
             </div>
 
-            {/* ── Forecast modal ────────────────────────────────── */}
-            {forecastOpen && (
-                <div
-                    className="modal-backdrop"
-                    role="presentation"
-                    onMouseDown={(e) => {
-                        if (e.target === e.currentTarget) setForecastOpen(false);
-                    }}
-                >
-                    <section
-                        className={`modal forecast-card${forecastState ? ` forecast-card--${forecastState}` : ''}`}
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="forecast-title"
-                    >
-                        {/* Заголовок */}
-                        <div className="modal-head">
-                            <h2 id="forecast-title">Твой прогноз</h2>
-                            <button
-                                type="button"
-                                className="modal-close"
-                                onClick={() => setForecastOpen(false)}
-                                aria-label="Закрыть"
-                            >×</button>
-                        </div>
-
-                        {salaryInBase > 0 ? (
-                            <>
-                                {/* Состояние */}
-                                {forecastState && (
-                                    <p className="forecast-state-label">
-                                        {FORECAST_LABELS[forecastState]}
-                                    </p>
-                                )}
-
-                                {/* Явный расчёт */}
-                                {forecastState !== 'negative' && monthsToGoal !== null && monthsToGoal > 0 && (
-                                    <div className="forecast-formula">
-                                        <div className="forecast-formula__row">
-                                            <span>Цена цели</span>
-                                            <strong>{formatMoney(wishPriceBase, baseCurrencyFallback)}</strong>
-                                        </div>
-                                        <div className="forecast-formula__row forecast-formula__row--operator">÷</div>
-                                        <div className="forecast-formula__row">
-                                            <span>Остаток после трат</span>
-                                            <strong>{formatMoney(freePerMonth, baseCurrencyFallback)}</strong>
-                                        </div>
-                                        <div className="forecast-formula__row forecast-formula__row--operator">=</div>
-                                        <div className="forecast-formula__row forecast-formula__row--result">
-                                            <span>Срок накопления</span>
-                                            <strong>{formatMonthsFull(monthsToGoal)}</strong>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* При отрицательном или нулевом остатке */}
-                                {forecastState === 'negative' && (
-                                    <div className="forecast-formula">
-                                        <div className="forecast-formula__row">
-                                            <span>Цена цели</span>
-                                            <strong>{formatMoney(wishPriceBase, baseCurrencyFallback)}</strong>
-                                        </div>
-                                        <div className="forecast-formula__row forecast-formula__row--operator">÷</div>
-                                        <div className="forecast-formula__row">
-                                            <span>Остаток после трат</span>
-                                            <strong>{formatMoney(freePerMonth, baseCurrencyFallback)}</strong>
-                                        </div>
-                                        <div className="forecast-formula__row forecast-formula__row--operator">=</div>
-                                        <div className="forecast-formula__row forecast-formula__row--result">
-                                            <span>Срок накопления</span>
-                                            <strong>Невозможно</strong>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Разбивка */}
-                                <div className="forecast-rows">
-                                    <div className="forecast-row">
-                                        <span>Зарплата</span>
-                                        <strong>{formatMoney(salaryInBase, baseCurrencyFallback)}</strong>
-                                    </div>
-                                    <div className="forecast-row">
-                                        <span>Расходы в месяц</span>
-                                        <strong>{formatMoney(monthlyExpenses, baseCurrencyFallback)}</strong>
-                                    </div>
-                                    <div
-                                        className={`forecast-row${freePerMonth < 0 ? ' forecast-row--negative' : freePerMonth > 0 ? ' forecast-row--accent' : ''}`}>
-                                        <span>Свободно в месяц</span>
-                                        <strong>{formatMoney(freePerMonth, baseCurrencyFallback)}</strong>
-                                    </div>
-                                </div>
-                            </>
-                        ) : (
-                            /* Нет зарплаты */
-                            <div className="forecast-empty">
-                                <ClockIcon size={36}/>
-                                <p>Укажите зарплату в настройках, чтобы увидеть прогноз достижения цели.</p>
-                                {monthlyExpenses > 0 && (
-                                    <div className="forecast-rows" style={{ marginTop: 16 }}>
-                                        <div className="forecast-row">
-                                            <span>Расходы в месяц</span>
-                                            <strong>{formatMoney(monthlyExpenses, baseCurrencyFallback)}</strong>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
-                        <button
-                            className="btn-main secondary forecast-settings-btn"
-                            type="button"
-                            onClick={() => { setForecastOpen(false); onNavigate('settings'); }}
-                        >
-                            ⚙ Настройки зарплаты
-                        </button>
-                    </section>
-                </div>
+            {/* Модальное окно прогноза */}
+            {savingsModalOpen && badgeData && (
+                <SavingsModal
+                    badge={badgeData}
+                    wishTitle={displayTitle ?? ''}
+                    onClose={() => setSavingsModalOpen(false)}
+                />
             )}
         </main>
     );

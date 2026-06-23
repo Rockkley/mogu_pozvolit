@@ -1,0 +1,306 @@
+// ═══════════════════════════════════════════════════════════════════════
+// Savings Modal (прогноз накоплений)
+// ═══════════════════════════════════════════════════════════════════════
+
+.savings-modal {
+  width: min(100%, 500px);
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 24px;
+  padding: 20px;
+}
+
+.sm-goal-label {
+  margin-bottom: 16px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+
+  strong {
+    color: var(--ink);
+    word-break: break-word;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Slider
+// ═══════════════════════════════════════════════════════════════════════
+
+.sm-slider-block {
+  margin-bottom: 20px;
+}
+
+.sm-slider-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+
+.sm-slider-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.sm-slider-value {
+  font-family: var(--ff-h);
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.sm-slider {
+  width: 100%;
+  margin-bottom: 4px;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--divider);
+  outline: none;
+
+  &::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--slider-color, var(--orange));
+    cursor: pointer;
+    border: 2px solid white;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+  }
+
+  &::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--slider-color, var(--orange));
+    cursor: pointer;
+    border: 2px solid white;
+  }
+}
+
+.sm-slider-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Danger indicator
+// ═══════════════════════════════════════════════════════════════════════
+
+.sm-danger-block {
+  border: 1.5px solid;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 20px;
+}
+
+.sm-danger-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.sm-danger-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.sm-danger-level {
+  font-size: 13px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sm-danger-hint {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.sm-bar-wrap {
+  position: relative;
+  height: 8px;
+  background: var(--divider);
+  border-radius: 4px;
+  margin-top: 12px;
+}
+
+.sm-bar-marker {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--orange);
+  opacity: 0.6;
+}
+
+.sm-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.2s ease;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Sections
+// ═══════════════════════════════════════════════════════════════════════
+
+.sm-section {
+  margin-bottom: 14px;
+  padding: 0;              // ❗ убрали карточность
+  background: transparent; // ❗ убрали блоки
+  border: none;
+}
+
+.sm-section-label {
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// ROWS — FIXED TABLE-LIKE LAYOUT (MAIN FIX)
+// ═══════════════════════════════════════════════════════════════════════
+.sm-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+
+  gap: 10px;
+  padding: 6px 0;
+
+  font-size: 14px;
+  font-weight: 600;
+
+  // важно: не ломаем контейнер, но позволяем адаптацию
+  min-width: 0;
+
+  @media (max-width: 420px) {
+    grid-template-columns: 1fr;
+    gap: 3px;
+    padding: 7px 0;
+  }
+
+
+  &--accent {
+    font-weight: 700;
+    color: var(--ink);
+  }
+}
+
+.sm-label {
+  color: var(--muted);
+
+  // ключевое исправление:
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  @media (max-width: 380px) {
+    white-space: normal;
+  }
+}
+.sm-label {
+  color: var(--muted);
+
+  min-width: 0;
+
+  // ключ: разрешаем нормальный перенос, но без хаоса
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.sm-value {
+  font-weight: 700;
+  color: var(--ink);
+
+  text-align: right;
+  white-space: nowrap;
+
+  font-variant-numeric: tabular-nums;
+
+  // важно: не даём “выползать” за контейнер
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  @media (max-width: 420px) {
+    text-align: left;
+    white-space: normal;
+  }
+}
+.sm-hint {
+  font-size: 10px;
+  color: var(--muted);
+  margin-left: 4px;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Toggle
+// ═══════════════════════════════════════════════════════════════════════
+
+.sm-toggle {
+  width: 40px;
+  height: 22px;
+  border-radius: 11px;
+  border: 1.5px solid var(--divider);
+  background: var(--paper);
+  cursor: pointer;
+  position: relative;
+  transition: background 0.15s, border-color 0.15s;
+
+  &--on {
+    background: var(--green);
+    border-color: var(--green);
+  }
+}
+
+.sm-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+  transition: transform 0.15s ease;
+
+  .sm-toggle--on & {
+    transform: translateX(18px);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Badge
+// ═══════════════════════════════════════════════════════════════════════
+
+.sm-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: white;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.sm-tip {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  text-align: center;
+  margin: 16px 0 0;
+}

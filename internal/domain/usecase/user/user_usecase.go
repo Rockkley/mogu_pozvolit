@@ -41,6 +41,8 @@ func (u *UserUsecase) CreateUser(ctx context.Context, d dto.CreateUserDTO) (uuid
 		SalaryCurrency:  "RUB",
 		DisplayCurrency: "RUB",
 		CreatedAt:       time.Now().UTC(),
+		Cushion:         0,
+		CushionCurrency: "RUB",
 	}
 
 	if err = u.repo.CreateUser(ctx, usr); err != nil {
@@ -57,6 +59,7 @@ func (u *UserUsecase) UpdateUserProfile(ctx context.Context, userID uuid.UUID, d
 
 	if d.Nickname == nil && d.Email == nil &&
 		d.Salary == nil && d.SalaryCurrency == nil &&
+		d.Cushion == nil && d.CushionCurrency == nil &&
 		d.FavoriteExpenseID == nil && d.ActiveWishID == nil &&
 		d.DisplayCurrency == nil {
 		return nil
@@ -78,6 +81,12 @@ func (u *UserUsecase) UpdateUserProfile(ctx context.Context, userID uuid.UUID, d
 	}
 	if d.SalaryCurrency != nil {
 		usr.SalaryCurrency = *d.SalaryCurrency
+	}
+	if d.Cushion != nil {
+		usr.Cushion = *d.Cushion
+	}
+	if d.CushionCurrency != nil {
+		usr.CushionCurrency = *d.CushionCurrency
 	}
 
 	if d.FavoriteExpenseID != nil {
@@ -211,11 +220,18 @@ func userToDTO(usr entity.User) dto.UserProfileDTO {
 	}
 
 	var createdAt, lastSeenAt int64
+
 	if !usr.CreatedAt.IsZero() {
 		createdAt = usr.CreatedAt.Unix()
 	}
+
 	if !usr.LastSeenAt.IsZero() {
 		lastSeenAt = usr.LastSeenAt.Unix()
+	}
+
+	cushionCurrency := usr.CushionCurrency
+	if cushionCurrency == "" {
+		cushionCurrency = "RUB"
 	}
 
 	return dto.UserProfileDTO{
@@ -224,6 +240,8 @@ func userToDTO(usr entity.User) dto.UserProfileDTO {
 		Email:             usr.Email,
 		Salary:            usr.Salary,
 		SalaryCurrency:    usr.SalaryCurrency,
+		Cushion:           usr.Cushion,
+		CushionCurrency:   cushionCurrency,
 		FavoriteExpenseID: favExpenseID,
 		ActiveWishID:      activeWishID,
 		DisplayCurrency:   displayCurrency,

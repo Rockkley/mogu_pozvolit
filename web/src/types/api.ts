@@ -20,6 +20,10 @@ export interface UserProfile {
     email: string;
     salary: number;
     salary_currency: string;
+    /** Safety cushion amount in cushion_currency. */
+    cushion?: number;
+    /** ISO 4217 currency code for cushion. Defaults to "RUB". */
+    cushion_currency?: string;
     /** UUID of the pinned favourite expense; absent when not set. */
     favorite_expense_id?: string;
     /** UUID of the active (selected) wish; absent when not set. */

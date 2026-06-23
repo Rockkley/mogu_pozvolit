@@ -1,3 +1,7 @@
+// ═══════════════════════════════════════════════════════════════════════
+// MODAL BASE
+// ═══════════════════════════════════════════════════════════════════════
+
 .modal-backdrop {
     position: fixed;
     inset: 0;
@@ -5,15 +9,16 @@
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    background: rgba($ink, .32);
+    background: rgba($ink, 0.32);
     padding: 16px;
 }
 
 .modal {
-    width: min(100%, 640px);
+    width: min(100%, 500px);
     padding: 22px;
     background: var(--white);
     box-shadow: 0 -12px 36px var(--shadow);
+    border-radius: 24px;
 
     &-head {
         display: flex;
@@ -22,7 +27,10 @@
         gap: 12px;
         margin-bottom: 18px;
 
-        h2 { margin: 0; font-size: 19px; }
+        h2 {
+            margin: 0;
+            font-size: 19px;
+        }
     }
 
     &-close {
@@ -31,6 +39,10 @@
         line-height: 1;
     }
 }
+
+// ═══════════════════════════════════════════════════════════════════════
+// CONFIRM MODAL
+// ═══════════════════════════════════════════════════════════════════════
 
 .confirm-modal {
     padding: 28px 24px 24px;
@@ -49,12 +61,15 @@
     justify-content: flex-end;
 }
 
-// ── Extra spacing for the item modal form ─────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// ITEM MODAL (цели / траты)
+// ═══════════════════════════════════════════════════════════════════════
+
 .item-modal-form {
     gap: 20px;
 }
 
-// ── Expense kind toggle (Разовая / Регулярная) ────────────────────────────────
+// ── Expense kind toggle (Разовая / Регулярная) ────────────────────────
 .kind-toggle {
     border: 0;
     padding: 0;
@@ -79,10 +94,12 @@
     font-size: 13px;
     font-weight: 800;
     cursor: pointer;
-    transition: background .13s, color .13s;
+    transition: background 0.13s, color 0.13s;
     text-align: center;
 
-    & + & { border-left: 2px solid var(--divider); }
+    & + & {
+        border-left: 2px solid var(--divider);
+    }
 
     &.active {
         background: var(--ink);
@@ -100,7 +117,7 @@
     }
 }
 
-// ── Period row (периодичность + N дней) ───────────────────────────────────────
+// ── Period row ────────────────────────────────────────────────────────
 .period-row {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -112,7 +129,8 @@
     width: 88px;
     flex: none;
 }
-// ── URL-импорт ────────────────────────────────────────────────────────────────
+
+// ── URL-импорт ────────────────────────────────────────────────────────
 .import-row {
     display: flex;
     flex-direction: column;
@@ -126,8 +144,8 @@
 .f-label-hint {
     font-size: 9px;
     font-weight: 700;
-    opacity: .55;
-    letter-spacing: .03em;
+    opacity: 0.55;
+    letter-spacing: 0.03em;
     text-transform: none;
 }
 
@@ -143,15 +161,15 @@
     align-items: center;
     justify-content: center;
     width: 40px;
-    height: 40px;                          // выравнивается по нижней границе f-input
-    margin-bottom: 2px;                    // компенсирует border-bottom 2px у f-input
+    height: 40px;
+    margin-bottom: 2px;
     border: 2px solid var(--divider);
     background: transparent;
     color: var(--muted);
     font-size: 17px;
     font-weight: 900;
     line-height: 1;
-    transition: border-color .13s, color .13s, background .13s;
+    transition: border-color 0.13s, color 0.13s, background 0.13s;
     flex-shrink: 0;
 
     &:hover:not(:disabled) {
@@ -159,7 +177,10 @@
         color: var(--orange);
     }
 
-    &:disabled { opacity: .35; cursor: not-allowed; }
+    &:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+    }
 
     &--done {
         border-color: var(--green);
@@ -312,4 +333,960 @@
 }
 .forecast-row--negative {
     color: var(--red);
+}
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba($ink, .32);
+    padding: 16px;
+}
+
+.modal {
+    width: min(100%, 640px);
+    padding: 22px;
+    background: var(--white);
+    box-shadow: 0 -12px 36px var(--shadow);
+
+    &-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+
+        h2 { margin: 0; font-size: 19px; }
+    }
+
+    &-close {
+        @include circle-btn(32px, var(--paper), inherit);
+        font-size: 22px;
+        line-height: 1;
+    }
+}
+
+.confirm-modal { padding: 28px 24px 24px; }
+
+.confirm-message {
+    margin: 0 0 24px;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.confirm-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+}
+
+.item-modal-form { gap: 20px; }
+
+// ── Expense kind toggle ───────────────────────────────────────────────────────
+.kind-toggle {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+
+.kind-toggle-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border: 2px solid var(--divider);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-top: 6px;
+}
+
+.kind-btn {
+    padding: 11px 8px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background .13s, color .13s;
+    text-align: center;
+
+    & + & { border-left: 2px solid var(--divider); }
+    &.active { background: var(--ink); color: #fff; }
+    &:hover:not(.active) { background: var(--paper); color: var(--ink); }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: -2px;
+    }
+}
+
+// ── Period row ────────────────────────────────────────────────────────────────
+.period-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 16px;
+    align-items: flex-end;
+}
+
+.period-days-label { width: 88px; flex: none; }
+
+// ── URL-импорт ────────────────────────────────────────────────────────────────
+.import-row { display: flex; flex-direction: column; gap: 4px; }
+.import-label-block { display: block; }
+.f-label-hint {
+    font-size: 9px;
+    font-weight: 700;
+    opacity: .55;
+    letter-spacing: .03em;
+    text-transform: none;
+}
+
+.import-input-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    align-items: flex-end;
+}
+
+.import-fetch-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin-bottom: 2px;
+    border: 2px solid var(--divider);
+    background: transparent;
+    color: var(--muted);
+    font-size: 17px;
+    font-weight: 900;
+    line-height: 1;
+    transition: border-color .13s, color .13s, background .13s;
+    flex-shrink: 0;
+
+    &:hover:not(:disabled) { border-color: var(--orange); color: var(--orange); }
+    &:disabled { opacity: .35; cursor: not-allowed; }
+    &--done { border-color: var(--green); color: var(--green); }
+}
+
+.import-error {
+    margin: 0;
+    color: var(--red);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// SAVINGS FORECAST MODAL (прогноз накоплений)
+// ═══════════════════════════════════════════════════════════════════════
+
+.savings-modal {
+    border-radius: 24px 24px 0 0;
+    padding: 24px 22px 36px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    max-height: 90vh;
+    overflow-y: auto;
+    scrollbar-width: none;
+
+    .modal-head {
+        margin-bottom: 12px;
+        h2 { font-size: 17px; font-weight: 900; }
+    }
+}
+
+// ── Цель ──────────────────────────────────────────────────────────────────────
+.sm-goal-label {
+    margin: 0 0 18px;
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 700;
+    line-height: 1.4;
+
+    strong { color: var(--ink); font-weight: 900; }
+}
+
+// ── Слайдер ───────────────────────────────────────────────────────────────────
+.sm-slider-block {
+    margin-bottom: 18px;
+    padding: 16px 16px 12px;
+    background: var(--paper);
+    border-radius: 16px;
+}
+
+.sm-slider-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.sm-slider-title {
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.sm-slider-value {
+    font-family: var(--ff-h);
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: -.01em;
+    transition: color .2s;
+}
+
+// ── range input ───────────────────────────────────────────────────────────────
+.sm-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--divider);
+    outline: none;
+    cursor: pointer;
+
+    // Track fill uses an accent colour set via CSS custom property from JS
+    &::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: var(--slider-color, #{$orange});
+        border: 3px solid #fff;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
+        cursor: grab;
+        transition: transform .12s, box-shadow .12s;
+
+        &:active { transform: scale(1.18); cursor: grabbing; }
+    }
+
+    &::-moz-range-thumb {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: var(--slider-color, #{$orange});
+        border: 3px solid #fff;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
+        cursor: grab;
+        transition: transform .12s;
+
+        &:active { transform: scale(1.18); cursor: grabbing; }
+    }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: 3px;
+        border-radius: 999px;
+    }
+}
+
+.sm-slider-ticks {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--muted);
+    letter-spacing: .02em;
+}
+
+// ── Danger block ──────────────────────────────────────────────────────────────
+.sm-danger-block {
+    margin-bottom: 16px;
+    padding: 14px 16px;
+    border: 2px solid var(--divider);
+    border-radius: 16px;
+    transition: border-color .25s;
+}
+
+.sm-danger-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.sm-danger-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex: none;
+    transition: background .25s;
+}
+
+.sm-danger-level {
+    font-size: 15px;
+    font-weight: 900;
+    transition: color .25s;
+}
+
+.sm-danger-hint {
+    margin: 0 0 12px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    line-height: 1.5;
+}
+
+// ── Progress bar ──────────────────────────────────────────────────────────────
+.sm-bar-wrap {
+    position: relative;
+    height: 10px;
+    background: var(--divider);
+    border-radius: 999px;
+    overflow: visible;
+}
+
+.sm-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width .3s cubic-bezier(.4, 0, .2, 1), background .25s;
+    max-width: 100%;
+}
+
+// Safe-zone marker (vertical tick)
+.sm-bar-marker {
+    position: absolute;
+    top: -4px;
+    width: 3px;
+    height: 18px;
+    background: var(--ink);
+    border-radius: 2px;
+    transform: translateX(-50%);
+    opacity: .35;
+
+    &::after {
+        content: '';
+        position: absolute;
+        top: -5px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--ink);
+        opacity: .45;
+    }
+}
+
+// ── Section (денежный поток / подушка / расчёт) ──────────────────────────────
+.sm-section {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin-bottom: 14px;
+    border: 1.5px solid var(--divider);
+    border-radius: 14px;
+    overflow: hidden;
+
+    &:last-of-type { margin-bottom: 10px; }
+}
+
+.sm-section-label {
+    padding: 8px 14px 6px;
+    background: var(--paper);
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.sm-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    background: var(--white);
+    border-top: 1px solid var(--divider);
+
+    &--accent { background: color-mix(in srgb, var(--paper) 60%, var(--white)); }
+}
+
+.sm-label {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.4;
+
+    &--muted { color: var(--muted); font-style: italic; }
+}
+
+.sm-hint {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.sm-value {
+    flex: none;
+    font-size: 14px;
+    font-weight: 900;
+    color: var(--ink);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    transition: color .2s;
+}
+
+.sm-badge {
+    flex: none;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #fff;
+    white-space: nowrap;
+}
+
+// ── Переключатель (on/off toggle) ─────────────────────────────────────────────
+.sm-toggle {
+    --toggle-w: 44px;
+    --toggle-h: 26px;
+    --thumb-size: 20px;
+
+    position: relative;
+    width: var(--toggle-w);
+    height: var(--toggle-h);
+    border-radius: 999px;
+    border: 0;
+    background: var(--divider);
+    cursor: pointer;
+    flex: none;
+    transition: background .2s;
+    padding: 0;
+
+    &--on {
+        background: var(--green);
+    }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: 2px;
+        border-radius: 999px;
+    }
+}
+
+.sm-toggle-thumb {
+    position: absolute;
+    top: calc((var(--toggle-h) - var(--thumb-size)) / 2);
+    left: calc((var(--toggle-h) - var(--thumb-size)) / 2);
+    width: var(--thumb-size);
+    height: var(--thumb-size);
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .22);
+    transition: transform .2s cubic-bezier(.4, 0, .2, 1);
+
+    .sm-toggle--on & {
+        transform: translateX(calc(var(--toggle-w) - var(--toggle-h)));
+    }
+}
+
+// ── Подсказка ────────────────────────────────────────────────────────────────
+.sm-tip {
+    margin: 4px 0 0;
+    padding: 12px 14px;
+    background: color-mix(in srgb, var(--orange) 8%, var(--white));
+    border: 1px solid color-mix(in srgb, var(--orange) 25%, var(--white));
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.5;
+}
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba($ink, .32);
+    padding: 16px;
+}
+
+.modal {
+    width: min(100%, 640px);
+    padding: 22px;
+    background: var(--white);
+    box-shadow: 0 -12px 36px var(--shadow);
+
+    &-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+
+        h2 { margin: 0; font-size: 19px; }
+    }
+
+    &-close {
+        @include circle-btn(32px, var(--paper), inherit);
+        font-size: 22px;
+        line-height: 1;
+    }
+}
+
+.confirm-modal { padding: 28px 24px 24px; }
+
+.confirm-message {
+    margin: 0 0 24px;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.confirm-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+}
+
+.item-modal-form { gap: 20px; }
+
+// ── Expense kind toggle ───────────────────────────────────────────────────────
+.kind-toggle {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+
+.kind-toggle-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border: 2px solid var(--divider);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-top: 6px;
+}
+
+.kind-btn {
+    padding: 11px 8px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background .13s, color .13s;
+    text-align: center;
+
+    & + & { border-left: 2px solid var(--divider); }
+    &.active { background: var(--ink); color: #fff; }
+    &:hover:not(.active) { background: var(--paper); color: var(--ink); }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: -2px;
+    }
+}
+
+// ── Period row ────────────────────────────────────────────────────────────────
+.period-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 16px;
+    align-items: flex-end;
+}
+
+.period-days-label { width: 88px; flex: none; }
+
+// ── URL-импорт ────────────────────────────────────────────────────────────────
+.import-row { display: flex; flex-direction: column; gap: 4px; }
+.import-label-block { display: block; }
+.f-label-hint {
+    font-size: 9px;
+    font-weight: 700;
+    opacity: .55;
+    letter-spacing: .03em;
+    text-transform: none;
+}
+
+.import-input-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    align-items: flex-end;
+}
+
+.import-fetch-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin-bottom: 2px;
+    border: 2px solid var(--divider);
+    background: transparent;
+    color: var(--muted);
+    font-size: 17px;
+    font-weight: 900;
+    line-height: 1;
+    transition: border-color .13s, color .13s, background .13s;
+    flex-shrink: 0;
+
+    &:hover:not(:disabled) { border-color: var(--orange); color: var(--orange); }
+    &:disabled { opacity: .35; cursor: not-allowed; }
+    &--done { border-color: var(--green); color: var(--green); }
+}
+
+.import-error {
+    margin: 0;
+    color: var(--red);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// SAVINGS FORECAST MODAL
+// ════════════════════════════════════════════════════════════════════════════
+
+.savings-modal {
+    border-radius: 24px 24px 0 0;
+    padding: 24px 22px 36px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    max-height: 90vh;
+    overflow-y: auto;
+    scrollbar-width: none;
+
+    .modal-head {
+        margin-bottom: 12px;
+        h2 { font-size: 17px; font-weight: 900; }
+    }
+}
+
+// ── Цель ──────────────────────────────────────────────────────────────
+.sm-goal-label {
+    margin: 0 0 18px;
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 700;
+    line-height: 1.4;
+
+    strong {
+        color: var(--ink);
+        font-weight: 900;
+    }
+}
+
+// ── Слайдер ───────────────────────────────────────────────────────────
+.sm-slider-block {
+    margin-bottom: 18px;
+    padding: 16px 16px 12px;
+    background: var(--paper);
+    border-radius: 16px;
+}
+
+.sm-slider-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.sm-slider-title {
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.sm-slider-value {
+    font-family: var(--ff-h);
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: -0.01em;
+    transition: color 0.2s;
+}
+
+// ── Range input ────────────────────────────────────────────────────────
+.sm-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--divider);
+    outline: none;
+    cursor: pointer;
+
+    &::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: var(--slider-color, #{$orange});
+        border: 3px solid #fff;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+        cursor: grab;
+        transition: transform 0.12s, box-shadow 0.12s;
+
+        &:active {
+            transform: scale(1.18);
+            cursor: grabbing;
+        }
+    }
+
+    &::-moz-range-thumb {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: var(--slider-color, #{$orange});
+        border: 3px solid #fff;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+        cursor: grab;
+        transition: transform 0.12s;
+
+        &:active {
+            transform: scale(1.18);
+            cursor: grabbing;
+        }
+    }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: 3px;
+        border-radius: 999px;
+    }
+}
+
+.sm-slider-ticks {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+}
+
+// ── Danger block ───────────────────────────────────────────────────────
+.sm-danger-block {
+    margin-bottom: 16px;
+    padding: 14px 16px;
+    border: 2px solid var(--divider);
+    border-radius: 16px;
+    transition: border-color 0.25s;
+}
+
+.sm-danger-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.sm-danger-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex: none;
+    transition: background 0.25s;
+}
+
+.sm-danger-level {
+    font-size: 15px;
+    font-weight: 900;
+    transition: color 0.25s;
+}
+
+.sm-danger-hint {
+    margin: 0 0 12px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    line-height: 1.5;
+}
+
+// ── Progress bar ───────────────────────────────────────────────────────
+.sm-bar-wrap {
+    position: relative;
+    height: 10px;
+    background: var(--divider);
+    border-radius: 999px;
+    overflow: visible;
+}
+
+.sm-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), background 0.25s;
+    max-width: 100%;
+}
+
+.sm-bar-marker {
+    position: absolute;
+    top: -4px;
+    width: 3px;
+    height: 18px;
+    background: var(--ink);
+    border-radius: 2px;
+    transform: translateX(-50%);
+    opacity: 0.35;
+
+    &::after {
+        content: '';
+        position: absolute;
+        top: -5px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--ink);
+        opacity: 0.45;
+    }
+}
+
+// ── Sections ───────────────────────────────────────────────────────────
+.sm-section {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin-bottom: 14px;
+    border: 1.5px solid var(--divider);
+    border-radius: 14px;
+    overflow: hidden;
+
+    &:last-of-type {
+        margin-bottom: 10px;
+    }
+}
+
+.sm-section-label {
+    padding: 8px 14px 6px;
+    background: var(--paper);
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.sm-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    background: var(--white);
+    border-top: 1px solid var(--divider);
+
+    &--accent {
+        background: color-mix(in srgb, var(--paper) 60%, var(--white));
+    }
+}
+
+.sm-label {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.4;
+
+    &--muted {
+        color: var(--muted);
+        font-style: italic;
+    }
+}
+
+.sm-hint {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.sm-value {
+    flex: none;
+    font-size: 14px;
+    font-weight: 900;
+    color: var(--ink);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    transition: color 0.2s;
+}
+
+.sm-badge {
+    flex: none;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #fff;
+    white-space: nowrap;
+}
+
+// ── Переключатель подушки ─────────────────────────────────────────────
+.sm-toggle {
+    --toggle-w: 44px;
+    --toggle-h: 26px;
+    --thumb-size: 20px;
+
+    position: relative;
+    width: var(--toggle-w);
+    height: var(--toggle-h);
+    border-radius: 999px;
+    border: 0;
+    background: var(--divider);
+    cursor: pointer;
+    flex: none;
+    transition: background 0.2s;
+    padding: 0;
+
+    &--on {
+        background: var(--green);
+    }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: 2px;
+        border-radius: 999px;
+    }
+}
+
+.sm-toggle-thumb {
+    position: absolute;
+    top: calc((var(--toggle-h) - var(--thumb-size)) / 2);
+    left: calc((var(--toggle-h) - var(--thumb-size)) / 2);
+    width: var(--thumb-size);
+    height: var(--thumb-size);
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+    .sm-toggle--on & {
+        transform: translateX(calc(var(--toggle-w) - var(--toggle-h)));
+    }
+}
+
+// ── Подсказка ─────────────────────────────────────────────────────────
+.sm-tip {
+    margin: 4px 0 0;
+    padding: 12px 14px;
+    background: color-mix(in srgb, var(--orange) 8%, var(--white));
+    border: 1px solid color-mix(in srgb, var(--orange) 25%, var(--white));
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.5;
 }

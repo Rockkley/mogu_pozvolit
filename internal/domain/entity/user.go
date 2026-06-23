@@ -17,4 +17,6 @@ type User struct {
 	DisplayCurrency   string
 	CreatedAt         time.Time
 	LastSeenAt        time.Time
+	Cushion           float64 // safety cushion amount
+	CushionCurrency   string  // ISO 4217 code for cushion amount
 }
