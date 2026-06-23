@@ -47,6 +47,7 @@
   font-family: var(--ff-h);
   font-size: 20px;
   font-weight: 900;
+  transition: color 0.25s;
 }
 
 .sm-slider {
@@ -68,6 +69,7 @@
     cursor: pointer;
     border: 2px solid white;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+    transition: transform 0.15s, box-shadow 0.15s;
   }
 
   &::-moz-range-thumb {
@@ -77,6 +79,7 @@
     background: var(--slider-color, var(--orange));
     cursor: pointer;
     border: 2px solid white;
+    transition: transform 0.15s, box-shadow 0.15s;
   }
 }
 
@@ -97,6 +100,7 @@
   border-radius: 12px;
   padding: 12px 16px;
   margin-bottom: 20px;
+  transition: border-color 0.25s, background 0.25s;
 }
 
 .sm-danger-header {
@@ -110,6 +114,7 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
+  transition: background 0.25s;
 }
 
 .sm-danger-level {
@@ -117,6 +122,7 @@
   font-weight: 900;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  transition: color 0.25s;
 }
 
 .sm-danger-hint {
@@ -151,14 +157,21 @@
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// Sections
+// Section header with checkbox
 // ═══════════════════════════════════════════════════════════════════════
 
 .sm-section {
   margin-bottom: 14px;
-  padding: 0;              // ❗ убрали карточность
-  background: transparent; // ❗ убрали блоки
+  padding: 0;
+  background: transparent;
   border: none;
+}
+
+.sm-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
 }
 
 .sm-section-label {
@@ -167,24 +180,21 @@
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--muted);
-  margin-bottom: 8px;
+  margin-bottom: 0;
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// ROWS — FIXED TABLE-LIKE LAYOUT (MAIN FIX)
+// Rows
 // ═══════════════════════════════════════════════════════════════════════
+
 .sm-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-
   gap: 10px;
   padding: 6px 0;
-
   font-size: 14px;
   font-weight: 600;
-
-  // важно: не ломаем контейнер, но позволяем адаптацию
   min-width: 0;
 
   @media (max-width: 420px) {
@@ -192,7 +202,6 @@
     gap: 3px;
     padding: 7px 0;
   }
-
 
   &--accent {
     font-weight: 700;
@@ -202,36 +211,17 @@
 
 .sm-label {
   color: var(--muted);
-
-  // ключевое исправление:
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-
-  @media (max-width: 380px) {
-    white-space: normal;
-  }
-}
-.sm-label {
-  color: var(--muted);
-
-  min-width: 0;
-
-  // ключ: разрешаем нормальный перенос, но без хаоса
   overflow-wrap: anywhere;
   white-space: normal;
 }
+
 .sm-value {
   font-weight: 700;
   color: var(--ink);
-
   text-align: right;
   white-space: nowrap;
-
   font-variant-numeric: tabular-nums;
-
-  // важно: не даём “выползать” за контейнер
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -241,6 +231,7 @@
     white-space: normal;
   }
 }
+
 .sm-hint {
   font-size: 10px;
   color: var(--muted);
@@ -248,43 +239,118 @@
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// Toggle
+// Checkbox
 // ═══════════════════════════════════════════════════════════════════════
 
-.sm-toggle {
-  width: 40px;
-  height: 22px;
-  border-radius: 11px;
-  border: 1.5px solid var(--divider);
-  background: var(--paper);
+.sm-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   cursor: pointer;
-  position: relative;
-  transition: background 0.15s, border-color 0.15s;
-
-  &--on {
-    background: var(--green);
-    border-color: var(--green);
-  }
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  user-select: none;
+  margin: 0;
 }
 
-.sm-toggle-thumb {
-  position: absolute;
-  top: 2px;
-  left: 2px;
+.sm-checkbox {
   width: 16px;
   height: 16px;
-  border-radius: 50%;
-  background: white;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
-  transition: transform 0.15s ease;
+  accent-color: var(--orange);
+  cursor: pointer;
+  margin: 0;
+}
 
-  .sm-toggle--on & {
-    transform: translateX(18px);
-  }
+.sm-checkbox-label {
+  color: var(--muted);
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// Badge
+// Two-column grid for calculation & cushion
+// ═══════════════════════════════════════════════════════════════════════
+
+.sm-calc-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.sm-calc-cell {
+  background: var(--paper);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sm-calc-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sm-calc-value {
+  font-family: var(--ff-h);
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.2;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Compact flow (salary – expenses = free cash)
+// ═══════════════════════════════════════════════════════════════════════
+
+.sm-flow {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 0 8px;
+  flex-wrap: wrap;
+}
+
+.sm-flow-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.sm-flow-number {
+  font-family: var(--ff-h);
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.2;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.sm-flow-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-top: 4px;
+  text-align: center;
+}
+
+.sm-flow-operator {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Badge & tip
 // ═══════════════════════════════════════════════════════════════════════
 
 .sm-badge {
@@ -303,4 +369,126 @@
   font-weight: 600;
   text-align: center;
   margin: 16px 0 0;
+}
+
+.sm-muted-text {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  font-style: italic;
+}
+// Строка с заголовком и кнопкой "?"
+.sm-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+// Кнопка "?"
+.sm-help-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--divider);
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+
+  &:hover {
+    background: var(--orange);
+    border-color: var(--orange);
+    color: white;
+  }
+}
+
+// Всплывающая подсказка
+.sm-help-popover {
+  position: relative; // чтобы не выпадало из модалки
+  margin-bottom: 12px;
+  background: var(--paper);
+  border: 1px solid var(--divider);
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink);
+
+  p {
+    margin: 0 0 8px;
+    &:last-child { margin-bottom: 0; }
+    strong { color: var(--orange); }
+  }
+}
+// ═══════════════════════════════════════════════════════════════════════
+// Всплывающая подсказка поверх модалки
+// ═══════════════════════════════════════════════════════════════════════
+
+.sm-help-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  backdrop-filter: blur(2px);
+  border-radius: 24px;
+  padding: 40px 20px 20px;
+  animation: sm-help-fade-in 0.25s ease-out;
+
+  // Чтобы клик по оверлею не закрывал модалку (закрытие только по кнопке или вне)
+  pointer-events: auto;
+}
+
+.sm-help-popover {
+  background: var(--white);
+  border: 1px solid var(--divider);
+  border-radius: 16px;
+  padding: 20px 24px;
+  max-width: 400px;
+  width: 100%;
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.12);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink);
+
+  p {
+    margin: 0 0 12px;
+    &:last-of-type { margin-bottom: 16px; }
+    strong { color: var(--orange); }
+  }
+}
+
+.sm-help-close-btn {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s;
+
+  &:hover {
+    background: var(--divider);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--orange);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes sm-help-fade-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
 }

@@ -1,4 +1,3 @@
-
 import { useState, useMemo } from 'react';
 import type { CalculateResult, Equivalent, Item, WishEquivalent } from '../../types/api';
 import { formatMoney } from '../../utils/format';
@@ -110,11 +109,9 @@ export function HomeScreen({
 
         const cushionMonths = monthlyExpenses > 0 ? cushionBase / monthlyExpenses : Infinity;
 
-        let k: number;
-        if (cushionMonths < 1) k = 0.3;
-        else if (cushionMonths < 3) k = 0.5;
-        else if (cushionMonths < 6) k = 0.8;
-        else k = 1.0;
+        const S = 0.8;   // крутизна
+        const M = 3;     // точка перегиба в месяцах
+        const k = 1 / (1 + Math.exp(-S * (cushionMonths - M)));
 
         const safeSavings = freeCashFlow * k;
         if (safeSavings <= 0) return null;
@@ -189,8 +186,10 @@ export function HomeScreen({
 
     // ── Данные для бейджа и модалки ─────────────────────────────────────
     const forecastMonths = badgeData?.months ?? null;
-    const forecastState: 'positive' | 'warning' | 'negative' | null = badgeData
-        ? (badgeData.k >= 0.8 ? 'positive' : badgeData.k >= 0.5 ? 'warning' : 'negative')
+    // Цвет бейджа зависит от срока накопления, а не от коэффициента подушки:
+    // ≤12 мес. → зелёный, ≤36 мес. → оранжевый, >36 мес. → красный
+    const forecastState: 'positive' | 'warning' | 'negative' | null = forecastMonths !== null
+        ? (forecastMonths <= 12 ? 'positive' : forecastMonths <= 36 ? 'warning' : 'negative')
         : null;
 
     return (
