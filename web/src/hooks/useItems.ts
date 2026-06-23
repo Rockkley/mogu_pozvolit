@@ -12,9 +12,19 @@ export interface UseItemsReturn {
     activeFavoriteExpenseId: string;
     loading: boolean;
     error: string | null;
-    userSalary: number;
-    userSalaryCurrency: string;
-    exchangeRates: Record<string, number>;
+    /** Salary in salaryCurrency, from the user profile. 0 if not set. */
+    salary: number;
+    salaryCurrency: string;
+    /** Safety cushion in cushionCurrency, from the user profile. 0 if not set. */
+    cushion: number;
+    cushionCurrency: string;
+    /**
+     * Exchange rates for the current display currency (base).
+     * Form: 1 base = rates[target] units of target.
+     * E.g. base=RUB, rates["USD"]=0.011  →  1 RUB = 0.011 USD.
+     * To convert amount FROM to base:  amount / rates[from].
+     */
+    rates: Record<string, number>;
     setActiveWishId: (id: string) => void;
     setActiveFavoriteExpenseId: (id: string) => void;
     refresh: (session: AuthSession) => Promise<void>;
@@ -31,9 +41,13 @@ export function useItems(): UseItemsReturn {
     const [calcData, setCalcData] = useState<CalculateResult | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [userSalary, setUserSalary] = useState(0);
-    const [userSalaryCurrency, setUserSalaryCurrency] = useState('RUB');
-    const [exchangeRates, setExchangeRates] = useState<Record<string, number>>({});
+
+    // Profile-derived financial data
+    const [salary, setSalary] = useState(0);
+    const [salaryCurrency, setSalaryCurrency] = useState('RUB');
+    const [cushion, setCushion] = useState(0);
+    const [cushionCurrency, setCushionCurrency] = useState('RUB');
+    const [rates, setRates] = useState<Record<string, number>>({});
 
     const [activeWishId, setActiveWishIdState] = useState<string>(
         () => storage.getActiveWishId(),
@@ -57,11 +71,14 @@ export function useItems(): UseItemsReturn {
         storage.setActiveFavoriteExpenseId(id);
     }, []);
 
+    // Empty deps [] → stable reference across renders.
     const refresh = useCallback(async (session: AuthSession) => {
         setLoading(true);
         setError(null);
 
         try {
+            // Step 1: load profile to determine the display (conversion) currency
+            // and populate financial fields (salary, cushion).
             const profileResponse = await userApi.profile(session.userId).catch(() => null);
             const base =
                 profileResponse?.display_currency?.trim() ||
@@ -69,12 +86,13 @@ export function useItems(): UseItemsReturn {
                 'RUB';
             storage.setDisplayCurrency(base);
 
-            // Fetch salary from profile
-            if (profileResponse) {
-                setUserSalary(profileResponse.salary ?? 0);
-                setUserSalaryCurrency(profileResponse.salary_currency ?? 'RUB');
-            }
+            // Populate salary and cushion from profile.
+            setSalary(profileResponse?.salary ?? 0);
+            setSalaryCurrency(profileResponse?.salary_currency || 'RUB');
+            setCushion(profileResponse?.cushion ?? 0);
+            setCushionCurrency(profileResponse?.cushion_currency || 'RUB');
 
+            // Step 2: load currencies, wishes and expenses in parallel.
             const [currencyResponse, wishesResponse, expensesResponse] = await Promise.all([
                 itemApi
                     .currencies(base)
@@ -88,8 +106,8 @@ export function useItems(): UseItemsReturn {
                     ? currencyResponse.currencies
                     : FALLBACK_CURRENCIES,
             );
-            // Store exchange rates for forecast calculations
-            setExchangeRates(currencyResponse.rates ?? {});
+            // Store rates for use in savings badge conversion.
+            setRates(currencyResponse.rates ?? {});
 
             setWishes(wishesResponse.items);
             setExpenses(expensesResponse.items);
@@ -131,7 +149,7 @@ export function useItems(): UseItemsReturn {
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, []); // ← intentionally empty: reads via refs and storage
 
     const fetchTab = useCallback(
         async (session: AuthSession, tab: ExpenseTab): Promise<CalculateResult | null> => {
@@ -151,9 +169,11 @@ export function useItems(): UseItemsReturn {
         setCurrencies(FALLBACK_CURRENCIES);
         setCalcData(null);
         setError(null);
-        setUserSalary(0);
-        setUserSalaryCurrency('RUB');
-        setExchangeRates({});
+        setSalary(0);
+        setSalaryCurrency('RUB');
+        setCushion(0);
+        setCushionCurrency('RUB');
+        setRates({});
         activeWishIdRef.current = '';
         setActiveWishIdState('');
         storage.setActiveWishId('');
@@ -171,9 +191,11 @@ export function useItems(): UseItemsReturn {
         activeFavoriteExpenseId,
         loading,
         error,
-        userSalary,
-        userSalaryCurrency,
-        exchangeRates,
+        salary,
+        salaryCurrency,
+        cushion,
+        cushionCurrency,
+        rates,
         setActiveWishId,
         setActiveFavoriteExpenseId,
         refresh,

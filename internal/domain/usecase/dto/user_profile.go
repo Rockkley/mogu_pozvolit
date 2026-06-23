@@ -18,7 +18,9 @@ type UserProfileDTO struct {
 	// CreatedAt is the unix timestamp of registration (0 for legacy users).
 	CreatedAt int64 `json:"created_at"`
 	// LastSeenAt is the unix timestamp of the most recent successful login (0 if never recorded).
-	LastSeenAt int64 `json:"last_seen_at"`
+	LastSeenAt      int64   `json:"last_seen_at"`
+	Cushion         float64 `json:"cushion"`
+	CushionCurrency string  `json:"cushion_currency"`
 }
 
 func (d UserProfileDTO) Validate() error {

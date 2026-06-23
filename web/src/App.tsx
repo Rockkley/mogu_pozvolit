@@ -6,7 +6,7 @@ import { ConfirmModal } from './components/ConfirmModal';
 import { Toast } from './components/Toast';
 import { AuthScreen } from './features/auth/AuthScreen';
 import { AuditScreen } from './features/audit/AuditScreen';
-import { CalculatorContainer } from './features/calculator/CalculatorContainer'
+import { CalculatorContainer } from './features/calculator/CalculatorContainer';
 import { HomeScreen } from './features/items/HomeScreen';
 import { ItemModal } from './features/items/ItemModal';
 import { ItemsScreen } from './features/items/ItemsScreen';
@@ -218,6 +218,7 @@ export function App() {
                 .filter((entry) => entry.equivalents.length) ?? [],
         [items.calcData],
     );
+
     const canShuffle = useMemo(() => {
         if (!shuffledCandidates.length) return false;
         if (shuffledCandidates.length > 1) return true;
@@ -261,7 +262,6 @@ export function App() {
     );
 
     // ── Сохранение валюты конвертации (display_currency) ─────────────────────
-    // Вызывается из AuditScreen при завершении аудита.
     const handleDisplayCurrencyChange = useCallback(
         (currency: string) => {
             storage.setDisplayCurrency(currency);
@@ -296,13 +296,15 @@ export function App() {
                     calcData={items.calcData}
                     shuffle={shuffle}
                     canShuffle={canShuffle}
+                    salary={items.salary ?? 0}
+                    salaryCurrency={items.salaryCurrency ?? 'RUB'}
+                    cushion={items.cushion ?? 0}
+                    cushionCurrency={items.cushionCurrency ?? 'RUB'}
+                    rates={items.rates ?? {}}
                     onShuffle={shuffleOrange}
                     onRestoreWish={handleRestoreWish}
                     onRestoreExpense={handleRestoreExpense}
                     onNavigate={setScreen}
-                    userSalary={items.userSalary}
-                    userSalaryCurrency={items.userSalaryCurrency}
-                    exchangeRates={items.exchangeRates}
                 />
             )}
 

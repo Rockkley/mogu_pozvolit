@@ -52,6 +52,7 @@ func (u *UserRepository) GetUserByEmail(ctx context.Context, email string) (enti
 
 	err := u.db.QueryRowContext(ctx,
 		`SELECT id, nickname, email, password_hash, salary, salary_currency,
+       			cushion, cushion_currency,
 		        favorite_expense_id, active_wish_id, display_currency,
 		        created_at, last_seen_at
 		 FROM users WHERE email = ?`,
@@ -61,6 +62,7 @@ func (u *UserRepository) GetUserByEmail(ctx context.Context, email string) (enti
 		&user.Nickname,
 		&user.Email, &user.PasswordHash,
 		&user.Salary, &user.SalaryCurrency,
+		&user.Cushion, &user.CushionCurrency,
 		&favExpenseIDStr,
 		&activeWishIDStr,
 		&user.DisplayCurrency,
@@ -114,6 +116,7 @@ func (u *UserRepository) GetUserByID(ctx context.Context, id uuid.UUID) (entity.
 
 	err := u.db.QueryRowContext(ctx,
 		`SELECT id, nickname, email, password_hash, salary, salary_currency,
+       			cushion, cushion_currency,
 		        favorite_expense_id, active_wish_id, display_currency,
 		        created_at, last_seen_at
 		 FROM users WHERE id = ?`,
@@ -123,6 +126,7 @@ func (u *UserRepository) GetUserByID(ctx context.Context, id uuid.UUID) (entity.
 		&user.Nickname,
 		&user.Email, &user.PasswordHash,
 		&user.Salary, &user.SalaryCurrency,
+		&user.Cushion, &user.CushionCurrency,
 		&favExpenseIDStr,
 		&activeWishIDStr,
 		&user.DisplayCurrency,
@@ -224,11 +228,13 @@ func (u *UserRepository) UpdateUser(ctx context.Context, user entity.User) error
 		`UPDATE users
 		 SET nickname = ?, email = ?, password_hash = ?,
 		     salary = ?, salary_currency = ?,
+		     cushion = ?, cushion_currency = ?,
 		     favorite_expense_id = ?, active_wish_id = ?,
 		     display_currency = ?
 		 WHERE id = ?`,
 		user.Nickname, user.Email, user.PasswordHash,
 		user.Salary, user.SalaryCurrency,
+		user.Cushion, user.CushionCurrency,
 		favExpenseID, activeWishID,
 		user.DisplayCurrency,
 		user.ID.String(),

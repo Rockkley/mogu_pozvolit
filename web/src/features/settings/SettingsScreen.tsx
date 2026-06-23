@@ -17,11 +17,11 @@ interface SettingsScreenProps {
     onMessage: (message: string, tone: 'ok' | 'err') => void;
 }
 
-// ── Validation constants ───────────────────────────────────────────────────────
+// ── Validation constants ──────────────────────────────────────────────────────
 const NICKNAME_MAX_LENGTH = 50;
-const SALARY_MAX_LENGTH = 12;
-const SALARY_MAX_VALUE = 1_000_000_000_000;
-const SALARY_MIN_VALUE = 0;
+const AMOUNT_MAX_LENGTH   = 12;
+const AMOUNT_MAX_VALUE    = 1_000_000_000_000;
+const AMOUNT_MIN_VALUE    = 0;
 
 export function SettingsScreen({
                                    session,
@@ -34,19 +34,20 @@ export function SettingsScreen({
                                    onMessage,
                                }: SettingsScreenProps) {
     // ── Profile form state ────────────────────────────────────────────────────
-    const [pending, setPending] = useState(false);
-    const [profile, setProfile] = useState<UserProfile | null>(null);
-    const [salaryText, setSalaryText] = useState('');
+    const [pending, setPending]             = useState(false);
+    const [profile, setProfile]             = useState<UserProfile | null>(null);
+    const [salaryText, setSalaryText]       = useState('');
+    const [cushionText, setCushionText]     = useState('');
     const [loadingProfile, setLoadingProfile] = useState(true);
 
     // ── Password change state ─────────────────────────────────────────────────
-    const [oldPassword, setOldPassword] = useState('');
-    const [newPassword, setNewPassword] = useState('');
+    const [oldPassword, setOldPassword]         = useState('');
+    const [newPassword, setNewPassword]         = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [passwordPending, setPasswordPending] = useState(false);
-    const [showPasswords, setShowPasswords] = useState(false);
+    const [showPasswords, setShowPasswords]     = useState(false);
 
-    // ── Вкладки ───────────────────────────────────────────────────────────────
+    // ── Tabs ──────────────────────────────────────────────────────────────────
     const [activeTab, setActiveTab] = useState<'profile' | 'security'>('profile');
 
     // ── Load profile ──────────────────────────────────────────────────────────
@@ -59,56 +60,75 @@ export function SettingsScreen({
                 if (cancelled) return;
                 setProfile(p);
                 setSalaryText(formatPriceInput(p.salary > 0 ? p.salary : ''));
+                setCushionText(formatPriceInput((p.cushion ?? 0) > 0 ? p.cushion! : ''));
             })
             .catch(() => {})
-            .finally(() => {
-                if (!cancelled) setLoadingProfile(false);
-            });
+            .finally(() => { if (!cancelled) setLoadingProfile(false); });
 
         return () => { cancelled = true; };
     }, [session.userId]);
 
-    // ── Salary validation ─────────────────────────────────────────────────────
-    const salaryTooLong = salaryText.length > SALARY_MAX_LENGTH;
-    const salaryValue = parsePriceInput(salaryText);
-    const salaryOutOfRange = salaryValue < SALARY_MIN_VALUE || salaryValue > SALARY_MAX_VALUE;
-    const salaryValid = !salaryTooLong && !salaryOutOfRange;
+    // ── Amount validation helper ──────────────────────────────────────────────
+    const validateAmount = (text: string) => {
+        const tooLong    = text.length > AMOUNT_MAX_LENGTH;
+        const value      = parsePriceInput(text);
+        const outOfRange = value < AMOUNT_MIN_VALUE || value > AMOUNT_MAX_VALUE;
+        return { tooLong, outOfRange, valid: !tooLong && !outOfRange };
+    };
 
-    const handleSalaryChange = (value: string) => {
+    const salary  = validateAmount(salaryText);
+    const cushion = validateAmount(cushionText);
+
+    const handleAmountChange = (
+        value: string,
+        setter: React.Dispatch<React.SetStateAction<string>>,
+    ) => {
         const formatted = formatPriceInput(value);
-        if (formatted.length <= SALARY_MAX_LENGTH) setSalaryText(formatted);
+        if (formatted.length <= AMOUNT_MAX_LENGTH) setter(formatted);
     };
 
     // ── Password validation ───────────────────────────────────────────────────
-    const passwordsMatch = newPassword === confirmPassword;
+    const passwordsMatch        = newPassword === confirmPassword;
     const newPasswordLongEnough = newPassword.length >= 8;
-    const passwordFormValid =
+    const passwordFormValid     =
         oldPassword.length > 0 && newPasswordLongEnough && passwordsMatch;
 
-    // ── Handlers ──────────────────────────────────────────────────────────────
+    // ── Profile submit ────────────────────────────────────────────────────────
     const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
-        const nickname = String(form.get('nickname')).trim();
-        const currency = String(form.get('currency'));
-        const salaryCurrency = String(form.get('salaryCurrency'));
+        const nickname             = String(form.get('nickname')).trim();
+        const currency             = String(form.get('currency'));
+        const salaryCurrencyValue  = String(form.get('salaryCurrency'));
+        const cushionCurrencyValue = String(form.get('cushionCurrency'));
         const displayCurrencyValue = String(form.get('displayCurrency'));
-        const salaryVal = parsePriceInput(salaryText);
+        const salaryVal            = parsePriceInput(salaryText);
+        const cushionVal           = parsePriceInput(cushionText);
 
         if (nickname.length > NICKNAME_MAX_LENGTH) {
             onMessage(`Имя не должно превышать ${NICKNAME_MAX_LENGTH} символов`, 'err');
             return;
         }
-        if (!salaryValid) {
+        if (!salary.valid) {
             onMessage('Некорректная сумма зарплаты', 'err');
+            return;
+        }
+        if (!cushion.valid) {
+            onMessage('Некорректная сумма подушки безопасности', 'err');
             return;
         }
 
         const patch: UpdateUserPayload = {};
-        if (nickname && nickname !== session.nickname) patch.nickname = nickname;
-        if (salaryVal >= 0 && salaryVal !== (profile?.salary ?? 0)) patch.salary = salaryVal;
-        if (salaryCurrency !== (profile?.salary_currency ?? 'RUB'))
-            patch.salary_currency = salaryCurrency;
+        if (nickname && nickname !== session.nickname)
+            patch.nickname = nickname;
+        if (salaryVal >= 0 && salaryVal !== (profile?.salary ?? 0))
+            patch.salary = salaryVal;
+        if (salaryCurrencyValue !== (profile?.salary_currency ?? 'RUB'))
+            patch.salary_currency = salaryCurrencyValue;
+        if (cushionVal >= 0 && cushionVal !== (profile?.cushion ?? 0))
+            patch.cushion = cushionVal;
+        if (cushionCurrencyValue !== (profile?.cushion_currency ?? 'RUB'))
+            patch.cushion_currency = cushionCurrencyValue;
         if (displayCurrencyValue !== (profile?.display_currency ?? 'RUB'))
             patch.display_currency = displayCurrencyValue;
 
@@ -121,12 +141,12 @@ export function SettingsScreen({
                     prev
                         ? {
                             ...prev,
-                            nickname: patch.nickname ?? prev.nickname,
-                            salary: patch.salary ?? prev.salary,
-                            salary_currency:
-                                patch.salary_currency ?? prev.salary_currency,
-                            display_currency:
-                                patch.display_currency ?? prev.display_currency,
+                            nickname:         patch.nickname         ?? prev.nickname,
+                            salary:           patch.salary           ?? prev.salary,
+                            salary_currency:  patch.salary_currency  ?? prev.salary_currency,
+                            cushion:          patch.cushion          ?? prev.cushion,
+                            cushion_currency: patch.cushion_currency ?? prev.cushion_currency,
+                            display_currency: patch.display_currency ?? prev.display_currency,
                         }
                         : prev,
                 );
@@ -145,6 +165,7 @@ export function SettingsScreen({
         }
     };
 
+    // ── Password submit ───────────────────────────────────────────────────────
     const handleChangePassword = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (!passwordFormValid) return;
@@ -152,7 +173,6 @@ export function SettingsScreen({
         setPasswordPending(true);
         try {
             await passwordApi.change(session.userId, oldPassword, newPassword);
-            // Clear fields on success
             setOldPassword('');
             setNewPassword('');
             setConfirmPassword('');
@@ -172,7 +192,7 @@ export function SettingsScreen({
         <main className="screen settings-screen">
             <TopBar title="Настройки" onBack={onBack} />
 
-            {/* ── Вкладки ────────────────────────────────────────────────────── */}
+            {/* ── Tabs ─────────────────────────────────────────────────────── */}
             <div className="calc-tabs" role="tablist" aria-label="Разделы настроек">
                 <button
                     role="tab"
@@ -194,13 +214,16 @@ export function SettingsScreen({
                 </button>
             </div>
 
-            {/* ── Контент вкладки Профиль ────────────────────────────────────── */}
+            {/* ══════════════════════════════════════════════════════════════
+                TAB: PROFILE
+            ══════════════════════════════════════════════════════════════ */}
             {activeTab === 'profile' && (
                 loadingProfile ? (
                     <p className="list-loading">Загружаем профиль…</p>
                 ) : (
                     <form className="settings-form" onSubmit={handleSubmit}>
-                        {/* Profile */}
+
+                        {/* ── Профиль ─────────────────────────────────────── */}
                         <p className="settings-section-label">Профиль</p>
                         <div className="f-row">
                             <label className="f-col">
@@ -214,28 +237,27 @@ export function SettingsScreen({
                             </label>
                         </div>
 
-                        {/* Salary */}
+                        {/* ── Зарплата ────────────────────────────────────── */}
                         <p className="settings-section-label">Зарплата</p>
                         <div className="f-row price-row">
                             <label>
                                 <span className="f-label">Сумма в месяц</span>
                                 <input
                                     className={`f-input price-input${
-                                        salaryTooLong || salaryOutOfRange ? ' input-error' : ''
+                                        salary.tooLong || salary.outOfRange ? ' input-error' : ''
                                     }`}
                                     name="salary"
                                     inputMode="decimal"
                                     value={salaryText}
-                                    onChange={(e) => handleSalaryChange(e.target.value)}
+                                    onChange={(e) => handleAmountChange(e.target.value, setSalaryText)}
                                     placeholder="0"
                                 />
-                                {salaryTooLong && (
+                                {salary.tooLong && (
                                     <span className="field-hint field-error">Слишком длинное число</span>
                                 )}
-                                {!salaryTooLong && salaryOutOfRange && (
+                                {!salary.tooLong && salary.outOfRange && (
                                     <span className="field-hint field-error">
-                                        Зарплата от 0 до{' '}
-                                        {SALARY_MAX_VALUE.toLocaleString('ru-RU')}
+                                        Зарплата от 0 до {AMOUNT_MAX_VALUE.toLocaleString('ru-RU')}
                                     </span>
                                 )}
                             </label>
@@ -253,7 +275,46 @@ export function SettingsScreen({
                             </label>
                         </div>
 
-                        {/* App preferences */}
+                        {/* ── Подушка безопасности ────────────────────────── */}
+                        <p className="settings-section-label">Подушка безопасности</p>
+                        <div className="f-row price-row">
+                            <label>
+                                <span className="f-label">Сумма</span>
+                                <input
+                                    className={`f-input price-input${
+                                        cushion.tooLong || cushion.outOfRange ? ' input-error' : ''
+                                    }`}
+                                    name="cushion"
+                                    inputMode="decimal"
+                                    value={cushionText}
+                                    onChange={(e) => handleAmountChange(e.target.value, setCushionText)}
+                                    placeholder="0"
+                                />
+                                {cushion.tooLong && (
+                                    <span className="field-hint field-error">Слишком длинное число</span>
+                                )}
+                                {!cushion.tooLong && cushion.outOfRange && (
+                                    <span className="field-hint field-error">Недопустимое значение</span>
+                                )}
+                            </label>
+                            <label>
+                                <span className="f-label">Валюта</span>
+                                <select
+                                    className="f-input"
+                                    name="cushionCurrency"
+                                    defaultValue={profile?.cushion_currency ?? 'RUB'}
+                                >
+                                    {currencies.map((c) => (
+                                        <option key={c} value={c}>{c}</option>
+                                    ))}
+                                </select>
+                            </label>
+                        </div>
+                        <p className="field-hint settings-cushion-hint">
+                            Влияет на прогноз накоплений: чем больше подушка — тем смелее можно откладывать.
+                        </p>
+
+                        {/* ── Приложение ──────────────────────────────────── */}
                         <p className="settings-section-label">Приложение</p>
                         <label>
                             <span className="f-label">Валюта по умолчанию</span>
@@ -287,7 +348,9 @@ export function SettingsScreen({
                 )
             )}
 
-            {/* ── Контент вкладки Безопасность ──────────────────────────────── */}
+            {/* ══════════════════════════════════════════════════════════════
+                TAB: SECURITY
+            ══════════════════════════════════════════════════════════════ */}
             {activeTab === 'security' && (
                 <form
                     className="settings-form settings-form--security"
@@ -347,7 +410,6 @@ export function SettingsScreen({
                         )}
                     </label>
 
-                    {/* Show/hide passwords toggle */}
                     <label className="settings-show-passwords">
                         <input
                             type="checkbox"
@@ -367,7 +429,7 @@ export function SettingsScreen({
                 </form>
             )}
 
-            {/* ── LOGOUT ────────────────────────────────────────────────────── */}
+            {/* ── Logout — always visible ──────────────────────────────────── */}
             <button className="nav-row logout-row" type="button" onClick={onLogout}>
                 <span className="nav-row-label">Выйти из аккаунта</span>
                 <span className="dot dot-red" />

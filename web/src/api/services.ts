@@ -33,6 +33,10 @@ export interface UpdateUserPayload {
     email?: string;
     salary?: number;
     salary_currency?: string;
+    /** Safety cushion amount. */
+    cushion?: number;
+    /** ISO 4217 currency code for cushion. */
+    cushion_currency?: string;
     /** UUID of the pinned favourite expense, or "" to clear. */
     favorite_expense_id?: string;
     /** UUID of the active wish, or "" to clear. */

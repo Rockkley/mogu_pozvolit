@@ -1,3 +1,7 @@
+// ═══════════════════════════════════════════════════════════════════════
+// MODAL BASE
+// ═══════════════════════════════════════════════════════════════════════
+
 .modal-backdrop {
     position: fixed;
     inset: 0;
@@ -5,15 +9,16 @@
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    background: rgba($ink, .32);
+    background: rgba($ink, 0.32);
     padding: 16px;
 }
 
 .modal {
-    width: min(100%, 640px);
+    width: min(100%, 500px);
     padding: 22px;
     background: var(--white);
     box-shadow: 0 -12px 36px var(--shadow);
+    border-radius: 24px;
 
     &-head {
         display: flex;
@@ -22,7 +27,10 @@
         gap: 12px;
         margin-bottom: 18px;
 
-        h2 { margin: 0; font-size: 19px; }
+        h2 {
+            margin: 0;
+            font-size: 19px;
+        }
     }
 
     &-close {
@@ -31,6 +39,10 @@
         line-height: 1;
     }
 }
+
+// ═══════════════════════════════════════════════════════════════════════
+// CONFIRM MODAL
+// ═══════════════════════════════════════════════════════════════════════
 
 .confirm-modal {
     padding: 28px 24px 24px;
@@ -49,12 +61,15 @@
     justify-content: flex-end;
 }
 
-// ── Extra spacing for the item modal form ─────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// ITEM MODAL (цели / траты)
+// ═══════════════════════════════════════════════════════════════════════
+
 .item-modal-form {
     gap: 20px;
 }
 
-// ── Expense kind toggle (Разовая / Регулярная) ────────────────────────────────
+// ── Expense kind toggle (Разовая / Регулярная) ────────────────────────
 .kind-toggle {
     border: 0;
     padding: 0;
@@ -79,10 +94,12 @@
     font-size: 13px;
     font-weight: 800;
     cursor: pointer;
-    transition: background .13s, color .13s;
+    transition: background 0.13s, color 0.13s;
     text-align: center;
 
-    & + & { border-left: 2px solid var(--divider); }
+    & + & {
+        border-left: 2px solid var(--divider);
+    }
 
     &.active {
         background: var(--ink);
@@ -100,7 +117,7 @@
     }
 }
 
-// ── Period row (периодичность + N дней) ───────────────────────────────────────
+// ── Period row ────────────────────────────────────────────────────────
 .period-row {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -112,7 +129,8 @@
     width: 88px;
     flex: none;
 }
-// ── URL-импорт ────────────────────────────────────────────────────────────────
+
+// ── URL-импорт ────────────────────────────────────────────────────────
 .import-row {
     display: flex;
     flex-direction: column;
@@ -126,8 +144,8 @@
 .f-label-hint {
     font-size: 9px;
     font-weight: 700;
-    opacity: .55;
-    letter-spacing: .03em;
+    opacity: 0.55;
+    letter-spacing: 0.03em;
     text-transform: none;
 }
 
@@ -143,15 +161,15 @@
     align-items: center;
     justify-content: center;
     width: 40px;
-    height: 40px;                          // выравнивается по нижней границе f-input
-    margin-bottom: 2px;                    // компенсирует border-bottom 2px у f-input
+    height: 40px;
+    margin-bottom: 2px;
     border: 2px solid var(--divider);
     background: transparent;
     color: var(--muted);
     font-size: 17px;
     font-weight: 900;
     line-height: 1;
-    transition: border-color .13s, color .13s, background .13s;
+    transition: border-color 0.13s, color 0.13s, background 0.13s;
     flex-shrink: 0;
 
     &:hover:not(:disabled) {
@@ -159,7 +177,10 @@
         color: var(--orange);
     }
 
-    &:disabled { opacity: .35; cursor: not-allowed; }
+    &:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+    }
 
     &--done {
         border-color: var(--green);
@@ -313,3 +334,316 @@
 .forecast-row--negative {
     color: var(--red);
 }
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba($ink, .32);
+    padding: 16px;
+}
+
+.modal {
+    width: min(100%, 640px);
+    padding: 22px;
+    background: var(--white);
+    box-shadow: 0 -12px 36px var(--shadow);
+
+    &-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+
+        h2 { margin: 0; font-size: 19px; }
+    }
+
+    &-close {
+        @include circle-btn(32px, var(--paper), inherit);
+        font-size: 22px;
+        line-height: 1;
+    }
+}
+
+.confirm-modal { padding: 28px 24px 24px; }
+
+.confirm-message {
+    margin: 0 0 24px;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.confirm-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+}
+
+.item-modal-form { gap: 20px; }
+
+// ── Expense kind toggle ───────────────────────────────────────────────────────
+.kind-toggle {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+
+.kind-toggle-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border: 2px solid var(--divider);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-top: 6px;
+}
+
+.kind-btn {
+    padding: 11px 8px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background .13s, color .13s;
+    text-align: center;
+
+    & + & { border-left: 2px solid var(--divider); }
+    &.active { background: var(--ink); color: #fff; }
+    &:hover:not(.active) { background: var(--paper); color: var(--ink); }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: -2px;
+    }
+}
+
+// ── Period row ────────────────────────────────────────────────────────────────
+.period-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 16px;
+    align-items: flex-end;
+}
+
+.period-days-label { width: 88px; flex: none; }
+
+// ── URL-импорт ────────────────────────────────────────────────────────────────
+.import-row { display: flex; flex-direction: column; gap: 4px; }
+.import-label-block { display: block; }
+.f-label-hint {
+    font-size: 9px;
+    font-weight: 700;
+    opacity: .55;
+    letter-spacing: .03em;
+    text-transform: none;
+}
+
+.import-input-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    align-items: flex-end;
+}
+
+.import-fetch-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin-bottom: 2px;
+    border: 2px solid var(--divider);
+    background: transparent;
+    color: var(--muted);
+    font-size: 17px;
+    font-weight: 900;
+    line-height: 1;
+    transition: border-color .13s, color .13s, background .13s;
+    flex-shrink: 0;
+
+    &:hover:not(:disabled) { border-color: var(--orange); color: var(--orange); }
+    &:disabled { opacity: .35; cursor: not-allowed; }
+    &--done { border-color: var(--green); color: var(--green); }
+}
+
+.import-error {
+    margin: 0;
+    color: var(--red);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba($ink, .32);
+    padding: 16px;
+}
+
+.modal {
+    width: min(100%, 640px);
+    padding: 22px;
+    background: var(--white);
+    box-shadow: 0 -12px 36px var(--shadow);
+
+    &-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+
+        h2 { margin: 0; font-size: 19px; }
+    }
+
+    &-close {
+        @include circle-btn(32px, var(--paper), inherit);
+        font-size: 22px;
+        line-height: 1;
+    }
+}
+
+.confirm-modal { padding: 28px 24px 24px; }
+
+.confirm-message {
+    margin: 0 0 24px;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.confirm-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+}
+
+.item-modal-form { gap: 20px; }
+
+// ── Expense kind toggle ───────────────────────────────────────────────────────
+.kind-toggle {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+
+.kind-toggle-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border: 2px solid var(--divider);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-top: 6px;
+}
+
+.kind-btn {
+    padding: 11px 8px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background .13s, color .13s;
+    text-align: center;
+
+    & + & { border-left: 2px solid var(--divider); }
+    &.active { background: var(--ink); color: #fff; }
+    &:hover:not(.active) { background: var(--paper); color: var(--ink); }
+
+    &:focus-visible {
+        outline: 2px solid $orange;
+        outline-offset: -2px;
+    }
+}
+
+// ── Period row ────────────────────────────────────────────────────────────────
+.period-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 16px;
+    align-items: flex-end;
+}
+
+.period-days-label { width: 88px; flex: none; }
+
+// ── URL-импорт ────────────────────────────────────────────────────────────────
+.import-row { display: flex; flex-direction: column; gap: 4px; }
+.import-label-block { display: block; }
+.f-label-hint {
+    font-size: 9px;
+    font-weight: 700;
+    opacity: .55;
+    letter-spacing: .03em;
+    text-transform: none;
+}
+
+.import-input-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    align-items: flex-end;
+}
+
+.import-fetch-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin-bottom: 2px;
+    border: 2px solid var(--divider);
+    background: transparent;
+    color: var(--muted);
+    font-size: 17px;
+    font-weight: 900;
+    line-height: 1;
+    transition: border-color .13s, color .13s, background .13s;
+    flex-shrink: 0;
+
+    &:hover:not(:disabled) { border-color: var(--orange); color: var(--orange); }
+    &:disabled { opacity: .35; cursor: not-allowed; }
+    &--done { border-color: var(--green); color: var(--green); }
+}
+
+.import-error {
+    margin: 0;
+    color: var(--red);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// SAVINGS FORECAST MODAL
+// ════════════════════════════════════════════════════════════════════════════
+
+.savings-modal {
+    border-radius: 24px 24px 0 0;
+    padding: 24px 22px 36px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    max-height: 90vh;
+    overflow-y: auto;
+    scrollbar-width: none;
+
+    .modal-head {
+        margin-bottom: 12px;
+        h2 { font-size: 17px; font-weight: 900; }
+    }
+}
+

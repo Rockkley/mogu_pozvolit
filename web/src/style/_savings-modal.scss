@@ -1,0 +1,494 @@
+// ═══════════════════════════════════════════════════════════════════════
+// Savings Modal (прогноз накоплений)
+// ═══════════════════════════════════════════════════════════════════════
+
+.savings-modal {
+  width: min(100%, 500px);
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 24px;
+  padding: 20px;
+}
+
+.sm-goal-label {
+  margin-bottom: 16px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+
+  strong {
+    color: var(--ink);
+    word-break: break-word;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Slider
+// ═══════════════════════════════════════════════════════════════════════
+
+.sm-slider-block {
+  margin-bottom: 20px;
+}
+
+.sm-slider-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+
+.sm-slider-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.sm-slider-value {
+  font-family: var(--ff-h);
+  font-size: 20px;
+  font-weight: 900;
+  transition: color 0.25s;
+}
+
+.sm-slider {
+  width: 100%;
+  margin-bottom: 4px;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--divider);
+  outline: none;
+
+  &::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--slider-color, var(--orange));
+    cursor: pointer;
+    border: 2px solid white;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+
+  &::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--slider-color, var(--orange));
+    cursor: pointer;
+    border: 2px solid white;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+}
+
+.sm-slider-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Danger indicator
+// ═══════════════════════════════════════════════════════════════════════
+
+.sm-danger-block {
+  border: 1.5px solid;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  transition: border-color 0.25s, background 0.25s;
+}
+
+.sm-danger-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.sm-danger-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  transition: background 0.25s;
+}
+
+.sm-danger-level {
+  font-size: 13px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  transition: color 0.25s;
+}
+
+.sm-danger-hint {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.sm-bar-wrap {
+  position: relative;
+  height: 8px;
+  background: var(--divider);
+  border-radius: 4px;
+  margin-top: 12px;
+}
+
+.sm-bar-marker {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--orange);
+  opacity: 0.6;
+}
+
+.sm-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.2s ease;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Section header with checkbox
+// ═══════════════════════════════════════════════════════════════════════
+
+.sm-section {
+  margin-bottom: 14px;
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+
+.sm-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.sm-section-label {
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-bottom: 0;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Rows
+// ═══════════════════════════════════════════════════════════════════════
+
+.sm-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 0;
+
+  @media (max-width: 420px) {
+    grid-template-columns: 1fr;
+    gap: 3px;
+    padding: 7px 0;
+  }
+
+  &--accent {
+    font-weight: 700;
+    color: var(--ink);
+  }
+}
+
+.sm-label {
+  color: var(--muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.sm-value {
+  font-weight: 700;
+  color: var(--ink);
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  @media (max-width: 420px) {
+    text-align: left;
+    white-space: normal;
+  }
+}
+
+.sm-hint {
+  font-size: 10px;
+  color: var(--muted);
+  margin-left: 4px;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Checkbox
+// ═══════════════════════════════════════════════════════════════════════
+
+.sm-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  user-select: none;
+  margin: 0;
+}
+
+.sm-checkbox {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--orange);
+  cursor: pointer;
+  margin: 0;
+}
+
+.sm-checkbox-label {
+  color: var(--muted);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Two-column grid for calculation & cushion
+// ═══════════════════════════════════════════════════════════════════════
+
+.sm-calc-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.sm-calc-cell {
+  background: var(--paper);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sm-calc-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sm-calc-value {
+  font-family: var(--ff-h);
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.2;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Compact flow (salary – expenses = free cash)
+// ═══════════════════════════════════════════════════════════════════════
+
+.sm-flow {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 0 8px;
+  flex-wrap: wrap;
+}
+
+.sm-flow-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.sm-flow-number {
+  font-family: var(--ff-h);
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.2;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.sm-flow-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-top: 4px;
+  text-align: center;
+}
+
+.sm-flow-operator {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Badge & tip
+// ═══════════════════════════════════════════════════════════════════════
+
+.sm-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: white;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.sm-tip {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  text-align: center;
+  margin: 16px 0 0;
+}
+
+.sm-muted-text {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  font-style: italic;
+}
+// Строка с заголовком и кнопкой "?"
+.sm-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+// Кнопка "?"
+.sm-help-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--divider);
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+
+  &:hover {
+    background: var(--orange);
+    border-color: var(--orange);
+    color: white;
+  }
+}
+
+// Всплывающая подсказка
+.sm-help-popover {
+  position: relative; // чтобы не выпадало из модалки
+  margin-bottom: 12px;
+  background: var(--paper);
+  border: 1px solid var(--divider);
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink);
+
+  p {
+    margin: 0 0 8px;
+    &:last-child { margin-bottom: 0; }
+    strong { color: var(--orange); }
+  }
+}
+// ═══════════════════════════════════════════════════════════════════════
+// Всплывающая подсказка поверх модалки
+// ═══════════════════════════════════════════════════════════════════════
+
+.sm-help-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  backdrop-filter: blur(2px);
+  border-radius: 24px;
+  padding: 40px 20px 20px;
+  animation: sm-help-fade-in 0.25s ease-out;
+
+  // Чтобы клик по оверлею не закрывал модалку (закрытие только по кнопке или вне)
+  pointer-events: auto;
+}
+
+.sm-help-popover {
+  background: var(--white);
+  border: 1px solid var(--divider);
+  border-radius: 16px;
+  padding: 20px 24px;
+  max-width: 400px;
+  width: 100%;
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.12);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink);
+
+  p {
+    margin: 0 0 12px;
+    &:last-of-type { margin-bottom: 16px; }
+    strong { color: var(--orange); }
+  }
+}
+
+.sm-help-close-btn {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s;
+
+  &:hover {
+    background: var(--divider);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--orange);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes sm-help-fade-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
+}
