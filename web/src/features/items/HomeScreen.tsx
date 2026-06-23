@@ -68,7 +68,7 @@ function formatMonthsFull(months: number): string {
 
 /** Короткий текст для бейджа: "3 мес." | "2 года" */
 export function badgeMonthsText(months: number): string {
-    if (months < 12) return `${months} мес.`;
+    if (months < 12) return `${months} мес.···`;
     const y = Math.round(months / 12);
     return `${y} ${yearsLabel(y)}`;
 }

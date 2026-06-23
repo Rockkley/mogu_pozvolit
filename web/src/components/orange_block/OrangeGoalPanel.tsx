@@ -33,7 +33,7 @@ export function OrangeGoalPanel({
     // Текст бейджа
     const badgeText =
         monthsToGoal != null && monthsToGoal > 0
-            ? formatBadgeText(monthsToGoal)
+            ? formatBadgeText(monthsToGoal) + ' •••'
             : '—';
 
     return (
