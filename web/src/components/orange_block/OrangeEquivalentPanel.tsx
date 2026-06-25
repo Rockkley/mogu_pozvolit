@@ -4,7 +4,6 @@ import { AnimatedNumber } from '../AnimatedNumber';
 import {
     getCountParts,
     getExpensePriceLabel,
-    categoryImageUrl,
 } from '../../utils/homeDisplay';
 
 interface Props {
@@ -30,20 +29,12 @@ export function OrangeEquivalentPanel({
 
     return (
         <div className="ob-right has-emoji">
-            <div
-                key={displayEquiv.category}
-                className="ob-category-bg"
-                aria-hidden="true"
-                style={{
-                    backgroundImage: `url(${categoryImageUrl(displayEquiv.category)})`,
-                }}
-            />
+            {/* Фон категории перенесён в OrangeBlock, здесь его больше нет */}
 
             <div className="ob-item-emoji" aria-hidden>
                 {categoryEmoji(displayEquiv.category)}
             </div>
 
-            {/* Первая строка: число + подпись (склонение / "шт." / компактное значение) */}
             <div className="ob-equiv-count">
                 <AnimatedNumber target={numericValue} format={format} />
                 {label && (
@@ -53,14 +44,12 @@ export function OrangeEquivalentPanel({
                 )}
             </div>
 
-            {/* Вторая строка: название траты (если отделено) */}
             {title && (
                 <span className="ob-equiv-label">
                     {title}
                 </span>
             )}
 
-            {/* Цена */}
             <span className="ob-equiv-price">
                 {getExpensePriceLabel(displayEquiv, baseCurrency)}
             </span>
