@@ -23,6 +23,8 @@ const AMOUNT_MAX_LENGTH   = 12;
 const AMOUNT_MAX_VALUE    = 1_000_000_000_000;
 const AMOUNT_MIN_VALUE    = 0;
 
+type Tab = 'profile' | 'finance' | 'security';
+
 export function SettingsScreen({
                                    session,
                                    currencies,
@@ -34,11 +36,20 @@ export function SettingsScreen({
                                    onMessage,
                                }: SettingsScreenProps) {
     // ── Profile form state ────────────────────────────────────────────────────
-    const [pending, setPending]             = useState(false);
-    const [profile, setProfile]             = useState<UserProfile | null>(null);
-    const [salaryText, setSalaryText]       = useState('');
-    const [cushionText, setCushionText]     = useState('');
+    const [pending, setPending]               = useState(false);
+    const [profile, setProfile]               = useState<UserProfile | null>(null);
+    const [salaryText, setSalaryText]         = useState('');
+    const [cushionText, setCushionText]       = useState('');
     const [loadingProfile, setLoadingProfile] = useState(true);
+
+    // ── Controlled fields for profile tab ─────────────────────────────────────
+    const [nicknameValue, setNicknameValue]                 = useState('');
+    const [currencyValue, setCurrencyValue]                 = useState(defaultCurrency);
+    const [displayCurrencyValue, setDisplayCurrencyValue]   = useState('RUB');
+
+    // ── Controlled fields for finance tab ─────────────────────────────────────
+    const [salaryCurrency, setSalaryCurrency]   = useState('RUB');
+    const [cushionCurrency, setCushionCurrency] = useState('RUB');
 
     // ── Password change state ─────────────────────────────────────────────────
     const [oldPassword, setOldPassword]         = useState('');
@@ -48,7 +59,7 @@ export function SettingsScreen({
     const [showPasswords, setShowPasswords]     = useState(false);
 
     // ── Tabs ──────────────────────────────────────────────────────────────────
-    const [activeTab, setActiveTab] = useState<'profile' | 'security'>('profile');
+    const [activeTab, setActiveTab] = useState<Tab>('profile');
 
     // ── Load profile ──────────────────────────────────────────────────────────
     useEffect(() => {
@@ -59,14 +70,26 @@ export function SettingsScreen({
             .then((p) => {
                 if (cancelled) return;
                 setProfile(p);
-                setSalaryText(formatPriceInput(p.salary > 0 ? p.salary : ''));
-                setCushionText(formatPriceInput((p.cushion ?? 0) > 0 ? p.cushion! : ''));
+                const salaryFormatted = formatPriceInput(p.salary > 0 ? p.salary : '');
+                const cushionFormatted = formatPriceInput((p.cushion ?? 0) > 0 ? p.cushion! : '');
+                setSalaryText(salaryFormatted);
+                setCushionText(cushionFormatted);
+                setNicknameValue(p.nickname ?? session.nickname);
+                setCurrencyValue(defaultCurrency);
+                setDisplayCurrencyValue(p.display_currency ?? 'RUB');
+                setSalaryCurrency(p.salary_currency ?? 'RUB');
+                setCushionCurrency(p.cushion_currency ?? 'RUB');
             })
             .catch(() => {})
             .finally(() => { if (!cancelled) setLoadingProfile(false); });
 
         return () => { cancelled = true; };
-    }, [session.userId]);
+    }, [session.userId, session.nickname, defaultCurrency]);
+
+    // Sync currency value if defaultCurrency prop changes after initial load
+    useEffect(() => {
+        setCurrencyValue(defaultCurrency);
+    }, [defaultCurrency]);
 
     // ── Amount validation helper ──────────────────────────────────────────────
     const validateAmount = (text: string) => {
@@ -93,44 +116,44 @@ export function SettingsScreen({
     const passwordFormValid     =
         oldPassword.length > 0 && newPasswordLongEnough && passwordsMatch;
 
+    // ── Dirty checks ──────────────────────────────────────────────────────────
+    const initialNickname = profile?.nickname ?? session.nickname;
+    const initialDisplayCurrency = profile?.display_currency ?? 'RUB';
+    const isProfileDirty =
+        nicknameValue !== initialNickname ||
+        currencyValue !== defaultCurrency ||
+        displayCurrencyValue !== initialDisplayCurrency;
+
+    const salaryOrig = profile?.salary ?? 0;
+    const cushionOrig = profile?.cushion ?? 0;
+    const salaryCurrencyOrig = profile?.salary_currency ?? 'RUB';
+    const cushionCurrencyOrig = profile?.cushion_currency ?? 'RUB';
+    const salaryCur = parsePriceInput(salaryText);
+    const cushionCur = parsePriceInput(cushionText);
+    const isFinanceDirty =
+        salaryCur !== salaryOrig ||
+        salaryCurrency !== salaryCurrencyOrig ||
+        cushionCur !== cushionOrig ||
+        cushionCurrency !== cushionCurrencyOrig;
+
     // ── Profile submit ────────────────────────────────────────────────────────
     const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
         const nickname             = String(form.get('nickname')).trim();
         const currency             = String(form.get('currency'));
-        const salaryCurrencyValue  = String(form.get('salaryCurrency'));
-        const cushionCurrencyValue = String(form.get('cushionCurrency'));
-        const displayCurrencyValue = String(form.get('displayCurrency'));
-        const salaryVal            = parsePriceInput(salaryText);
-        const cushionVal           = parsePriceInput(cushionText);
+        const displayCurrencyValueLocal = String(form.get('displayCurrency'));
 
         if (nickname.length > NICKNAME_MAX_LENGTH) {
             onMessage(`Имя не должно превышать ${NICKNAME_MAX_LENGTH} символов`, 'err');
-            return;
-        }
-        if (!salary.valid) {
-            onMessage('Некорректная сумма зарплаты', 'err');
-            return;
-        }
-        if (!cushion.valid) {
-            onMessage('Некорректная сумма подушки безопасности', 'err');
             return;
         }
 
         const patch: UpdateUserPayload = {};
         if (nickname && nickname !== session.nickname)
             patch.nickname = nickname;
-        if (salaryVal >= 0 && salaryVal !== (profile?.salary ?? 0))
-            patch.salary = salaryVal;
-        if (salaryCurrencyValue !== (profile?.salary_currency ?? 'RUB'))
-            patch.salary_currency = salaryCurrencyValue;
-        if (cushionVal >= 0 && cushionVal !== (profile?.cushion ?? 0))
-            patch.cushion = cushionVal;
-        if (cushionCurrencyValue !== (profile?.cushion_currency ?? 'RUB'))
-            patch.cushion_currency = cushionCurrencyValue;
-        if (displayCurrencyValue !== (profile?.display_currency ?? 'RUB'))
-            patch.display_currency = displayCurrencyValue;
+        if (displayCurrencyValueLocal !== (profile?.display_currency ?? 'RUB'))
+            patch.display_currency = displayCurrencyValueLocal;
 
         setPending(true);
         try {
@@ -142,22 +165,74 @@ export function SettingsScreen({
                         ? {
                             ...prev,
                             nickname:         patch.nickname         ?? prev.nickname,
-                            salary:           patch.salary           ?? prev.salary,
-                            salary_currency:  patch.salary_currency  ?? prev.salary_currency,
-                            cushion:          patch.cushion          ?? prev.cushion,
-                            cushion_currency: patch.cushion_currency ?? prev.cushion_currency,
                             display_currency: patch.display_currency ?? prev.display_currency,
                         }
                         : prev,
                 );
             }
             onDefaultCurrencyChange(currency);
-            storage.setDisplayCurrency(displayCurrencyValue);
+            storage.setDisplayCurrency(displayCurrencyValueLocal);
             onMessage('Настройки сохранены', 'ok');
             onBack();
         } catch (error) {
             onMessage(
                 error instanceof Error ? error.message : 'Не удалось сохранить настройки',
+                'err',
+            );
+        } finally {
+            setPending(false);
+        }
+    };
+
+    // ── Finance submit ────────────────────────────────────────────────────────
+    const handleFinanceSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const salaryCurrencyValue  = String(form.get('salaryCurrency'));
+        const cushionCurrencyValue = String(form.get('cushionCurrency'));
+        const salaryVal            = parsePriceInput(salaryText);
+        const cushionVal           = parsePriceInput(cushionText);
+
+        if (!salary.valid) {
+            onMessage('Некорректная сумма зарплаты', 'err');
+            return;
+        }
+        if (!cushion.valid) {
+            onMessage('Некорректная сумма подушки безопасности', 'err');
+            return;
+        }
+
+        const patch: UpdateUserPayload = {};
+        if (salaryVal >= 0 && salaryVal !== (profile?.salary ?? 0))
+            patch.salary = salaryVal;
+        if (salaryCurrencyValue !== (profile?.salary_currency ?? 'RUB'))
+            patch.salary_currency = salaryCurrencyValue;
+        if (cushionVal >= 0 && cushionVal !== (profile?.cushion ?? 0))
+            patch.cushion = cushionVal;
+        if (cushionCurrencyValue !== (profile?.cushion_currency ?? 'RUB'))
+            patch.cushion_currency = cushionCurrencyValue;
+
+        setPending(true);
+        try {
+            if (Object.keys(patch).length) {
+                await userApi.update(session.userId, patch);
+                setProfile((prev) =>
+                    prev
+                        ? {
+                            ...prev,
+                            salary:           patch.salary           ?? prev.salary,
+                            salary_currency:  patch.salary_currency  ?? prev.salary_currency,
+                            cushion:          patch.cushion          ?? prev.cushion,
+                            cushion_currency: patch.cushion_currency ?? prev.cushion_currency,
+                        }
+                        : prev,
+                );
+            }
+            onMessage('Финансы сохранены', 'ok');
+            onBack();
+        } catch (error) {
+            onMessage(
+                error instanceof Error ? error.message : 'Не удалось сохранить финансы',
                 'err',
             );
         } finally {
@@ -206,6 +281,15 @@ export function SettingsScreen({
                 <button
                     role="tab"
                     type="button"
+                    className={`calc-tab${activeTab === 'finance' ? ' active' : ''}`}
+                    aria-selected={activeTab === 'finance'}
+                    onClick={() => setActiveTab('finance')}
+                >
+                    Финансы
+                </button>
+                <button
+                    role="tab"
+                    type="button"
                     className={`calc-tab${activeTab === 'security' ? ' active' : ''}`}
                     aria-selected={activeTab === 'security'}
                     onClick={() => setActiveTab('security')}
@@ -231,11 +315,57 @@ export function SettingsScreen({
                                 <input
                                     className="f-input"
                                     name="nickname"
-                                    defaultValue={profile?.nickname ?? session.nickname}
+                                    value={nicknameValue}
+                                    onChange={(e) => setNicknameValue(e.target.value)}
                                     maxLength={NICKNAME_MAX_LENGTH}
                                 />
                             </label>
                         </div>
+
+                        {/* ── Приложение ──────────────────────────────────── */}
+                        <p className="settings-section-label">Приложение</p>
+                        <label>
+                            <span className="f-label">Валюта по умолчанию</span>
+                            <select
+                                className="f-input"
+                                name="currency"
+                                value={currencyValue}
+                                onChange={(e) => setCurrencyValue(e.target.value)}
+                            >
+                                {currencies.map((c) => (
+                                    <option key={c} value={c}>{c}</option>
+                                ))}
+                            </select>
+                        </label>
+                        <label>
+                            <span className="f-label">Валюта конвертации</span>
+                            <select
+                                className="f-input"
+                                name="displayCurrency"
+                                value={displayCurrencyValue}
+                                onChange={(e) => setDisplayCurrencyValue(e.target.value)}
+                            >
+                                {currencies.map((c) => (
+                                    <option key={c} value={c}>{c}</option>
+                                ))}
+                            </select>
+                        </label>
+
+                        <button className="btn-main" type="submit" disabled={pending || !isProfileDirty}>
+                            {pending ? <span className="spin" /> : 'Сохранить'}
+                        </button>
+                    </form>
+                )
+            )}
+
+            {/* ══════════════════════════════════════════════════════════════
+                TAB: FINANCE
+            ══════════════════════════════════════════════════════════════ */}
+            {activeTab === 'finance' && (
+                loadingProfile ? (
+                    <p className="list-loading">Загружаем профиль…</p>
+                ) : (
+                    <form className="settings-form" onSubmit={handleFinanceSubmit}>
 
                         {/* ── Зарплата ────────────────────────────────────── */}
                         <p className="settings-section-label">Зарплата</p>
@@ -266,7 +396,8 @@ export function SettingsScreen({
                                 <select
                                     className="f-input"
                                     name="salaryCurrency"
-                                    defaultValue={profile?.salary_currency ?? 'RUB'}
+                                    value={salaryCurrency}
+                                    onChange={(e) => setSalaryCurrency(e.target.value)}
                                 >
                                     {currencies.map((c) => (
                                         <option key={c} value={c}>{c}</option>
@@ -302,7 +433,8 @@ export function SettingsScreen({
                                 <select
                                     className="f-input"
                                     name="cushionCurrency"
-                                    defaultValue={profile?.cushion_currency ?? 'RUB'}
+                                    value={cushionCurrency}
+                                    onChange={(e) => setCushionCurrency(e.target.value)}
                                 >
                                     {currencies.map((c) => (
                                         <option key={c} value={c}>{c}</option>
@@ -311,37 +443,10 @@ export function SettingsScreen({
                             </label>
                         </div>
                         <p className="field-hint settings-cushion-hint">
-                            Влияет на прогноз накоплений: чем больше подушка — тем смелее можно откладывать.
+                            Влияет на прогноз накоплений: чем больше подушка - тем смелее можно откладывать.
                         </p>
 
-                        {/* ── Приложение ──────────────────────────────────── */}
-                        <p className="settings-section-label">Приложение</p>
-                        <label>
-                            <span className="f-label">Валюта по умолчанию</span>
-                            <select
-                                className="f-input"
-                                name="currency"
-                                defaultValue={defaultCurrency}
-                            >
-                                {currencies.map((c) => (
-                                    <option key={c} value={c}>{c}</option>
-                                ))}
-                            </select>
-                        </label>
-                        <label>
-                            <span className="f-label">Валюта конвертации</span>
-                            <select
-                                className="f-input"
-                                name="displayCurrency"
-                                defaultValue={profile?.display_currency ?? 'RUB'}
-                            >
-                                {currencies.map((c) => (
-                                    <option key={c} value={c}>{c}</option>
-                                ))}
-                            </select>
-                        </label>
-
-                        <button className="btn-main" type="submit" disabled={pending}>
+                        <button className="btn-main" type="submit" disabled={pending || !isFinanceDirty}>
                             {pending ? <span className="spin" /> : 'Сохранить'}
                         </button>
                     </form>

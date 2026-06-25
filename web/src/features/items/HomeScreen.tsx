@@ -89,6 +89,7 @@ export function HomeScreen({
     })();
 
     // ── Прогноз накоплений (на основе отображаемой цели) ────────────────
+    // ── Прогноз накоплений (на основе отображаемой цели) ────────────────
     const badgeData = useMemo((): BadgeData | null => {
         if (!salary || !displayGoalPriceBase) return null;
 
@@ -105,18 +106,19 @@ export function HomeScreen({
         const salaryBase = toBase(salary, salaryCurrency);
         const cushionBase = toBase(cushion, cushionCurrency);
         const freeCashFlow = salaryBase - monthlyExpenses;
-        if (freeCashFlow <= 0) return null;
 
         const cushionMonths = monthlyExpenses > 0 ? cushionBase / monthlyExpenses : Infinity;
 
-        const S = 0.8;   // крутизна
-        const M = 3;     // точка перегиба в месяцах
+        const S = 0.8;
+        const M = 3;
         const k = 1 / (1 + Math.exp(-S * (cushionMonths - M)));
 
         const safeSavings = freeCashFlow * k;
-        if (safeSavings <= 0) return null;
 
-        const months = Math.max(1, Math.ceil(displayGoalPriceBase / safeSavings));
+        // Если свободный поток ≤ 0 или безопасные сбережения ≤ 0 → накопить невозможно
+        const months = safeSavings > 0
+            ? Math.max(1, Math.ceil(displayGoalPriceBase / safeSavings))
+            : 0;
 
         return {
             months,
@@ -131,6 +133,9 @@ export function HomeScreen({
             base,
         };
     }, [salary, salaryCurrency, cushion, cushionCurrency, displayGoalPriceBase, calcData, rates, baseCurrency]);
+
+
+
 
     // ── Display equivalent ──────────────────────────────────────────────
     const findEquiv = (
@@ -188,9 +193,13 @@ export function HomeScreen({
     const forecastMonths = badgeData?.months ?? null;
     // Цвет бейджа зависит от срока накопления, а не от коэффициента подушки:
     // ≤12 мес. → зелёный, ≤36 мес. → оранжевый, >36 мес. → красный
-    const forecastState: 'positive' | 'warning' | 'negative' | null = forecastMonths !== null
-        ? (forecastMonths <= 12 ? 'positive' : forecastMonths <= 36 ? 'warning' : 'negative')
-        : null;
+    const forecastState: 'positive' | 'warning' | 'negative' | null = useMemo(() => {
+        if (!badgeData) return null;
+        if (badgeData.months === 0) return 'negative';   // расходы ≥ доходов
+        if (badgeData.months <= 12) return 'positive';
+        if (badgeData.months <= 36) return 'warning';
+        return 'negative';
+    }, [badgeData]);
 
     return (
         <main className="screen home-screen">

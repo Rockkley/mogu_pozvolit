@@ -15,6 +15,7 @@
             0 0 0 4px rgba($orange, 0.05),
             0 8px 28px rgba($orange, 0.12),
             0 2px 6px rgba($ink, 0.06);
+
 }
 
 .screen .orange-block {
@@ -25,45 +26,6 @@
 // Split Layout
 // ═══════════════════════════════════════════════════════════════════════
 
-.ob-split {
-    position: relative;
-
-    display: flex;
-    min-height: 245px;
-
-    padding-top: 47px;
-
-    background: var(--white);
-
-    border-radius: inherit;
-    overflow: hidden;
-
-    &::after {
-        content: '';
-        position: absolute;
-        right: 0;
-        top: 0;
-        bottom: 0;
-
-        width: 58%;
-
-        background: linear-gradient(
-                        148deg,
-                        #fff6f0 0%,
-                        #fde1c6 100%
-        );
-
-        clip-path: polygon(
-                        28% 0%,
-                        100% 0%,
-                        100% 100%,
-                        0% 100%
-        );
-
-        z-index: 0;
-        pointer-events: none;
-    }
-}
 
 // ═══════════════════════════════════════════════════════════════════════
 // Columns
@@ -190,29 +152,7 @@
     transform: translate(-50%, -50%);
     z-index: 10;
 
-    &::before {
-        content: '';
 
-        position: absolute;
-        left: 50%;
-        top: -90px;
-        bottom: -90px;
-
-        width: 1px;
-
-        background: linear-gradient(
-                        to bottom,
-                        transparent 0%,
-                        rgba($orange, 0.20) 25%,
-                        rgba($orange, 0.20) 75%,
-                        transparent 100%
-        );
-
-        transform: translateX(-50%);
-
-        z-index: -1;
-        pointer-events: none;
-    }
 }
 
 .ob-or-btn {
@@ -710,54 +650,6 @@
     transform: scale(0.98);
 }
 // Двухслойный кроссфейд фона
-.ob-bg-layer {
-    position: absolute;
-
-    top: 0;
-    right: 0;
-    bottom: 0;
-
-    width: 58%;
-
-    overflow: hidden;
-
-    clip-path: polygon(
-                    28% 0%,
-                    100% 0%,
-                    100% 100%,
-                    0% 100%
-    );
-
-    z-index: 1;
-    pointer-events: none;
-}
-
-.ob-bg {
-    position: absolute;
-    inset: 0;
-
-    background-size: cover;
-    background-position: center;
-
-    transition:
-            opacity 420ms ease,
-            transform 700ms ease,
-            filter 700ms ease;
-
-    will-change: opacity, transform, filter;
-
-    &.show {
-        opacity: 1;
-        transform: scale(1.08);
-        filter: blur(0);
-    }
-
-    &.hide {
-        opacity: 0;
-        transform: scale(1.02);
-        filter: blur(6px);
-    }
-}
 .ob-right {
     position: relative;
     padding: 14px 14px 16px;
@@ -815,34 +707,14 @@
 
     border-radius: inherit;
     overflow: hidden;
-
-    &::after {
-        content: '';
-        position: absolute;
-        right: 0;
-        top: 0;
-        bottom: 0;
-
-        width: 58%;
-
-        background: linear-gradient(
-                        148deg,
-                        #fff6f0 0%,
-                        #fde1c6 100%
-        );
-
-        clip-path: polygon(
-                        28% 0%,
-                        100% 0%,
-                        100% 100%,
-                        0% 100%
-        );
-
-        z-index: 0;
-        pointer-events: none;
-    }
 }
-
+.ob-split-bg {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(148deg, #fff6f0 0%, #fde1c6 100%);
+    z-index: 0;
+    pointer-events: none;
+}
 // ═══════════════════════════════════════════════════════════════════════
 // Columns
 // ═══════════════════════════════════════════════════════════════════════
@@ -899,8 +771,8 @@
 
     z-index: 15;
 
-    background: rgba(255, 255, 255, 0.55);
-    backdrop-filter: blur(5px);
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(10px);
 
     border-bottom: 1px solid rgba($orange, 0.18);
@@ -1257,24 +1129,6 @@
     color: var(--muted);
 }
 
-// ═══════════════════════════════════════════════════════════════════════
-// Background
-// ═══════════════════════════════════════════════════════════════════════
-
-@keyframes bg-fade-in {
-    from { opacity: 0; }
-    to { opacity: 0.15; }
-}
-
-.ob-category-bg {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    background-size: cover;
-    background-position: center;
-    pointer-events: none;
-    animation: bg-fade-in 0.3s ease-in-out;
-}
 
 // ═══════════════════════════════════════════════════════════════════════
 // Favourite Pill
@@ -1452,4 +1306,28 @@
         border-color: var(--red);
         color: var(--red);
     }
+}
+
+.ob-split-bg {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(148deg, #fff6f0 0%, #FDF5F0 100%);
+    z-index: 0;
+    pointer-events: none;
+}
+
+.ob-category-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    pointer-events: none;
+    z-index: 0;
+    animation: bg-fade-in .3s ease-out; }
+
+@keyframes bg-fade-in {
+
+    from { opacity: 0.4; }
+to   { opacity: 1; }
+
 }
