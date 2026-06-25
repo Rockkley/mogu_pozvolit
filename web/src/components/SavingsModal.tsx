@@ -25,6 +25,7 @@ function getDangerLevel(
     freeCashFlow: number,
     cushionEnabled: boolean,
 ): DangerLevel {
+    if (freeCashFlow <= 0) return 'red';
     if (required > freeCashFlow) return 'red';
     if (cushionEnabled && required > safeSavings) return 'orange';
     return 'green';
@@ -96,7 +97,9 @@ export function SavingsModal({ badge, wishTitle, onClose }: SavingsModalProps) {
         base,
     } = badge;
 
-    const [targetMonths, setTargetMonths] = useState(naturalMonths);
+    // Если естественный срок 0 (накопить невозможно), стартуем с 1 месяца
+    const initialMonths = naturalMonths > 0 ? naturalMonths : 1;
+    const [targetMonths, setTargetMonths] = useState(initialMonths);
     const [cushionEnabled, setCushionEnabled] = useState(true);
     const [showHelp, setShowHelp] = useState(false);
     const helpRef = useRef<HTMLDivElement>(null);
@@ -118,7 +121,7 @@ export function SavingsModal({ badge, wishTitle, onClose }: SavingsModalProps) {
 
         helpTimerRef.current = setTimeout(() => {
             setShowHelp(false);
-        }, 15000); // 15 секунд – достаточно для прочтения
+        }, 15000);
 
         const handleClickOutside = (e: MouseEvent) => {
             const target = e.target as Node;
@@ -137,7 +140,8 @@ export function SavingsModal({ badge, wishTitle, onClose }: SavingsModalProps) {
         };
     }, [showHelp]);
 
-    const sliderMax = Math.min(240, Math.max(60, Math.ceil(naturalMonths * 2)));
+    // Максимальное значение слайдера (не меньше 60, и с запасом)
+    const sliderMax = Math.min(240, Math.max(60, Math.ceil((naturalMonths || 12) * 2)));
 
     const effectiveSafe = cushionEnabled ? safeSavings : freeCashFlow;
     const required = goalPriceBase / targetMonths;
@@ -145,13 +149,14 @@ export function SavingsModal({ badge, wishTitle, onClose }: SavingsModalProps) {
     const danger = getDangerLevel(required, effectiveSafe, freeCashFlow, cushionEnabled);
     const dangerColor = DANGER_COLOR[danger];
 
+    // Полоса прогресса: при отсутствии остатка не рисуем, показываем текст
     const barFillPct = freeCashFlow > 0
         ? Math.min(100, (required / freeCashFlow) * 100)
         : 100;
 
     const safeMarkerPct = freeCashFlow > 0 && cushionEnabled
         ? Math.min(100, (effectiveSafe / freeCashFlow) * 100)
-        : 100;
+        : 0;
 
     const cushionMonthsLabel = isFinite(cushionMonths)
         ? `${cushionMonths.toFixed(1)} мес. расходов`
@@ -239,10 +244,17 @@ export function SavingsModal({ badge, wishTitle, onClose }: SavingsModalProps) {
                 <div className="sm-danger-block" style={{ borderColor: dangerColor }}>
                     <div className="sm-danger-header">
                         <span className="sm-danger-dot" style={{ background: dangerColor }} aria-hidden />
-                        <span className="sm-danger-level" style={{ color: dangerColor }}>{DANGER_LABEL[danger]}</span>
+                        <span className="sm-danger-level" style={{ color: dangerColor }}>
+                            {freeCashFlow <= 0 ? 'Невозможно' : DANGER_LABEL[danger]}
+                        </span>
                     </div>
-                    <p className="sm-danger-hint">{DANGER_HINT[danger]}</p>
-                    {freeCashFlow > 0 && (
+                    <p className="sm-danger-hint">
+                        {freeCashFlow <= 0
+                            ? 'Ваши расходы превышают доходы, свободных средств нет'
+                            : DANGER_HINT[danger]
+                        }
+                    </p>
+                    {freeCashFlow > 0 ? (
                         <div className="sm-bar-wrap" role="img" aria-label={`Требуется ${Math.round(barFillPct)}% от свободного остатка`}>
                             {cushionEnabled && safeMarkerPct < 100 && (
                                 <div
@@ -253,6 +265,10 @@ export function SavingsModal({ badge, wishTitle, onClose }: SavingsModalProps) {
                             )}
                             <div className="sm-bar-fill" style={{ width: `${barFillPct}%`, background: dangerColor }} />
                         </div>
+                    ) : (
+                        <p className="sm-muted-text" style={{ marginTop: 8 }}>
+                            Свободный остаток отсутствует — откладывать нечего
+                        </p>
                     )}
                 </div>
 
@@ -271,7 +287,10 @@ export function SavingsModal({ badge, wishTitle, onClose }: SavingsModalProps) {
                                 {cushionEnabled ? 'Безопасный порог' : 'Доступно'}
                             </span>
                             <span className="sm-calc-value">
-                                {formatMoney(effectiveSafe, base)}/мес
+                                {freeCashFlow > 0
+                                    ? formatMoney(effectiveSafe, base) + '/мес'
+                                    : '0/мес'
+                                }
                             </span>
                         </div>
                     </div>
@@ -292,7 +311,9 @@ export function SavingsModal({ badge, wishTitle, onClose }: SavingsModalProps) {
                         </div>
                         <span className="sm-flow-operator">=</span>
                         <div className="sm-flow-item">
-                            <span className="sm-flow-number">{formatMoney(freeCashFlow, base)}</span>
+                            <span className="sm-flow-number" style={{ color: freeCashFlow < 0 ? 'var(--red)' : undefined }}>
+                                {formatMoney(freeCashFlow, base)}
+                            </span>
                             <span className="sm-flow-label">остаток</span>
                         </div>
                     </div>
