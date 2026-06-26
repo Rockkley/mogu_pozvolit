@@ -32,9 +32,24 @@ export function OrangeGoalPanel({
 
     // Текст бейджа
     const badgeText =
-        monthsToGoal != null && monthsToGoal > 0
-            ? formatBadgeText(monthsToGoal) + ' •••'
-            : '—';
+        monthsToGoal != null && monthsToGoal > 0 ? (
+            <>
+                {formatBadgeText(monthsToGoal)}
+                <svg width="16" height="16" viewBox="0 0 16 8" style={{ marginLeft: '4px' }}>
+                    <path
+                        d="M4 6L8 10L12 6 "
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                    />
+                </svg>
+            </>
+        ) : (
+            '—'
+        );
+
 
     return (
         <div className="ob-left">

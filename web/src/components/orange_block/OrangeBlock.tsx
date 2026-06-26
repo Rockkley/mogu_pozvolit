@@ -70,7 +70,6 @@ export function OrangeBlock({
             <div className="ob-split">
                 <div className="ob-split-bg" style={{ clipPath: `url(#${clipId})` }} />
 
-                {/* Фон категории теперь только здесь, обрезается S‑кривой */}
                 {displayEquiv && (
                     <div
                         key={displayEquiv.category}
