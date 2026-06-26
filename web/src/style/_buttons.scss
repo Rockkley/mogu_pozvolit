@@ -127,38 +127,79 @@
     }
 }
 
-// Штамп-кнопка
+$button-bg: #1b1b1b;
+$button-orange: #ff823d;
+$text-white: #ffffff;
+$text-sub-grey: rgba(255, 255, 255, 0.65);
+// Кнопка Расчёт
 .btn-stamp {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 14px;
+
     width: 100%;
-    border-radius: 16px;
-    padding: 20px;
+    padding: 16px 16px 16px 32px;
+
     border: 0;
+    border-radius: 16px;
+
     background: var(--ink);
     color: #fff;
-    box-shadow: 4px 4px 0 var(--orange);
-    font: {
-        size: 16px;
-        weight: 900;
-        family: var(--ff-h);
-    }
-    letter-spacing: .06em;
+    box-shadow: 4px 4px 3px var(--orange);
     transition: all .13s;
+    cursor: pointer;
+
+    .icon-wrapper {
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .text-group {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        text-align: left;
+
+        .main-text {
+            font: {
+                size: 16px;
+                weight: 1000;
+            }
+            letter-spacing: .06em;
+            line-height: 1.2;
+            color: #fff;
+        }
+
+        .sub-text {
+            font: {
+                size: 13px;
+                weight: 600;
+                family: var(--ff-b), serif;
+            }
+            color: rgba(255, 255, 255, 0.65);
+            line-height: 1.4;
+        }
+    }
 
     &:hover:not(:disabled) {
-        box-shadow: 6px 6px 0 var(--orange);
+        box-shadow: 6px 6px 5px var(--orange);
         transform: translate(-1px, -1px);
     }
     &:active:not(:disabled) {
-        box-shadow: 2px 2px 0 var(--orange);
-        transform: translate(1px, 1px);
+        box-shadow: 3px 3px 2px var(--orange);
+        transform: translate(2px, 2px);
     }
 
     &:focus-visible {
-        outline: 2px solid $orange;
+        outline: 2px solid var(--orange);
         outline-offset: 2px;
         border-radius: 6px;
     }
 }
+
 
 // Шестерёнка настроек
 .settings-btn {

@@ -209,7 +209,9 @@ export function HomeScreen({
                     <div className="home-logo">Могу <span>Позволить</span></div>
                     <p className="home-user">{nickname ? `Привет, ${nickname}` : 'Привет!'}</p>
                 </div>
-                <button className="settings-btn" type="button" aria-label="Настройки" onClick={() => onNavigate('settings')}>⚙</button>
+                <button className="settings-btn" type="button" aria-label="Настройки"
+                        onClick={() => onNavigate('settings')}>⚙
+                </button>
             </section>
 
             {/* Orange block */}
@@ -239,25 +241,55 @@ export function HomeScreen({
             )}
 
             {/* Navigation */}
-            <ActionCard icon={`${import.meta.env.BASE_URL}icons/goal.webp`} iconClass="action-card__icon--orange" title="Добавить цель" subtitle="На что ты хочешь накопить?" onClick={() => onNavigate('wishes')} />
-            <ActionCard icon={`${import.meta.env.BASE_URL}icons/expense.webp`} iconClass="action-card__icon--blue" title="Добавить трату" subtitle="Разовую или регулярную" onClick={() => onNavigate('expenses')} />
-            <ActionCard icon={`${import.meta.env.BASE_URL}icons/audit.webp`} iconClass="action-card__icon--purple" title="Найти регулярные расходы" subtitle="Через увлекательный аудит" onClick={() => onNavigate('audit')} />
+            <ActionCard icon={`${import.meta.env.BASE_URL}icons/goal.webp`} iconClass="action-card__icon--orange"
+                        title="Добавить цель" subtitle="На что ты хочешь накопить?"
+                        onClick={() => onNavigate('wishes')}/>
+            <ActionCard icon={`${import.meta.env.BASE_URL}icons/expense.webp`} iconClass="action-card__icon--blue"
+                        title="Добавить трату" subtitle="Разовую или регулярную"
+                        onClick={() => onNavigate('expenses')}/>
+            <ActionCard icon={`${import.meta.env.BASE_URL}icons/audit.webp`} iconClass="action-card__icon--purple"
+                        title="Найти регулярные расходы" subtitle="Через увлекательный аудит"
+                        onClick={() => onNavigate('audit')}/>
 
             {/* CTA */}
             <div className="calc-btn-wrap">
-                <button className="btn-stamp" type="button" disabled={!wishes.length || !expenses.length} onClick={() => onNavigate('calculator')}>
-                    Расчёт
+                <button className="btn-stamp" type="button" disabled={!wishes.length || !expenses.length}
+                        onClick={() => onNavigate('calculator')}>
+                    <div className="icon-wrapper">
+                        <svg width="28" height="32" viewBox="0 0 20 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="0.5" y="0.5" width="19" height="27" rx="3" fill="#1b1b1b" stroke="#ff823d"
+                                  stroke-width="1.5"/>
+
+                            <rect x="3" y="3.5" width="14" height="6" rx="1" fill="#ff823d"/>
+
+                            <rect x="3.5" y="12" width="5" height="5" rx="1" fill="#ff823d"/>
+                            <rect x="3.5" y="18.5" width="5" height="5" rx="1" fill="#ff823d"/>
+
+                            <rect x="11.5" y="12" width="5" height="5" rx="1" fill="#1b1b1b"/>
+                            <path d="M12.5 14.5 L15.5 14.5 M14 13 L14 16" stroke="#ff823d" stroke-width="2"
+                                  stroke-linecap="square"/>
+
+                            <rect x="11.5" y="18.5" width="5" height="5" rx="1" fill="#1b1b1b"/>
+                            <path d="M12.5 21 L15.5 21" stroke="#ff823d" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                    <div className="text-group">
+                        <span className="main-text">Расчёт</span>
+                        <span className="sub-text">Просмотреть все денежные эквиваленты</span>
+                    </div>
                 </button>
             </div>
 
-            {/* Модальное окно прогноза */}
-            {savingsModalOpen && badgeData && (
-                <SavingsModal
-                    badge={badgeData}
-                    wishTitle={displayTitle ?? ''}
-                    onClose={() => setSavingsModalOpen(false)}
-                />
-            )}
+            {/* Модальное окно прогноза */
+            }
+            {
+                savingsModalOpen && badgeData && (
+                    <SavingsModal
+                        badge={badgeData}
+                        wishTitle={displayTitle ?? ''}
+                        onClose={() => setSavingsModalOpen(false)}
+                    />
+                )}
         </main>
     );
 }

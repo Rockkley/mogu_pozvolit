@@ -838,24 +838,6 @@
     transform: translate(-50%, -50%);
     z-index: 10;
 
-    &::before {
-        content: '';
-        position: absolute;
-        left: 50%;
-        top: -90px;
-        bottom: -90px;
-        width: 1px;
-        background: linear-gradient(
-                        to bottom,
-                        transparent 0%,
-                        rgba($orange, 0.20) 25%,
-                        rgba($orange, 0.20) 75%,
-                        transparent 100%
-        );
-        transform: translateX(-50%);
-        z-index: -1;
-        pointer-events: none;
-    }
 }
 
 .ob-or-btn {
