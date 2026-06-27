@@ -118,6 +118,7 @@ export function SettingsScreen({
 
     // ── Dirty checks ──────────────────────────────────────────────────────────
     const initialNickname = profile?.nickname ?? session.nickname;
+    const emailValue = profile?.email ?? session.email;
     const initialDisplayCurrency = profile?.display_currency ?? 'RUB';
     const isProfileDirty =
         nicknameValue !== initialNickname ||
@@ -320,6 +321,7 @@ export function SettingsScreen({
                                     maxLength={NICKNAME_MAX_LENGTH}
                                 />
                             </label>
+                            Email: {emailValue}
                         </div>
 
                         {/* ── Приложение ──────────────────────────────────── */}

@@ -3,7 +3,7 @@ export type ExpenseKind = 'one_time' | 'recurring' | '';
 export type ExpenseCategory =
     | 'food' | 'transport' | 'clothing' | 'entertainment' | 'health' | 'gifts'
     | 'loan' | 'subscription' | 'utilities' | 'internet' | 'rent' | 'insurance'
-    | 'gym' | 'education' | 'other' | '';
+    | 'gym' | 'education' |'animals' |'other' | '';
 export type RecurringPeriod = 'weekly' | 'monthly' | 'every_n_days' | '';
 export type ExpenseTab = 'all' | 'one_time' | 'recurring';
 export type ItemSource = 'manual' | 'audit' | 'import' | '';
@@ -12,6 +12,7 @@ export interface AuthSession {
     token: string;
     userId: string;
     nickname: string;
+    email: string;
 }
 
 export interface UserProfile {

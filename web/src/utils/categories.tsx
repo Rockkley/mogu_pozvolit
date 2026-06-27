@@ -16,6 +16,7 @@ export const CATEGORY_META: Record<string, CategoryMeta> = {
     entertainment: { label: 'Развлечения',        emoji: '🎬', kind: 'one_time' },
     health:        { label: 'Здоровье',           emoji: '💊', kind: 'one_time' },
     gifts:         { label: 'Подарки',            emoji: '🎁', kind: 'one_time' },
+    animals:         { label: 'Животные',            emoji: '🐓', kind: 'one_time' },
     // Recurring
     loan:          { label: 'Кредит / ипотека',   emoji: '🏦', kind: 'recurring' },
     subscription:  { label: 'Подписки',           emoji: '📱', kind: 'recurring' },
@@ -29,7 +30,7 @@ export const CATEGORY_META: Record<string, CategoryMeta> = {
 };
 
 export const ONE_TIME_CATEGORIES: ExpenseCategory[] = [
-    'food', 'transport', 'clothing', 'entertainment', 'health', 'gifts', 'other',
+    'food', 'transport', 'clothing', 'entertainment', 'health', 'gifts', 'animals', 'other',
 ];
 
 export const RECURRING_CATEGORIES: ExpenseCategory[] = [
