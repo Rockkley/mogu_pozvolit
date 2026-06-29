@@ -95,7 +95,7 @@ func securityHeaders(next http.Handler) http.Handler {
 			"default-src 'self'; "+
 				"base-uri 'self'; "+
 				// Разрешаем встраивание нашего сайта и Telegram
-				"frame-ancestors 'self'  http://10.57.17.27:5173 https://oauth.telegram.org https://telegram.org; "+
+				"frame-ancestors 'self' https://oauth.telegram.org https://telegram.org; "+
 				// Разрешаем загрузку iframe с oauth.telegram.org
 				"frame-src https://oauth.telegram.org; "+
 				"object-src 'none'; "+
