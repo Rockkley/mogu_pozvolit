@@ -4,10 +4,6 @@ interface ToastProps {
     toast: ToastState;
 }
 
-/**
- * role="status" + aria-live="polite" ensures screen readers announce toast messages
- * without interrupting ongoing speech. aria-atomic prevents partial reads.
- */
 export function Toast({ toast }: ToastProps) {
     return (
         <div

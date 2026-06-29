@@ -1,6 +1,8 @@
 import type React from 'react';
-import { useState } from 'react';
-import { authApi, passwordApi, type RegisterPayload } from '../../api/services';
+import { useCallback, useState } from 'react';
+import { authApi, passwordApi, telegramApi, type RegisterPayload } from '../../api/services';
+import { TelegramLoginButton, type TelegramLoginData } from '../../components/TelegramLoginButton';
+import { useTelegramConfig } from '../../hooks/useTelegramConfig';
 import type { AuthSession } from '../../types/api';
 
 interface AuthScreenProps {
@@ -16,8 +18,9 @@ export function AuthScreen({ onAuthenticated, onMessage }: AuthScreenProps) {
   const [tab, setTab] = useState<AuthTab>('login');
   const [view, setView] = useState<AuthView>('tabs');
   const [pending, setPending] = useState(false);
-  // True once the reset request has been submitted (success or not).
   const [forgotSubmitted, setForgotSubmitted] = useState(false);
+
+  const { botUsername } = useTelegramConfig();
 
   // ── Login ─────────────────────────────────────────────────────────────────
   const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -71,13 +74,24 @@ export function AuthScreen({ onAuthenticated, onMessage }: AuthScreenProps) {
       await passwordApi.reset(email);
     } catch {
       // Server always returns 200 — errors here are network issues.
-      // We still show the same "check your email" message to avoid
-      // confusing the user with technical details.
     } finally {
       setPending(false);
       setForgotSubmitted(true);
     }
   };
+
+  // ── Telegram ──────────────────────────────────────────────────────────────
+  const handleTelegramAuth = useCallback(async (data: TelegramLoginData) => {
+    try {
+      const session = await telegramApi.login(data);
+      onAuthenticated(session);
+    } catch (error) {
+      onMessage(
+          error instanceof Error ? error.message : 'Не удалось войти через Telegram',
+          'err',
+      );
+    }
+  }, [onAuthenticated, onMessage]);
 
   const goBackToLogin = () => {
     setView('tabs');
@@ -257,9 +271,26 @@ export function AuthScreen({ onAuthenticated, onMessage }: AuthScreenProps) {
               </button>
             </form>
         )}
+
+        {/* Telegram Login Widget — shown in both tabs.
+            Same endpoint handles both login and auto-registration. */}
+        {botUsername && (
+            <div style={{ marginTop: 16 }}>
+              <AuthDivider />
+              <div style={{ display: 'flex', justifyContent: 'center', marginTop: 12 }}>
+                <TelegramLoginButton
+                    botUsername={botUsername}
+                    onAuth={handleTelegramAuth}
+                    size="large"
+                />
+              </div>
+            </div>
+        )}
       </main>
   );
 }
+
+// ── Sub-components ────────────────────────────────────────────────────────────
 
 interface FieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -272,5 +303,25 @@ function Field({ label, name, ...props }: FieldProps) {
         <span className="f-label">{label}</span>
         <input className="f-input" name={name} {...props} />
       </label>
+  );
+}
+
+/** Visual "или" divider between email/password and Telegram sections. */
+function AuthDivider() {
+  return (
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 10,
+        color: 'var(--muted)',
+        fontSize: 11,
+        fontWeight: 800,
+        letterSpacing: '.08em',
+        textTransform: 'uppercase',
+      }}>
+        <div style={{ flex: 1, height: 1, background: 'var(--divider)' }} />
+        или
+        <div style={{ flex: 1, height: 1, background: 'var(--divider)' }} />
+      </div>
   );
 }

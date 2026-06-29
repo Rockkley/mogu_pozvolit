@@ -9,6 +9,7 @@ import type {
     ListResponse,
     UserProfile,
 } from '../types/api';
+import type { TelegramLoginData } from '../components/TelegramLoginButton';
 
 export interface RegisterPayload {
     nickname: string;
@@ -49,6 +50,7 @@ interface LoginResponse {
     token: string;
     user_id: string;
     nickname: string;
+    email: string;
 }
 
 const PAGE_SIZE = 200;
@@ -56,13 +58,47 @@ const PAGE_SIZE = 200;
 export const authApi = {
     async login(email: string, password: string): Promise<AuthSession> {
         const data = await apiClient.post<LoginResponse>('/login', { email, password });
-        return { token: data.token, userId: data.user_id, nickname: data.nickname ?? '' };
+        return { email: data.email, token: data.token, userId: data.user_id, nickname: data.nickname ?? '' };
     },
     register(payload: RegisterPayload): Promise<{ id: string }> {
         return apiClient.post('/register', payload);
     },
     logout(): Promise<void> {
         return apiClient.post('/logout');
+    },
+};
+
+/**
+ * Telegram Login Widget API.
+ *
+ * login  — POST /api/auth/telegram   (public, no auth header)
+ * link   — POST /api/users/{id}/telegram   (requires auth + ownership)
+ * unlink — DELETE /api/users/{id}/telegram (requires auth + ownership)
+ */
+export const telegramApi = {
+    /**
+     * Authenticates (or auto-registers) a user via the Telegram Login Widget.
+     * `data` is the signed payload the widget passes to the onAuth callback.
+     */
+    async login(data: TelegramLoginData): Promise<AuthSession> {
+        const resp = await apiClient.post<LoginResponse>('/auth/telegram', data);
+        return { token: resp.token, userId: resp.user_id, nickname: resp.nickname ?? '' };
+    },
+
+    /**
+     * Links a Telegram account to the currently authenticated user.
+     * Call this from the Settings screen after the widget fires its callback.
+     */
+    link(userId: string, data: TelegramLoginData): Promise<void> {
+        return apiClient.post(`/users/${userId}/telegram`, data);
+    },
+
+    /**
+     * Removes the Telegram association from the currently authenticated user.
+     * The server rejects this if the user has no password set (would lose access).
+     */
+    unlink(userId: string): Promise<void> {
+        return apiClient.delete(`/users/${userId}/telegram`);
     },
 };
 
@@ -119,18 +155,3 @@ export const itemApi = {
     },
 };
 
-export interface ImportedProduct {
-    title:     string;
-    price:     number;
-    currency:  string;
-    category?: string;
-    image_url?: string;
-    url:       string;
-    source:    string;
-}
-
-export const importApi = {
-    importProduct(url: string): Promise<ImportedProduct> {
-        return apiClient.post('/wishes/import', { url });
-    },
-};

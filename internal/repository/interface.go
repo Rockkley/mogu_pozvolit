@@ -22,6 +22,9 @@ type UserRepositoryInterface interface {
 	UpdateLastSeen(ctx context.Context, id uuid.UUID, t time.Time) error
 	GetUserByEmail(ctx context.Context, email string) (entity.User, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (entity.User, error)
+	// GetUserByTelegramID looks up a user by their linked Telegram account ID.
+	// Returns ErrUserNotFound when no user has this telegram_id.
+	GetUserByTelegramID(ctx context.Context, telegramID int64) (entity.User, error)
 }
 
 type SessionRepositoryInterface interface {

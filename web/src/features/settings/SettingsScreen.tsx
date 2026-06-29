@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type React from 'react';
-import { passwordApi, userApi, type UpdateUserPayload } from '../../api/services';
+import { passwordApi, telegramApi, userApi, type UpdateUserPayload } from '../../api/services';
+import { TelegramLoginButton, type TelegramLoginData } from '../../components/TelegramLoginButton';
 import { TopBar } from '../../components/TopBar';
+import { useTelegramConfig } from '../../hooks/useTelegramConfig';
 import type { AuthSession, UserProfile } from '../../types/api';
 import { formatPriceInput, parsePriceInput } from '../../utils/price';
 import { storage } from '../../utils/storage';
@@ -41,6 +43,7 @@ export function SettingsScreen({
     const [salaryText, setSalaryText]         = useState('');
     const [cushionText, setCushionText]       = useState('');
     const [loadingProfile, setLoadingProfile] = useState(true);
+    const [telegramPending, setTelegramPending] = useState(false);
 
     // ── Controlled fields for profile tab ─────────────────────────────────────
     const [nicknameValue, setNicknameValue]                 = useState('');
@@ -60,6 +63,9 @@ export function SettingsScreen({
 
     // ── Tabs ──────────────────────────────────────────────────────────────────
     const [activeTab, setActiveTab] = useState<Tab>('profile');
+
+    // ── Telegram config ───────────────────────────────────────────────────────
+    const { botUsername } = useTelegramConfig();
 
     // ── Load profile ──────────────────────────────────────────────────────────
     useEffect(() => {
@@ -136,6 +142,42 @@ export function SettingsScreen({
         salaryCurrency !== salaryCurrencyOrig ||
         cushionCur !== cushionOrig ||
         cushionCurrency !== cushionCurrencyOrig;
+
+    // ── Telegram link ─────────────────────────────────────────────────────────
+    const handleLinkTelegram = useCallback(async (data: TelegramLoginData) => {
+        setTelegramPending(true);
+        try {
+            await telegramApi.link(session.userId, data);
+            // Re-fetch profile to get the updated has_telegram / telegram_username.
+            const updated = await userApi.profile(session.userId);
+            setProfile(updated);
+            onMessage('Telegram подключён', 'ok');
+        } catch (error) {
+            onMessage(
+                error instanceof Error ? error.message : 'Не удалось подключить Telegram',
+                'err',
+            );
+        } finally {
+            setTelegramPending(false);
+        }
+    }, [session.userId, onMessage]);
+
+    // ── Telegram unlink ───────────────────────────────────────────────────────
+    const handleUnlinkTelegram = useCallback(async () => {
+        setTelegramPending(true);
+        try {
+            await telegramApi.unlink(session.userId);
+            setProfile((prev) => prev ? { ...prev, has_telegram: false, telegram_username: undefined } : prev);
+            onMessage('Telegram отключён', 'ok');
+        } catch (error) {
+            onMessage(
+                error instanceof Error ? error.message : 'Не удалось отключить Telegram',
+                'err',
+            );
+        } finally {
+            setTelegramPending(false);
+        }
+    }, [session.userId, onMessage]);
 
     // ── Profile submit ────────────────────────────────────────────────────────
     const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -356,6 +398,22 @@ export function SettingsScreen({
                         <button className="btn-main" type="submit" disabled={pending || !isProfileDirty}>
                             {pending ? <span className="spin" /> : 'Сохранить'}
                         </button>
+
+                        {/* ── Telegram section ─────────────────────────────── */}
+                        <p className="settings-section-label" style={{ marginTop: 8 }}>Telegram</p>
+                        {profile?.has_telegram ? (
+                            <TelegramLinked
+                                username={profile.telegram_username}
+                                pending={telegramPending}
+                                onUnlink={handleUnlinkTelegram}
+                            />
+                        ) : (
+                            <TelegramUnlinked
+                                botUsername={botUsername}
+                                pending={telegramPending}
+                                onAuth={handleLinkTelegram}
+                            />
+                        )}
                     </form>
                 )
             )}
@@ -542,5 +600,82 @@ export function SettingsScreen({
                 <span className="dot dot-red" />
             </button>
         </main>
+    );
+}
+
+// ── Telegram sub-components ───────────────────────────────────────────────────
+
+interface TelegramLinkedProps {
+    username?: string;
+    pending: boolean;
+    onUnlink: () => void;
+}
+
+function TelegramLinked({ username, pending, onUnlink }: TelegramLinkedProps) {
+    return (
+        <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            padding: '12px 0',
+            borderBottom: '1.5px solid var(--divider)',
+        }}>
+            <div>
+                <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink)' }}>
+                    ✓ Подключён
+                </div>
+                {username && (
+                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', marginTop: 2 }}>
+                        @{username}
+                    </div>
+                )}
+            </div>
+            <button
+                type="button"
+                className="btn-main secondary"
+                style={{ marginTop: 0, padding: '8px 16px', fontSize: 12 }}
+                disabled={pending}
+                onClick={onUnlink}
+            >
+                {pending ? <span className="spin" /> : 'Отключить'}
+            </button>
+        </div>
+    );
+}
+
+interface TelegramUnlinkedProps {
+    botUsername: string;
+    pending: boolean;
+    onAuth: (data: TelegramLoginData) => void;
+}
+
+function TelegramUnlinked({ botUsername, pending, onAuth }: TelegramUnlinkedProps) {
+    if (!botUsername) {
+        return (
+            <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)', padding: '8px 0' }}>
+                Вход через Telegram не настроен на сервере.
+            </p>
+        );
+    }
+
+    return (
+        <div style={{ padding: '8px 0' }}>
+            <p style={{ margin: '0 0 12px', fontSize: 13, fontWeight: 700, color: 'var(--muted)' }}>
+                Привяжите аккаунт Telegram для быстрого входа.
+            </p>
+            {pending ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--muted)', fontSize: 13 }}>
+                    <span className="spin" style={{ borderTopColor: 'var(--muted)', borderColor: 'var(--divider)' }} />
+                    Подключаем…
+                </div>
+            ) : (
+                <TelegramLoginButton
+                    botUsername={botUsername}
+                    onAuth={onAuth}
+                    size="medium"
+                />
+            )}
+        </div>
     );
 }

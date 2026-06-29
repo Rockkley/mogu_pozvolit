@@ -18,9 +18,6 @@ import (
 var currencyRe = regexp.MustCompile(`^[A-Z]{3,4}$`)
 
 // maxPageSize is the hard upper bound accepted from the client.
-// The previous value of 50 caused the frontend's pageSize=100 request to be
-// silently ignored (condition failed), falling back to the default of 5 items —
-// making it impossible to see more than 5 wishes or expenses at once.
 const maxPageSize = 200
 
 // OwnerID returns the userID set by AuthMiddleware.
@@ -47,12 +44,26 @@ func HandleItemError(w http.ResponseWriter, r *http.Request, err error, op strin
 	JsonError(w, http.StatusInternalServerError, "internal error")
 }
 
+// ReadJSON decodes JSON and rejects unknown fields.
+// Use for all user-submitted data where extra fields may indicate a bug.
 func ReadJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20) // 1 MB limit
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 
 	if err := dec.Decode(v); err != nil {
+		JsonError(w, http.StatusBadRequest, "invalid json")
+		return false
+	}
+	return true
+}
+
+// ReadJSONPermissive decodes JSON without rejecting unknown fields.
+// Use for external data sources whose schema may evolve independently
+// (e.g. Telegram Login Widget payloads).
+func ReadJSONPermissive(w http.ResponseWriter, r *http.Request, v any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
 		JsonError(w, http.StatusBadRequest, "invalid json")
 		return false
 	}
@@ -69,7 +80,7 @@ func IsValidation(err error) bool {
 func ParseListQuery(r *http.Request) item_list.ListQuery {
 	q := item_list.ListQuery{
 		Page:         1,
-		PageSize:     20, // sensible default — was 5 which caused the "only 5 items" bug
+		PageSize:     20,
 		Sort:         item_list.SortName,
 		Dir:          "asc",
 		BaseCurrency: "RUB",
