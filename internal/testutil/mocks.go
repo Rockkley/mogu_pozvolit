@@ -14,9 +14,10 @@ import (
 // ---- MockUserRepository -----------------------------------------------------
 
 type MockUserRepository struct {
-	mu         sync.RWMutex
-	users      map[uuid.UUID]entity.User
-	emailIndex map[string]uuid.UUID
+	mu            sync.RWMutex
+	users         map[uuid.UUID]entity.User
+	emailIndex    map[string]uuid.UUID
+	telegramIndex map[int64]uuid.UUID
 
 	CreateErr     error
 	GetByEmailErr error
@@ -29,8 +30,9 @@ type MockUserRepository struct {
 
 func NewMockUserRepository() *MockUserRepository {
 	return &MockUserRepository{
-		users:      make(map[uuid.UUID]entity.User),
-		emailIndex: make(map[string]uuid.UUID),
+		users:         make(map[uuid.UUID]entity.User),
+		emailIndex:    make(map[string]uuid.UUID),
+		telegramIndex: make(map[int64]uuid.UUID),
 	}
 }
 
@@ -43,11 +45,19 @@ func (m *MockUserRepository) CreateUser(_ context.Context, user entity.User) err
 	if _, exists := m.emailIndex[user.Email]; exists {
 		return apperrors.ErrEmailTaken
 	}
+	if user.TelegramID != nil {
+		if _, exists := m.telegramIndex[*user.TelegramID]; exists {
+			return apperrors.ErrTelegramIDTaken
+		}
+	}
 	if user.CreatedAt.IsZero() {
 		user.CreatedAt = time.Now().UTC()
 	}
 	m.users[user.ID] = user
 	m.emailIndex[user.Email] = user.ID
+	if user.TelegramID != nil {
+		m.telegramIndex[*user.TelegramID] = user.ID
+	}
 	return nil
 }
 
@@ -77,6 +87,16 @@ func (m *MockUserRepository) GetUserByID(_ context.Context, id uuid.UUID) (entit
 	return u, nil
 }
 
+func (m *MockUserRepository) GetUserByTelegramID(_ context.Context, telegramID int64) (entity.User, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	uid, ok := m.telegramIndex[telegramID]
+	if !ok {
+		return entity.User{}, apperrors.ErrUserNotFound
+	}
+	return m.users[uid], nil
+}
+
 func (m *MockUserRepository) DeleteUser(_ context.Context, id uuid.UUID) error {
 	if m.DeleteErr != nil {
 		return m.DeleteErr
@@ -88,6 +108,9 @@ func (m *MockUserRepository) DeleteUser(_ context.Context, id uuid.UUID) error {
 		return apperrors.ErrUserNotFound
 	}
 	delete(m.emailIndex, u.Email)
+	if u.TelegramID != nil {
+		delete(m.telegramIndex, *u.TelegramID)
+	}
 	delete(m.users, id)
 	return nil
 }
@@ -108,16 +131,24 @@ func (m *MockUserRepository) UpdateUser(_ context.Context, user entity.User) err
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, ok := m.users[user.ID]; !ok {
+	old, ok := m.users[user.ID]
+	if !ok {
 		return apperrors.ErrUserNotFound
 	}
 	if existingID, taken := m.emailIndex[user.Email]; taken && existingID != user.ID {
 		return apperrors.ErrEmailTaken
 	}
-	old := m.users[user.ID]
+	// Maintain email index
 	if old.Email != user.Email {
 		delete(m.emailIndex, old.Email)
 		m.emailIndex[user.Email] = user.ID
+	}
+	// Maintain telegram index
+	if old.TelegramID != nil {
+		delete(m.telegramIndex, *old.TelegramID)
+	}
+	if user.TelegramID != nil {
+		m.telegramIndex[*user.TelegramID] = user.ID
 	}
 	m.users[user.ID] = user
 	return nil
@@ -149,6 +180,9 @@ func (m *MockUserRepository) Seed(user entity.User) {
 	}
 	m.users[user.ID] = user
 	m.emailIndex[user.Email] = user.ID
+	if user.TelegramID != nil {
+		m.telegramIndex[*user.TelegramID] = user.ID
+	}
 }
 
 func (m *MockUserRepository) Get(id uuid.UUID) (entity.User, bool) {

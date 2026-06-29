@@ -12,7 +12,7 @@ export interface AuthSession {
     token: string;
     userId: string;
     nickname: string;
-    email: string;
+    email?: string;
 }
 
 export interface UserProfile {
@@ -35,6 +35,10 @@ export interface UserProfile {
     created_at?: number;
     /** Unix timestamp of the most recent successful login. 0 if never recorded. */
     last_seen_at?: number;
+    /** True when a Telegram account is linked to this user. */
+    has_telegram: boolean;
+    /** Telegram @handle (without "@") when linked, otherwise absent. */
+    telegram_username?: string;
 }
 
 export interface Item {

@@ -34,6 +34,20 @@ type AuthService interface {
 	Login(ctx context.Context, d dto.LoginDTO) (token string, userID uuid.UUID, nickname string, err error)
 	Logout(ctx context.Context, token string) error
 	ValidateToken(ctx context.Context, token string) (uuid.UUID, error)
+
+	// LoginWithTelegram authenticates (or auto-registers) a user via the
+	// Telegram Login Widget. Verifies the HMAC-SHA256 signature before proceeding.
+	// If no user is linked to the given telegram_id, a new account is created
+	// with the Telegram profile data and an empty password.
+	LoginWithTelegram(ctx context.Context, d dto.TelegramAuthDTO) (token string, userID uuid.UUID, nickname string, err error)
+
+	// LinkTelegram associates a Telegram account with an existing authenticated user.
+	// Returns ErrTelegramIDTaken if the Telegram account is already linked to another user.
+	LinkTelegram(ctx context.Context, userID uuid.UUID, d dto.TelegramAuthDTO) error
+
+	// UnlinkTelegram removes the Telegram association from a user.
+	// Returns a ValidationError if the user has no password (would lose account access).
+	UnlinkTelegram(ctx context.Context, userID uuid.UUID) error
 }
 
 type ItemListService interface {

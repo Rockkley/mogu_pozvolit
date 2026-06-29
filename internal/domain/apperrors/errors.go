@@ -15,6 +15,9 @@ var (
 	ErrInvalidEmail        = errors.New("invalid email")
 	ErrInvalidUserID       = errors.New("invalid user id")
 	ErrSessionNotFound     = errors.New("session not found")
+	// ErrTelegramIDTaken is returned when a Telegram account is already
+	// linked to a different user and cannot be linked again.
+	ErrTelegramIDTaken = errors.New("telegram account already linked to another user")
 )
 
 type ValidationError struct {

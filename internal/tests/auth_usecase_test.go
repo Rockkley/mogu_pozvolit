@@ -19,7 +19,8 @@ import (
 )
 
 func newAuthUsecase(users *testutil.MockUserRepository, sessions *testutil.MockSessionRepository) *authUC.AuthUsecase {
-	return authUC.New(users, sessions, 24*time.Hour)
+	// Empty bot token disables Telegram auth in tests.
+	return authUC.New(users, sessions, 24*time.Hour, "")
 }
 
 func seedUserWithHash(t *testing.T, repo *testutil.MockUserRepository, email, plain string) entity.User {
@@ -267,4 +268,75 @@ func TestLoginDTO_Validate(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TG-001: LoginWithTelegram returns error when bot token is not configured
+func TestLoginWithTelegram_NotConfigured(t *testing.T) {
+	users := testutil.NewMockUserRepository()
+	sessions := testutil.NewMockSessionRepository()
+	uc := newAuthUsecase(users, sessions) // empty bot token
+
+	_, _, _, err := uc.LoginWithTelegram(context.Background(), dto.TelegramAuthDTO{
+		ID:        12345,
+		FirstName: "Test",
+		AuthDate:  time.Now().Unix(),
+		Hash:      "fakehash",
+	})
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "not configured")
+}
+
+// TG-002: LinkTelegram returns error when bot token is not configured
+func TestLinkTelegram_NotConfigured(t *testing.T) {
+	users := testutil.NewMockUserRepository()
+	sessions := testutil.NewMockSessionRepository()
+	uc := newAuthUsecase(users, sessions)
+
+	err := uc.LinkTelegram(context.Background(), uuid.New(), dto.TelegramAuthDTO{
+		ID:       12345,
+		AuthDate: time.Now().Unix(),
+		Hash:     "fakehash",
+	})
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "not configured")
+}
+
+// TG-003: UnlinkTelegram on a user with no telegram is a no-op
+func TestUnlinkTelegram_AlreadyUnlinked(t *testing.T) {
+	users := testutil.NewMockUserRepository()
+	sessions := testutil.NewMockSessionRepository()
+	uc := newAuthUsecase(users, sessions)
+
+	userID := uuid.New()
+	users.Seed(entity.User{
+		ID: userID, Email: "u@test.ru",
+		PasswordHash:   "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy",
+		SalaryCurrency: "RUB",
+	})
+
+	err := uc.UnlinkTelegram(context.Background(), userID)
+	require.NoError(t, err) // idempotent
+}
+
+// TG-004: UnlinkTelegram fails when user has no password (would lose access)
+func TestUnlinkTelegram_NoPassword(t *testing.T) {
+	users := testutil.NewMockUserRepository()
+	sessions := testutil.NewMockSessionRepository()
+	uc := newAuthUsecase(users, sessions)
+
+	tgID := int64(99999)
+	userID := uuid.New()
+	users.Seed(entity.User{
+		ID:             userID,
+		Email:          "tg_99999@telegram.local",
+		PasswordHash:   "", // pure-Telegram user — no password
+		TelegramID:     &tgID,
+		SalaryCurrency: "RUB",
+	})
+
+	err := uc.UnlinkTelegram(context.Background(), userID)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "password")
 }

@@ -49,7 +49,9 @@ func main() {
 	fxSvc := fx.NewService(fxStore)
 
 	users := userUC.New(userRepo)
-	auth := authUC.New(userRepo, sessionRepo, cfg.SessionTTL)
+	// botToken is passed to the auth usecase for Telegram HMAC verification.
+	// Empty string disables Telegram auth gracefully.
+	auth := authUC.New(userRepo, sessionRepo, cfg.SessionTTL, cfg.TelegramBotToken)
 	items := itemlistUC.New(itemRepo, userRepo, fxSvc)
 
 	// ── Email ─────────────────────────────────────────────────────────────────
@@ -69,6 +71,12 @@ func main() {
 		log.Warn("SMTP_HOST not set — password reset emails will be logged, not sent")
 	}
 
+	if cfg.TelegramBotToken != "" {
+		log.Info("Telegram auth enabled", "bot", cfg.TelegramBotUsername)
+	} else {
+		log.Warn("TELEGRAM_BOT_TOKEN not set — Telegram auth disabled")
+	}
+
 	// ── Scraper ───────────────────────────────────────────────────────────────
 	importHTTP := httpclient.New(20 * time.Second)
 
@@ -86,6 +94,7 @@ func main() {
 		h.NewAuthHandlers(auth, log),
 		h.NewItemHandlers(items, importerSvc, log),
 		importerSvc,
+		cfg.TelegramBotUsername, // public — returned to frontend via /api/config
 	)
 
 	router := h.NewRouter(ctx, appHandlers, auth)

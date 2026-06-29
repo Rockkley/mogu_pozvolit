@@ -19,4 +19,9 @@ type User struct {
 	LastSeenAt        time.Time
 	Cushion           float64 // safety cushion amount
 	CushionCurrency   string  // ISO 4217 code for cushion amount
+	// TelegramID is nil for users who have not linked Telegram.
+	// Pure-Telegram users (no email/password) always have this set.
+	TelegramID       *int64
+	TelegramUsername string // Telegram @username without the "@"; may be empty
+
 }

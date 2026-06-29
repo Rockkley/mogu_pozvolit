@@ -247,5 +247,7 @@ func userToDTO(usr entity.User) dto.UserProfileDTO {
 		DisplayCurrency:   displayCurrency,
 		CreatedAt:         createdAt,
 		LastSeenAt:        lastSeenAt,
+		HasTelegram:       usr.TelegramID != nil,
+		TelegramUsername:  usr.TelegramUsername,
 	}
 }

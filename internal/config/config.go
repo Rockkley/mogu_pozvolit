@@ -27,6 +27,14 @@ type Config struct {
 	IdleTimeout  time.Duration
 	SessionTTL   time.Duration
 	SMTP         *SMTPConfig
+	// TelegramBotToken is the secret HTTP API token used to verify Login Widget
+	// HMAC-SHA256 signatures. Never exposed to the frontend.
+	// Set via TELEGRAM_BOT_TOKEN env var. Leave empty to disable Telegram auth.
+	TelegramBotToken string
+	// TelegramBotUsername is the public @handle of the bot (without "@").
+	// Returned to the frontend via GET /api/config to render the Login Widget.
+	// Set via TELEGRAM_BOT_USERNAME env var.
+	TelegramBotUsername string
 }
 
 type SMTPConfig struct {
@@ -64,6 +72,9 @@ func Load() Config {
 			cfg.SessionTTL = d
 		}
 	}
+
+	cfg.TelegramBotToken = os.Getenv("TELEGRAM_BOT_TOKEN")
+	cfg.TelegramBotUsername = os.Getenv("TELEGRAM_BOT_USERNAME")
 
 	if smtp := loadSMTP(); smtp != nil {
 		cfg.SMTP = smtp

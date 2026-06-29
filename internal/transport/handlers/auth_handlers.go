@@ -63,3 +63,85 @@ func (h *AuthHandlers) Logout(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// TelegramLogin handles POST /api/auth/telegram.
+// Verifies the Telegram Login Widget signature and returns a session token.
+// If no account is linked to the telegram_id, a new account is auto-created.
+//
+// Uses ReadJSONPermissive to tolerate any extra fields Telegram may add.
+func (h *AuthHandlers) TelegramLogin(w http.ResponseWriter, r *http.Request) {
+	var body dto.TelegramAuthDTO
+	if !ReadJSONPermissive(w, r, &body) {
+		return
+	}
+
+	token, userID, nickname, err := h.authUseCase.LoginWithTelegram(r.Context(), body)
+	if err != nil {
+		if IsValidation(err) {
+			JsonError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		h.log.Error("telegram login", "err", err)
+		JsonError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
+	Json(w, http.StatusOK, map[string]string{
+		"token":    token,
+		"user_id":  userID.String(),
+		"nickname": nickname,
+	})
+}
+
+// LinkTelegram handles POST /api/users/{userID}/telegram.
+// Associates a Telegram account with the authenticated user.
+// Requires auth + ownership middleware.
+func (h *AuthHandlers) LinkTelegram(w http.ResponseWriter, r *http.Request) {
+	userID, ok := OwnerID(w, r)
+	if !ok {
+		return
+	}
+
+	var body dto.TelegramAuthDTO
+	if !ReadJSONPermissive(w, r, &body) {
+		return
+	}
+
+	if err := h.authUseCase.LinkTelegram(r.Context(), userID, body); err != nil {
+		if IsValidation(err) {
+			JsonError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if errors.Is(err, apperrors.ErrTelegramIDTaken) {
+			JsonError(w, http.StatusConflict, "this Telegram account is already linked to another user")
+			return
+		}
+		h.log.Error("link telegram", "err", err)
+		JsonError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// UnlinkTelegram handles DELETE /api/users/{userID}/telegram.
+// Removes the Telegram association from the authenticated user.
+// Requires auth + ownership middleware.
+func (h *AuthHandlers) UnlinkTelegram(w http.ResponseWriter, r *http.Request) {
+	userID, ok := OwnerID(w, r)
+	if !ok {
+		return
+	}
+
+	if err := h.authUseCase.UnlinkTelegram(r.Context(), userID); err != nil {
+		if IsValidation(err) {
+			JsonError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		h.log.Error("unlink telegram", "err", err)
+		JsonError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}

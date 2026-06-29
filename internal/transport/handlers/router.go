@@ -18,7 +18,6 @@ func NewRouter(ctx context.Context, h *Handlers, auth TokenValidator) *chi.Mux {
 	r := chi.NewRouter()
 
 	r.Use(middleware.RequestID)
-	//r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Logger)
 	r.Use(securityHeaders)
@@ -29,13 +28,22 @@ func NewRouter(ctx context.Context, h *Handlers, auth TokenValidator) *chi.Mux {
 	})
 
 	r.Route("/api", func(r chi.Router) {
-		// ── Public endpoints (rate-limited) ───────────────────────────────────
+		// ── Public: no auth required ──────────────────────────────────────────
+
+		// App config — returns non-secret config (e.g. Telegram bot username).
+		r.Get("/config", h.AppConfig)
+
+		// Standard email+password auth
 		r.With(rateLimiter(ctx, 10, time.Minute)).Post("/register", h.Users.Register)
 		r.With(rateLimiter(ctx, 10, time.Minute)).Post("/login", h.Auth.Login)
 
 		// Password reset is public and rate-limited to 5 req/min per IP to
 		// limit brute-force attempts against the endpoint.
 		r.With(rateLimiter(ctx, 5, time.Minute)).Post("/password/reset", h.Users.ResetPassword)
+
+		// Telegram Login Widget auth (login or auto-register).
+		// Rate-limited to match /login.
+		r.With(rateLimiter(ctx, 10, time.Minute)).Post("/auth/telegram", h.Auth.TelegramLogin)
 
 		r.Get("/currencies", h.Items.Currencies)
 
@@ -52,8 +60,11 @@ func NewRouter(ctx context.Context, h *Handlers, auth TokenValidator) *chi.Mux {
 				r.Get("/", h.Users.GetProfile)
 				r.Patch("/", h.Users.UpdateProfile)
 
-				// Password change requires auth + ownership — same as other user routes.
 				r.Patch("/password", h.Users.ChangePassword)
+
+				// Telegram account linking / unlinking
+				r.Post("/telegram", h.Auth.LinkTelegram)
+				r.Delete("/telegram", h.Auth.UnlinkTelegram)
 
 				r.Post("/wishes", h.Items.AddWish)
 				r.Get("/wishes", h.Items.ListWishes)
@@ -74,15 +85,25 @@ func NewRouter(ctx context.Context, h *Handlers, auth TokenValidator) *chi.Mux {
 }
 
 // securityHeaders adds a basic set of HTTP security headers to every response.
+// The CSP allows the Telegram Login Widget script and avatar images.
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		w.Header().Set("Content-Security-Policy",
-			"default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; "+
-				"script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; "+
-				"connect-src 'self'; form-action 'self'")
+			"default-src 'self'; "+
+				"base-uri 'self'; "+
+				"frame-ancestors 'self' https://oauth.telegram.org https://telegram.org; "+
+				"object-src 'none'; "+
+				// Allow the Telegram Login Widget script.
+				"script-src 'self' https://telegram.org; "+
+				"style-src 'self' 'unsafe-inline'; "+
+				// Allow Telegram CDN for user avatars (photo_url).
+				"img-src 'self' data: https://t.me https://*.telegram.org; "+
+				"font-src 'self'; "+
+				"connect-src 'self'; "+
+				"form-action 'self'")
 
 		next.ServeHTTP(w, r)
 	})
@@ -90,7 +111,7 @@ func securityHeaders(next http.Handler) http.Handler {
 
 // rateLimiter is a simple in-memory per-IP limiter.
 // max — maximum requests per window.
-// Used only for public endpoints (/login, /register, /password/reset).
+// Used only for public endpoints (/login, /register, /password/reset, /auth/telegram).
 //
 // For a multi-replica production deployment, replace with a Redis-backed solution.
 //

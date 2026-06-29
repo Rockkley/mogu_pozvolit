@@ -21,6 +21,10 @@ type UserProfileDTO struct {
 	LastSeenAt      int64   `json:"last_seen_at"`
 	Cushion         float64 `json:"cushion"`
 	CushionCurrency string  `json:"cushion_currency"`
+	// HasTelegram is true when a Telegram account is linked to this user.
+	HasTelegram bool `json:"has_telegram"`
+	// TelegramUsername is the Telegram @handle (without "@") or empty when not linked / no username set.
+	TelegramUsername string `json:"telegram_username,omitempty"`
 }
 
 func (d UserProfileDTO) Validate() error {
