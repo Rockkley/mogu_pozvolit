@@ -94,15 +94,14 @@ func securityHeaders(next http.Handler) http.Handler {
 		w.Header().Set("Content-Security-Policy",
 			"default-src 'self'; "+
 				"base-uri 'self'; "+
-				// Разрешаем встраивание нашего сайта и Telegram
-				"frame-ancestors 'self' http://45.136.175.32 https://oauth.telegram.org https://telegram.org; "+
-				// Разрешаем загрузку iframe с oauth.telegram.org
+				"frame-ancestors 'self'; "+
 				"frame-src https://oauth.telegram.org; "+
 				"object-src 'none'; "+
-				// Разрешаем скрипты с Telegram, а также конкретный инлайн-скрипт по хешу
-				"script-src 'self' https://telegram.org https://oauth.telegram.org 'sha256-ieoeWczDHkReVBsRBqaal5AFMlBtNjMzgwKvLqi/tSU='; "+
+				// 'sha256-...' is the hash of the inline script injected by the
+				// Telegram widget for the data-onauth callback. Reported by the
+				// browser; deterministic for data-onauth="__tgAuthCallback(user)".
+				"script-src 'self' https://telegram.org 'sha256-ieoeWczDHkReVBsRBqaal5AFMlBtNjMzgwKvLqi/tSU='; "+
 				"style-src 'self' 'unsafe-inline'; "+
-				// Разрешаем изображения с Telegram
 				"img-src 'self' data: https://t.me https://*.telegram.org; "+
 				"font-src 'self'; "+
 				"connect-src 'self'; "+
