@@ -15,11 +15,50 @@ jobs:
     steps:
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.0.3
+
+        env:
+          HTTP_ADDR: ${{ secrets.HTTP_ADDR }}
+          DB_PATH: ${{ secrets.DB_PATH }}
+          SESSION_TTL: ${{ secrets.SESSION_TTL }}
+
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_BOT_USERNAME: ${{ secrets.TELEGRAM_BOT_USERNAME }}
+
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+          APP_NAME: ${{ secrets.APP_NAME }}
+          SMTP_TLS_MODE: ${{ secrets.SMTP_TLS_MODE }}
+
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
+
+          envs: HTTP_ADDR,DB_PATH,SESSION_TTL,TELEGRAM_BOT_TOKEN,TELEGRAM_BOT_USERNAME,SMTP_HOST,SMTP_PORT,SMTP_USER,SMTP_PASSWORD
+
           script: |
+            set -e
+
             cd /opt/mogu-pozvolit
+
+            cat > .env <<EOF
+            HTTP_ADDR=$HTTP_ADDR
+            DB_PATH=$DB_PATH
+            SESSION_TTL=$SESSION_TTL
+
+            TELEGRAM_BOT_TOKEN=$TELEGRAM_BOT_TOKEN
+            TELEGRAM_BOT_USERNAME=$TELEGRAM_BOT_USERNAME
+
+            SMTP_HOST=$SMTP_HOST
+            SMTP_PORT=$SMTP_PORT
+            SMTP_USER=$SMTP_USER
+            SMTP_PASSWORD=$SMTP_PASSWORD
+            EOF
+
             docker compose pull
-            docker compose up -d
+            docker compose up -d --remove-orphans
+
+            docker image prune -f
