@@ -28,9 +28,6 @@ jobs:
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-          SMTP_FROM: ${{ secrets.SMTP_FROM }}
-          APP_NAME: ${{ secrets.APP_NAME }}
-          SMTP_TLS_MODE: ${{ secrets.SMTP_TLS_MODE }}
 
         with:
           host: ${{ secrets.SSH_HOST }}
@@ -54,9 +51,6 @@ jobs:
             SMTP_PORT=${{ secrets.SMTP_PORT }}
             SMTP_USER=${{ secrets.SMTP_USER }}
             SMTP_PASSWORD=${{ secrets.SMTP_PASSWORD }}
-            SMTP_FROM=${{ secrets.SMTP_FROM }}
-            APP_NAME=${{ secrets.APP_NAME }}
-            SMTP_TLS_MODE=${{ secrets.SMTP_TLS_MODE }}
             EOF
 
             docker compose pull
