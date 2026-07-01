@@ -20,9 +20,6 @@ interface TelegramLoginButtonProps {
     cornerRadius?: number;
 }
 
-// The Telegram Login Widget calls a global function by name.
-// We use a stable name to avoid collisions between multiple widget instances
-// (e.g. auth screen + settings screen).
 declare global {
     interface Window {
         __tgAuthCallback?: (data: TelegramLoginData) => void;
@@ -32,14 +29,15 @@ declare global {
 /**
  * Renders the official Telegram Login Widget button.
  *
- * Implementation notes:
- * - Injects the widget <script> into a ref'd <div> via useEffect.
- * - Registers `window.__tgAuthCallback` as the global onAuth handler;
- *   Telegram calls it when the user completes authorisation.
- * - Cleans up both the container and the global on unmount so remounting
- *   (e.g. switching tabs in settings) doesn't leave stale state.
- * - Returns null when botUsername is empty — this is the graceful-degradation
- *   path when the server has no TELEGRAM_BOT_USERNAME configured.
+ * Key implementation detail — ref pattern for onAuth:
+ *   onAuth is NOT included in the useEffect dependency array.
+ *   Without this, every parent re-render that produces a new onAuth function
+ *   reference (e.g. App.tsx re-rendering after auth state change) triggers
+ *   cleanup → container cleared → script removed before the Telegram iframe
+ *   has a chance to load, so the widget never appears.
+ *   Instead, we store onAuth in a ref and update it synchronously on every
+ *   render. The effect re-runs only when botUsername / size / cornerRadius
+ *   actually change.
  */
 export function TelegramLoginButton({
                                         botUsername,
@@ -49,13 +47,17 @@ export function TelegramLoginButton({
                                     }: TelegramLoginButtonProps) {
     const containerRef = useRef<HTMLDivElement>(null);
 
+
+    const onAuthRef = useRef(onAuth);
+    onAuthRef.current = onAuth;
+
     useEffect(() => {
         if (!botUsername || !containerRef.current) return;
 
-        // Register the global callback the widget will call.
-        window.__tgAuthCallback = onAuth;
+        window.__tgAuthCallback = (data: TelegramLoginData) => {
+            onAuthRef.current(data);
+        };
 
-        // Clear any previously injected widget (important on re-renders).
         containerRef.current.innerHTML = '';
 
         const script = document.createElement('script');
@@ -65,21 +67,21 @@ export function TelegramLoginButton({
         script.setAttribute('data-size', size);
         script.setAttribute('data-radius', String(cornerRadius));
         script.setAttribute('data-onauth', '__tgAuthCallback(user)');
-        // data-userpic="false" avoids loading avatar images and keeps the CSP simple.
         script.setAttribute('data-userpic', 'false');
 
         containerRef.current.appendChild(script);
 
         return () => {
-            // Clean up on unmount / dependency change.
+
             delete window.__tgAuthCallback;
             if (containerRef.current) {
                 containerRef.current.innerHTML = '';
             }
         };
-    }, [botUsername, onAuth, size, cornerRadius]);
+
+    }, [botUsername, size, cornerRadius]);
 
     if (!botUsername) return null;
 
-    return <div ref={containerRef} />;
+    return <div ref={containerRef}/>;
 }
