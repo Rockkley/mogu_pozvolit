@@ -65,7 +65,7 @@ export function SettingsScreen({
     const [activeTab, setActiveTab] = useState<Tab>('profile');
 
     // ── Telegram config ───────────────────────────────────────────────────────
-    const { botUsername } = useTelegramConfig();
+    const { botId } = useTelegramConfig();
 
     // ── Load profile ──────────────────────────────────────────────────────────
     useEffect(() => {
@@ -409,7 +409,7 @@ export function SettingsScreen({
                             />
                         ) : (
                             <TelegramUnlinked
-                                botUsername={botUsername}
+                                botId={botId}
                                 pending={telegramPending}
                                 onAuth={handleLinkTelegram}
                             />
@@ -645,13 +645,13 @@ function TelegramLinked({ username, pending, onUnlink }: TelegramLinkedProps) {
 }
 
 interface TelegramUnlinkedProps {
-    botUsername: string;
+    botId: string;
     pending: boolean;
     onAuth: (data: TelegramLoginData) => void;
 }
 
-function TelegramUnlinked({ botUsername, pending, onAuth }: TelegramUnlinkedProps) {
-    if (!botUsername) {
+function TelegramUnlinked({ botId, pending, onAuth }: TelegramUnlinkedProps) {
+    if (!botId) {
         return (
             <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)', padding: '8px 0' }}>
                 Вход через Telegram не настроен на сервере.
@@ -671,7 +671,7 @@ function TelegramUnlinked({ botUsername, pending, onAuth }: TelegramUnlinkedProp
                 </div>
             ) : (
                 <TelegramLoginButton
-                    botUsername={botUsername}
+                    botId={botId}
                     onAuth={onAuth}
                     size="medium"
                 />

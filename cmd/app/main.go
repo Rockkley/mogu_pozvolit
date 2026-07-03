@@ -95,6 +95,7 @@ func main() {
 		h.NewItemHandlers(items, importerSvc, log),
 		importerSvc,
 		cfg.TelegramBotUsername, // public — returned to frontend via /api/config
+		cfg.TelegramBotID,       // public — returned to frontend via /api/config
 	)
 
 	router := h.NewRouter(ctx, appHandlers, auth)

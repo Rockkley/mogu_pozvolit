@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -35,6 +36,14 @@ type Config struct {
 	// Returned to the frontend via GET /api/config to render the Login Widget.
 	// Set via TELEGRAM_BOT_USERNAME env var.
 	TelegramBotUsername string
+	// TelegramBotID is the numeric bot ID, derived from the prefix of
+	// TelegramBotToken before the ":" separator (Telegram token format is
+	// "<bot_id>:<secret>"). Unlike the token itself, the bot ID is not
+	// sensitive — it's simply the bot's public Telegram user ID — so it's
+	// safe to return via GET /api/config. The frontend needs it for the
+	// Telegram.Login.auth() JS SDK call (bot username alone isn't enough
+	// for that call).
+	TelegramBotID string
 }
 
 type SMTPConfig struct {
@@ -75,12 +84,26 @@ func Load() Config {
 
 	cfg.TelegramBotToken = os.Getenv("TELEGRAM_BOT_TOKEN")
 	cfg.TelegramBotUsername = os.Getenv("TELEGRAM_BOT_USERNAME")
+	cfg.TelegramBotID = botIDFromToken(cfg.TelegramBotToken)
 
 	if smtp := loadSMTP(); smtp != nil {
 		cfg.SMTP = smtp
 	}
 
 	return cfg
+}
+
+// botIDFromToken extracts the numeric bot ID prefix from a Telegram bot
+// token ("<bot_id>:<secret>"). Returns "" for an empty or malformed token
+// (no colon), which keeps Telegram auth cleanly disabled downstream —
+// consistent with how an empty TelegramBotToken already disables HMAC
+// verification in the auth usecase.
+func botIDFromToken(token string) string {
+	idx := strings.IndexByte(token, ':')
+	if idx <= 0 {
+		return ""
+	}
+	return token[:idx]
 }
 
 // loadSMTP reads SMTP_* variables and returns a filled SMTPConfig if the
