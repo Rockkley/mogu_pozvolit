@@ -20,7 +20,7 @@ export function AuthScreen({ onAuthenticated, onMessage }: AuthScreenProps) {
   const [pending, setPending] = useState(false);
   const [forgotSubmitted, setForgotSubmitted] = useState(false);
 
-  const { botUsername } = useTelegramConfig();
+  const { botId } = useTelegramConfig();
 
   // ── Login ─────────────────────────────────────────────────────────────────
   const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -274,12 +274,12 @@ export function AuthScreen({ onAuthenticated, onMessage }: AuthScreenProps) {
 
         {/* Telegram Login Widget — shown in both tabs.
             Same endpoint handles both login and auto-registration. */}
-        {botUsername && (
+        {botId && (
             <div style={{ marginTop: 16 }}>
               <AuthDivider />
               <div style={{ display: 'flex', justifyContent: 'center', marginTop: 12 }}>
                 <TelegramLoginButton
-                    botUsername={botUsername}
+                    botId={botId}
                     onAuth={handleTelegramAuth}
                     size="large"
                 />

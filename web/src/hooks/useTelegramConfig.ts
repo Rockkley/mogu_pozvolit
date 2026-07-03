@@ -2,16 +2,19 @@ import { useState, useEffect } from 'react';
 
 interface AppConfig {
     telegram_bot_username: string;
+    telegram_bot_id: string;
 }
 
 /**
  * Fetches non-secret app configuration from /api/config once on mount.
- * Returns the Telegram bot username needed to render the Login Widget.
- * An empty string means Telegram auth is not configured on the server —
- * components should hide the Telegram button in that case.
+ * Returns the Telegram bot username (display only) and the numeric bot ID
+ * required by the Telegram.Login.auth() JS SDK call. An empty botId means
+ * Telegram auth is not configured on the server — components should hide
+ * the Telegram button in that case.
  */
 export function useTelegramConfig() {
     const [botUsername, setBotUsername] = useState('');
+    const [botId, setBotId] = useState('');
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -19,7 +22,9 @@ export function useTelegramConfig() {
         fetch('/api/config')
             .then((r) => r.json() as Promise<AppConfig>)
             .then((cfg) => {
-                if (!cancelled) setBotUsername(cfg.telegram_bot_username ?? '');
+                if (cancelled) return;
+                setBotUsername(cfg.telegram_bot_username ?? '');
+                setBotId(cfg.telegram_bot_id ?? '');
             })
             .catch(() => {
                 // Config unavailable — Telegram button stays hidden.
@@ -30,5 +35,5 @@ export function useTelegramConfig() {
         return () => { cancelled = true; };
     }, []);
 
-    return { botUsername, loading };
+    return { botUsername, botId, loading };
 }

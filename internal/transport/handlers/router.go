@@ -30,7 +30,7 @@ func NewRouter(ctx context.Context, h *Handlers, auth TokenValidator) *chi.Mux {
 	r.Route("/api", func(r chi.Router) {
 		// ── Public: no auth required ──────────────────────────────────────────
 
-		// App config — returns non-secret config (e.g. Telegram bot username).
+		// App config — returns non-secret config (e.g. Telegram bot username/ID).
 		r.Get("/config", h.AppConfig)
 
 		// Standard email+password auth
@@ -87,23 +87,21 @@ func NewRouter(ctx context.Context, h *Handlers, auth TokenValidator) *chi.Mux {
 // securityHeaders adds a basic set of HTTP security headers to every response.
 //
 // CSP notes for the Telegram Login Widget (https://telegram.org/js/telegram-widget.js):
-//   - script-src includes https://telegram.org for the external widget script itself.
-//   - 'unsafe-eval' is required because telegram-widget.js internally calls eval()
-//     (via its own __parseFunction/initWidget) to turn the string
-//     data-onauth="__tgAuthCallback(user)" into a callable function reference.
-//     This is an implementation detail of Telegram's script, not something this
-//     app's own code does. There is no CSP mechanism to scope 'unsafe-eval' to a
-//     single script origin — it applies to the whole script-src allowlist
-//     ('self' + telegram.org here). The alternative that avoids 'unsafe-eval'
-//     entirely is switching to Telegram's JS SDK (Telegram.Login.auth(options,
-//     callback)) with a real function reference instead of the data-onauth string,
-//     which trades the auto-rendered iframe button for a manually built one.
-//   - The sha256 hash allowlists the small inline <script> the widget injects to
-//     wire up the callback stub; still required independently of 'unsafe-eval'.
-//   - frame-src includes https://oauth.telegram.org because the widget renders its
-//     login button inside an iframe served from that origin.
-//   - img-src includes https://t.me and https://*.telegram.org for user avatars
-//     returned in photo_url (when data-userpic is not disabled).
+//   - script-src includes https://telegram.org for the external widget script.
+//     That's the only Telegram-related script-src entry needed: the frontend
+//     calls window.Telegram.Login.auth(options, callback) with a real function
+//     reference instead of using the HTML widget's data-onauth="fn(user)"
+//     string attribute. That's a deliberate choice — the data-onauth path
+//     requires the widget to inject an inline callback-stub <script> (needing
+//     a sha256 hash allowlisted here) AND internally eval() the attribute
+//     string into a callable (needing 'unsafe-eval'). Neither is needed with
+//     the JS SDK call, so script-src stays minimal.
+//   - frame-src includes https://oauth.telegram.org because the authorization
+//     step opens either a popup or (on some browsers) an iframe pointed at
+//     that origin.
+//   - img-src includes https://t.me and https://*.telegram.org, kept for any
+//     future use of Telegram avatar images (photo_url); nothing currently
+//     renders one.
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -115,9 +113,7 @@ func securityHeaders(next http.Handler) http.Handler {
 				"frame-ancestors 'self'; "+
 				"frame-src https://oauth.telegram.org; "+
 				"object-src 'none'; "+
-				// 'unsafe-eval': telegram-widget.js parses data-onauth via eval() internally.
-				// 'sha256-...': hash of the inline callback-stub script the widget injects.
-				"script-src 'self' https://telegram.org 'unsafe-eval' 'sha256-ieoeWczDHkReVBsRBqaal5AFMlBtNjMzgwKvLqi/tSU='; "+
+				"script-src 'self' https://telegram.org; "+
 				"style-src 'self' 'unsafe-inline'; "+
 				"img-src 'self' data: https://t.me https://*.telegram.org; "+
 				"font-src 'self'; "+

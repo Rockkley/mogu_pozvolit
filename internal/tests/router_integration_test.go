@@ -51,6 +51,7 @@ func newTestServer(t *testing.T) *testServer {
 		handlers.NewItemHandlers(itemsUC, nil, log),
 		nil, // importerSvc
 		"",  // telegramBotUsername
+		"",  // telegramBotID
 	)
 	router := handlers.NewRouter(context.Background(), h, authUc)
 	return &testServer{router: router, users: users, items: items, sess: sess, fx: fx}
@@ -81,6 +82,7 @@ func newRealServer(t *testing.T) *testServer {
 		handlers.NewAuthHandlers(authUc, log),
 		handlers.NewItemHandlers(itemsUC, nil, log),
 		nil,
+		"",
 		"",
 	)
 	router := handlers.NewRouter(context.Background(), h, authUc)
@@ -340,8 +342,9 @@ func TestRouter_Config_ReturnsEmpty(t *testing.T) {
 	require.Equal(t, http.StatusOK, rr.Code)
 	var cfg map[string]interface{}
 	require.NoError(t, json.NewDecoder(rr.Body).Decode(&cfg))
-	// bot username is empty in test server
+	// bot username/id are empty in test server
 	assert.Equal(t, "", cfg["telegram_bot_username"])
+	assert.Equal(t, "", cfg["telegram_bot_id"])
 }
 
 // TG-ENDPOINT-001: POST /api/auth/telegram returns 400 when bot not configured
