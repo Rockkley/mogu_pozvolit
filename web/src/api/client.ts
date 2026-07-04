@@ -33,8 +33,9 @@ export class ApiClient {
         return this.request<T>('PATCH', path, body);
     }
 
-    async delete(path: string): Promise<void> {
-        await this.request<void>('DELETE', path);
+    /** body is optional — pass it when the DELETE needs to carry data (e.g. credentials to set atomically with the deletion). */
+    async delete(path: string, body?: unknown): Promise<void> {
+        await this.request<void>('DELETE', path, body);
     }
 
     private async request<T>(method: string, path: string, body?: unknown): Promise<T> {

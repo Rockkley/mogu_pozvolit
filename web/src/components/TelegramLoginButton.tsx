@@ -110,8 +110,8 @@ const SIZE_STYLES: Record<NonNullable<TelegramLoginButtonProps['size']>, React.C
 export function TelegramLoginButton({
                                         botId,
                                         onAuth,
-                                        size = 'large',
-                                        cornerRadius = 8,
+                                        size = "medium",
+                                        cornerRadius = 99,
                                     }: TelegramLoginButtonProps) {
     const [ready, setReady] = useState(false);
     const [failed, setFailed] = useState(false);
@@ -182,5 +182,6 @@ export function TelegramLoginButton({
             </svg>
             Войти через Telegram
         </button>
+
     );
 }

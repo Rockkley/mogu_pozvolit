@@ -257,8 +257,19 @@ func (a *AuthUsecase) LinkTelegram(ctx context.Context, userID uuid.UUID, d dto.
 }
 
 // UnlinkTelegram removes the Telegram association from a user.
-// Requires the user to have a non-empty password so they don't lose access.
-func (a *AuthUsecase) UnlinkTelegram(ctx context.Context, userID uuid.UUID) error {
+//
+// If the account already has a password, d is ignored entirely — unlinking
+// only requires that the account remain reachable via email+password
+// afterward, which is already the case.
+//
+// If the account has no password (pure-Telegram accounts created via
+// LoginWithTelegram never set one), d.Email and d.Password are required:
+// both are validated, the email is checked for availability, and the
+// account's email + password hash are set in the SAME update as the unlink,
+// so the account is never left without any way to log back in. Either way,
+// the caller's current session is untouched — unlinking never forces a
+// logout, since sessions are opaque tokens independent of the password.
+func (a *AuthUsecase) UnlinkTelegram(ctx context.Context, userID uuid.UUID, d dto.UnlinkTelegramDTO) error {
 	usr, err := a.users.GetUserByID(ctx, userID)
 	if err != nil {
 		return err
@@ -269,7 +280,25 @@ func (a *AuthUsecase) UnlinkTelegram(ctx context.Context, userID uuid.UUID) erro
 	}
 
 	if usr.PasswordHash == "" {
-		return apperrors.NewValidation("set a password before unlinking Telegram to avoid losing account access")
+		if err = d.Validate(); err != nil {
+			return err
+		}
+
+		existing, lookupErr := a.users.GetUserByEmail(ctx, d.Email)
+		if lookupErr == nil && existing.ID != usr.ID {
+			return apperrors.ErrEmailTaken
+		}
+		if lookupErr != nil && !errors.Is(lookupErr, apperrors.ErrUserNotFound) {
+			return fmt.Errorf("check email availability: %w", lookupErr)
+		}
+
+		hash, hashErr := password.Hash(d.Password)
+		if hashErr != nil {
+			return fmt.Errorf("hash password for unlink: %w", hashErr)
+		}
+
+		usr.Email = d.Email
+		usr.PasswordHash = hash
 	}
 
 	usr.TelegramID = nil

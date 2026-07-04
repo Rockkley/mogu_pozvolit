@@ -316,12 +316,15 @@ func TestUnlinkTelegram_AlreadyUnlinked(t *testing.T) {
 		SalaryCurrency: "RUB",
 	})
 
-	err := uc.UnlinkTelegram(context.Background(), userID)
+	// TelegramID is nil, so UnlinkTelegram returns early before d is ever
+	// inspected — an empty DTO is fine here regardless of its contents.
+	err := uc.UnlinkTelegram(context.Background(), userID, dto.UnlinkTelegramDTO{})
 	require.NoError(t, err) // idempotent
 }
 
-// TG-004: UnlinkTelegram fails when user has no password (would lose access)
-func TestUnlinkTelegram_NoPassword(t *testing.T) {
+// TG-004: UnlinkTelegram fails when the account has no password and the
+// caller provides no replacement credentials (would strand the account).
+func TestUnlinkTelegram_NoPassword_NoCredentials(t *testing.T) {
 	users := testutil.NewMockUserRepository()
 	sessions := testutil.NewMockSessionRepository()
 	uc := newAuthUsecase(users, sessions)
@@ -336,7 +339,89 @@ func TestUnlinkTelegram_NoPassword(t *testing.T) {
 		SalaryCurrency: "RUB",
 	})
 
-	err := uc.UnlinkTelegram(context.Background(), userID)
+	err := uc.UnlinkTelegram(context.Background(), userID, dto.UnlinkTelegramDTO{})
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "password")
+	assert.Contains(t, err.Error(), "email")
+}
+
+// TG-005: UnlinkTelegram succeeds and sets email+password atomically with
+// the unlink when the account has none and valid credentials are supplied.
+func TestUnlinkTelegram_NoPassword_WithCredentials_Succeeds(t *testing.T) {
+	users := testutil.NewMockUserRepository()
+	sessions := testutil.NewMockSessionRepository()
+	uc := newAuthUsecase(users, sessions)
+
+	tgID := int64(88888)
+	userID := uuid.New()
+	users.Seed(entity.User{
+		ID:             userID,
+		Nickname:       "TGUser",
+		Email:          "tg_88888@telegram.local",
+		PasswordHash:   "",
+		TelegramID:     &tgID,
+		SalaryCurrency: "RUB",
+	})
+
+	err := uc.UnlinkTelegram(context.Background(), userID, dto.UnlinkTelegramDTO{
+		Email:    "real@test.ru",
+		Password: "brandNewPass1",
+	})
+	require.NoError(t, err)
+
+	updated, ok := users.Get(userID)
+	require.True(t, ok)
+	assert.Nil(t, updated.TelegramID)
+	assert.Empty(t, updated.TelegramUsername)
+	assert.Equal(t, "real@test.ru", updated.Email)
+	assert.NotEmpty(t, updated.PasswordHash)
+	assert.True(t, password.Verify(updated.PasswordHash, "brandNewPass1"))
+}
+
+// TG-006: UnlinkTelegram rejects an email already used by a different account.
+func TestUnlinkTelegram_NoPassword_EmailTaken(t *testing.T) {
+	users := testutil.NewMockUserRepository()
+	sessions := testutil.NewMockSessionRepository()
+	uc := newAuthUsecase(users, sessions)
+
+	seedUserWithHash(t, users, "taken@test.ru", "somepassword")
+
+	tgID := int64(77777)
+	userID := uuid.New()
+	users.Seed(entity.User{
+		ID:             userID,
+		Email:          "tg_77777@telegram.local",
+		PasswordHash:   "",
+		TelegramID:     &tgID,
+		SalaryCurrency: "RUB",
+	})
+
+	err := uc.UnlinkTelegram(context.Background(), userID, dto.UnlinkTelegramDTO{
+		Email:    "taken@test.ru",
+		Password: "brandNewPass1",
+	})
+	require.Error(t, err)
+	assert.ErrorIs(t, err, apperrors.ErrEmailTaken)
+}
+
+// TG-007: UnlinkTelegram ignores d entirely (no validation) when the
+// account already has a password.
+func TestUnlinkTelegram_WithPassword_IgnoresCredentials(t *testing.T) {
+	users := testutil.NewMockUserRepository()
+	sessions := testutil.NewMockSessionRepository()
+	uc := newAuthUsecase(users, sessions)
+
+	tgID := int64(66666)
+	u := seedUserWithHash(t, users, "already@test.ru", "existingPass1")
+	u.TelegramID = &tgID
+	require.NoError(t, users.UpdateUser(context.Background(), u))
+
+	// Empty DTO would fail Validate() if it were checked — it must not be,
+	// since the account already has a password.
+	err := uc.UnlinkTelegram(context.Background(), u.ID, dto.UnlinkTelegramDTO{})
+	require.NoError(t, err)
+
+	updated, ok := users.Get(u.ID)
+	require.True(t, ok)
+	assert.Nil(t, updated.TelegramID)
+	assert.Equal(t, "already@test.ru", updated.Email, "email must be untouched")
 }

@@ -125,17 +125,30 @@ func (h *AuthHandlers) LinkTelegram(w http.ResponseWriter, r *http.Request) {
 }
 
 // UnlinkTelegram handles DELETE /api/users/{userID}/telegram.
-// Removes the Telegram association from the authenticated user.
-// Requires auth + ownership middleware.
+// Removes the Telegram association from the authenticated user. The request
+// body carries an optional email/password — required only when the account
+// has no password yet, in which case they're set atomically with the unlink
+// (see AuthUsecase.UnlinkTelegram). The frontend always sends a JSON body
+// (defaulting to {}) so the strict decoder below never sees an empty one.
+// Requires auth + ownership middleware. Never logs the user out.
 func (h *AuthHandlers) UnlinkTelegram(w http.ResponseWriter, r *http.Request) {
 	userID, ok := OwnerID(w, r)
 	if !ok {
 		return
 	}
 
-	if err := h.authUseCase.UnlinkTelegram(r.Context(), userID); err != nil {
+	var body dto.UnlinkTelegramDTO
+	if !ReadJSON(w, r, &body) {
+		return
+	}
+
+	if err := h.authUseCase.UnlinkTelegram(r.Context(), userID, body); err != nil {
 		if IsValidation(err) {
 			JsonError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if errors.Is(err, apperrors.ErrEmailTaken) {
+			JsonError(w, http.StatusConflict, "email already registered")
 			return
 		}
 		h.log.Error("unlink telegram", "err", err)

@@ -25,6 +25,11 @@ type UserProfileDTO struct {
 	HasTelegram bool `json:"has_telegram"`
 	// TelegramUsername is the Telegram @handle (without "@") or empty when not linked / no username set.
 	TelegramUsername string `json:"telegram_username,omitempty"`
+	// HasPassword is true when the account has a usable password (can log in
+	// via email+password). False for pure-Telegram accounts created through
+	// LoginWithTelegram that never set one — the frontend uses this to decide
+	// whether unlinking Telegram must first collect an email + new password.
+	HasPassword bool `json:"has_password"`
 }
 
 func (d UserProfileDTO) Validate() error {
