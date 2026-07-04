@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type React from 'react';
-import { passwordApi, telegramApi, userApi, type UpdateUserPayload } from '../../api/services';
+import { passwordApi, telegramApi, userApi, type UnlinkTelegramCredentials, type UpdateUserPayload } from '../../api/services';
 import { TelegramLoginButton, type TelegramLoginData } from '../../components/TelegramLoginButton';
 import { TopBar } from '../../components/TopBar';
 import { useTelegramConfig } from '../../hooks/useTelegramConfig';
@@ -163,11 +163,24 @@ export function SettingsScreen({
     }, [session.userId, onMessage]);
 
     // ── Telegram unlink ───────────────────────────────────────────────────────
-    const handleUnlinkTelegram = useCallback(async () => {
+    // credentials is only meaningful (and only required by the backend) when
+    // profile.has_password is false — see TelegramLinked/UnlinkTelegramForm
+    // below. The current session is never affected by this call either way.
+    const handleUnlinkTelegram = useCallback(async (credentials?: UnlinkTelegramCredentials) => {
         setTelegramPending(true);
         try {
-            await telegramApi.unlink(session.userId);
-            setProfile((prev) => prev ? { ...prev, has_telegram: false, telegram_username: undefined } : prev);
+            await telegramApi.unlink(session.userId, credentials);
+            setProfile((prev) => prev
+                ? {
+                    ...prev,
+                    has_telegram: false,
+                    telegram_username: undefined,
+                    // Success means the account now has a password either way —
+                    // it already did, or the server just set the one we sent.
+                    has_password: true,
+                    email: credentials?.email ?? prev.email,
+                }
+                : prev);
             onMessage('Telegram отключён', 'ok');
         } catch (error) {
             onMessage(
@@ -404,6 +417,7 @@ export function SettingsScreen({
                         {profile?.has_telegram ? (
                             <TelegramLinked
                                 username={profile.telegram_username}
+                                hasPassword={profile.has_password}
                                 pending={telegramPending}
                                 onUnlink={handleUnlinkTelegram}
                             />
@@ -607,39 +621,167 @@ export function SettingsScreen({
 
 interface TelegramLinkedProps {
     username?: string;
+    /** False for pure-Telegram accounts — no password ever set. */
+    hasPassword: boolean;
     pending: boolean;
-    onUnlink: () => void;
+    onUnlink: (credentials?: UnlinkTelegramCredentials) => void;
 }
 
-function TelegramLinked({ username, pending, onUnlink }: TelegramLinkedProps) {
+function TelegramLinked({ username, hasPassword, pending, onUnlink }: TelegramLinkedProps) {
+    // Only relevant when !hasPassword: gates the credential-setup modal.
+    const [confirming, setConfirming] = useState(false);
+
+    const handleUnlinkClick = () => {
+        if (hasPassword) {
+            onUnlink();
+        } else {
+            setConfirming(true);
+        }
+    };
+
+    const handleFormSubmit = (email: string, password: string) => {
+        onUnlink({ email, password });
+        // The modal doesn't need to close itself on success: once the parent
+        // flips profile.has_telegram to false, this whole component (and the
+        // modal inside it) stops rendering. On failure `pending` just goes
+        // back to false and the modal stays open for another attempt.
+    };
+
     return (
-        <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            padding: '12px 0',
-            borderBottom: '1.5px solid var(--divider)',
-        }}>
-            <div>
-                <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink)' }}>
-                    ✓ Подключён
-                </div>
-                {username && (
-                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', marginTop: 2 }}>
-                        @{username}
+        <>
+            <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                padding: '12px 0',
+                borderBottom: '1.5px solid var(--divider)',
+            }}>
+                <div>
+                    <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink)' }}>
+                        ✓ Подключён
                     </div>
-                )}
+                    {username && (
+                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', marginTop: 2 }}>
+                            @{username}
+                        </div>
+                    )}
+                </div>
+                <button
+                    type="button"
+                    className="btn-main secondary"
+                    style={{ marginTop: 0, padding: '8px 16px', fontSize: 12 }}
+                    disabled={pending}
+                    onClick={handleUnlinkClick}
+                >
+                    {pending ? <span className="spin" /> : 'Отключить'}
+                </button>
             </div>
-            <button
-                type="button"
-                className="btn-main secondary"
-                style={{ marginTop: 0, padding: '8px 16px', fontSize: 12 }}
-                disabled={pending}
-                onClick={onUnlink}
-            >
-                {pending ? <span className="spin" /> : 'Отключить'}
-            </button>
+
+            {confirming && !hasPassword && (
+                <UnlinkTelegramForm
+                    pending={pending}
+                    onCancel={() => setConfirming(false)}
+                    onSubmit={handleFormSubmit}
+                />
+            )}
+        </>
+    );
+}
+
+interface UnlinkTelegramFormProps {
+    pending: boolean;
+    onCancel: () => void;
+    onSubmit: (email: string, password: string) => void;
+}
+
+/**
+ * Modal shown when a pure-Telegram account (no password) tries to unlink
+ * Telegram. Collects a real email + a new password, which the parent submits
+ * together with the unlink request in one atomic backend call — the account
+ * is never left without a way to log back in, and the current session stays
+ * active throughout (no logout).
+ */
+function UnlinkTelegramForm({ pending, onCancel, onSubmit }: UnlinkTelegramFormProps) {
+    const [email, setEmail] = useState('');
+    const [newPassword, setNewPassword] = useState('');
+
+    const passwordValid = newPassword.length >= 8;
+    const formValid = email.trim().length > 0 && passwordValid;
+
+    const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!formValid || pending) return;
+        onSubmit(email.trim(), newPassword);
+    };
+
+    return (
+        <div
+            className="modal-backdrop"
+            role="presentation"
+            onMouseDown={(event) => {
+                if (event.target === event.currentTarget && !pending) onCancel();
+            }}
+        >
+            <section className="modal" role="dialog" aria-modal="true" aria-labelledby="unlink-tg-title">
+                <div className="modal-head">
+                    <h2 id="unlink-tg-title">Отключить Telegram</h2>
+                    <button
+                        type="button"
+                        className="modal-close"
+                        onClick={onCancel}
+                        disabled={pending}
+                        aria-label="Закрыть"
+                    >
+                        ×
+                    </button>
+                </div>
+
+                <p style={{ margin: '0 0 18px', fontSize: 13, fontWeight: 700, color: 'var(--muted)', lineHeight: 1.5 }}>
+                    Вход в аккаунт был только через Telegram — пароля пока нет. Чтобы отключить Telegram и не потерять доступ, задайте email и пароль прямо сейчас.
+                </p>
+
+                <form className="auth-form" onSubmit={handleSubmit}>
+                    <label>
+                        <span className="f-label">Email</span>
+                        <input
+                            className="f-input"
+                            type="email"
+                            autoComplete="email"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            required
+                        />
+                    </label>
+                    <label>
+                        <span className="f-label">Новый пароль</span>
+                        <input
+                            className={`f-input${newPassword.length > 0 && !passwordValid ? ' input-error' : ''}`}
+                            type="password"
+                            autoComplete="new-password"
+                            value={newPassword}
+                            onChange={(e) => setNewPassword(e.target.value)}
+                            placeholder="Минимум 8 символов"
+                            required
+                        />
+                        {newPassword.length > 0 && !passwordValid && (
+                            <span className="field-hint field-error">Пароль должен быть не менее 8 символов</span>
+                        )}
+                    </label>
+                    <button className="btn-main" type="submit" disabled={!formValid || pending}>
+                        {pending ? <span className="spin" /> : 'Задать пароль и отключить'}
+                    </button>
+                    <button
+                        type="button"
+                        className="btn-main secondary"
+                        style={{ marginTop: 0 }}
+                        onClick={onCancel}
+                        disabled={pending}
+                    >
+                        Отмена
+                    </button>
+                </form>
+            </section>
         </div>
     );
 }

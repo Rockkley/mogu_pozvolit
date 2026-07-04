@@ -68,6 +68,12 @@ export const authApi = {
     },
 };
 
+/** Credentials to set atomically when unlinking Telegram from an account that has no password yet. */
+export interface UnlinkTelegramCredentials {
+    email: string;
+    password: string;
+}
+
 /**
  * Telegram Login Widget API.
  *
@@ -95,10 +101,14 @@ export const telegramApi = {
 
     /**
      * Removes the Telegram association from the currently authenticated user.
-     * The server rejects this if the user has no password set (would lose access).
+     * `credentials` (email + a new password) is required only when the
+     * account has no password yet — the server sets both atomically with the
+     * unlink and does NOT invalidate the current session either way. Always
+     * sends a JSON body (defaulting to {}) so the backend's strict decoder
+     * never sees an empty request body.
      */
-    unlink(userId: string): Promise<void> {
-        return apiClient.delete(`/users/${userId}/telegram`);
+    unlink(userId: string, credentials?: UnlinkTelegramCredentials): Promise<void> {
+        return apiClient.delete(`/users/${userId}/telegram`, credentials ?? {});
     },
 };
 
@@ -154,4 +164,3 @@ export const itemApi = {
         );
     },
 };
-

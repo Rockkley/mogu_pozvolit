@@ -39,6 +39,13 @@ export interface UserProfile {
     has_telegram: boolean;
     /** Telegram @handle (without "@") when linked, otherwise absent. */
     telegram_username?: string;
+    /**
+     * True when the account has a usable password (can log in via
+     * email+password). False for pure-Telegram accounts that registered via
+     * LoginWithTelegram and never set one — unlinking Telegram in that case
+     * requires collecting an email + new password first.
+     */
+    has_password: boolean;
 }
 
 export interface Item {

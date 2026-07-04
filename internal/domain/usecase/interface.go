@@ -45,9 +45,13 @@ type AuthService interface {
 	// Returns ErrTelegramIDTaken if the Telegram account is already linked to another user.
 	LinkTelegram(ctx context.Context, userID uuid.UUID, d dto.TelegramAuthDTO) error
 
-	// UnlinkTelegram removes the Telegram association from a user.
-	// Returns a ValidationError if the user has no password (would lose account access).
-	UnlinkTelegram(ctx context.Context, userID uuid.UUID) error
+	// UnlinkTelegram removes the Telegram association from a user. When the
+	// account has no password yet, d.Email/d.Password are required and are
+	// set atomically with the unlink so the user keeps a way to log back in
+	// (no logout is triggered either way — see AuthUsecase.UnlinkTelegram).
+	// Returns a ValidationError if those are missing/invalid in that case, or
+	// ErrEmailTaken if the requested email belongs to a different account.
+	UnlinkTelegram(ctx context.Context, userID uuid.UUID, d dto.UnlinkTelegramDTO) error
 }
 
 type ItemListService interface {
