@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type React from 'react';
 import { passwordApi, telegramApi, userApi, type UnlinkTelegramCredentials, type UpdateUserPayload } from '../../api/services';
 import { TelegramLoginButton, type TelegramLoginData } from '../../components/TelegramLoginButton';
@@ -163,24 +164,24 @@ export function SettingsScreen({
     }, [session.userId, onMessage]);
 
     // ── Telegram unlink ───────────────────────────────────────────────────────
-    // credentials is only meaningful (and only required by the backend) when
-    // profile.has_password is false — see TelegramLinked/UnlinkTelegramForm
-    // below. The current session is never affected by this call either way.
+    // Теперь принимает опциональные credentials (для аккаунтов без пароля)
     const handleUnlinkTelegram = useCallback(async (credentials?: UnlinkTelegramCredentials) => {
         setTelegramPending(true);
         try {
             await telegramApi.unlink(session.userId, credentials);
-            setProfile((prev) => prev
-                ? {
-                    ...prev,
-                    has_telegram: false,
-                    telegram_username: undefined,
-                    // Success means the account now has a password either way —
-                    // it already did, or the server just set the one we sent.
-                    has_password: true,
-                    email: credentials?.email ?? prev.email,
-                }
-                : prev);
+            // Обновляем профиль: сбрасываем has_telegram и telegram_username,
+            // а также обновляем email и has_password, если они были переданы.
+            setProfile((prev) =>
+                prev
+                    ? {
+                        ...prev,
+                        has_telegram: false,
+                        telegram_username: undefined,
+                        has_password: true, // после успешного отключения у аккаунта теперь есть пароль
+                        email: credentials?.email ?? prev.email,
+                    }
+                    : prev,
+            );
             onMessage('Telegram отключён', 'ok');
         } catch (error) {
             onMessage(
@@ -619,76 +620,6 @@ export function SettingsScreen({
 
 // ── Telegram sub-components ───────────────────────────────────────────────────
 
-interface TelegramLinkedProps {
-    username?: string;
-    /** False for pure-Telegram accounts — no password ever set. */
-    hasPassword: boolean;
-    pending: boolean;
-    onUnlink: (credentials?: UnlinkTelegramCredentials) => void;
-}
-
-function TelegramLinked({ username, hasPassword, pending, onUnlink }: TelegramLinkedProps) {
-    // Only relevant when !hasPassword: gates the credential-setup modal.
-    const [confirming, setConfirming] = useState(false);
-
-    const handleUnlinkClick = () => {
-        if (hasPassword) {
-            onUnlink();
-        } else {
-            setConfirming(true);
-        }
-    };
-
-    const handleFormSubmit = (email: string, password: string) => {
-        onUnlink({ email, password });
-        // The modal doesn't need to close itself on success: once the parent
-        // flips profile.has_telegram to false, this whole component (and the
-        // modal inside it) stops rendering. On failure `pending` just goes
-        // back to false and the modal stays open for another attempt.
-    };
-
-    return (
-        <>
-            <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 12,
-                padding: '12px 0',
-                borderBottom: '1.5px solid var(--divider)',
-            }}>
-                <div>
-                    <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink)' }}>
-                        ✓ Подключён
-                    </div>
-                    {username && (
-                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', marginTop: 2 }}>
-                            @{username}
-                        </div>
-                    )}
-                </div>
-                <button
-                    type="button"
-                    className="btn-main secondary"
-                    style={{ marginTop: 0, padding: '8px 16px', fontSize: 12 }}
-                    disabled={pending}
-                    onClick={handleUnlinkClick}
-                >
-                    {pending ? <span className="spin" /> : 'Отключить'}
-                </button>
-            </div>
-
-            {confirming && !hasPassword && (
-                <UnlinkTelegramForm
-                    pending={pending}
-                    onCancel={() => setConfirming(false)}
-                    onSubmit={handleFormSubmit}
-                />
-            )}
-        </>
-    );
-}
-
 interface UnlinkTelegramFormProps {
     pending: boolean;
     onCancel: () => void;
@@ -696,11 +627,8 @@ interface UnlinkTelegramFormProps {
 }
 
 /**
- * Modal shown when a pure-Telegram account (no password) tries to unlink
- * Telegram. Collects a real email + a new password, which the parent submits
- * together with the unlink request in one atomic backend call — the account
- * is never left without a way to log back in, and the current session stays
- * active throughout (no logout).
+ * Модалка для задания email и пароля перед отключением Telegram
+ * у аккаунтов, у которых ещё нет пароля.
  */
 function UnlinkTelegramForm({ pending, onCancel, onSubmit }: UnlinkTelegramFormProps) {
     const [email, setEmail] = useState('');
@@ -786,6 +714,78 @@ function UnlinkTelegramForm({ pending, onCancel, onSubmit }: UnlinkTelegramFormP
     );
 }
 
+interface TelegramLinkedProps {
+    username?: string;
+    /** false для аккаунтов, зарегистрированных только через Telegram (без пароля) */
+    hasPassword: boolean;
+    pending: boolean;
+    onUnlink: (credentials?: UnlinkTelegramCredentials) => void;
+}
+
+function TelegramLinked({ username, hasPassword, pending, onUnlink }: TelegramLinkedProps) {
+    const [confirming, setConfirming] = useState(false);
+
+    const handleUnlinkClick = () => {
+        if (hasPassword) {
+            // Если пароль есть — отключаем сразу
+            onUnlink();
+        } else {
+            // Если пароля нет — показываем модалку для ввода email и пароля
+            setConfirming(true);
+        }
+    };
+
+    const handleFormSubmit = (email: string, password: string) => {
+        onUnlink({ email, password });
+        // После отправки форма сама закроется, т.к. onUnlink обновит профиль и компонент перерисуется
+        // (hasTelegram станет false, и этот компонент исчезнет).
+        // Но на случай ошибки оставляем возможность повторной отправки.
+    };
+
+    return (
+        <>
+            <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                padding: '12px 0',
+                borderBottom: '1.5px solid var(--divider)',
+            }}>
+                <div>
+                    <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink)' }}>
+                        ✓ Подключён
+                    </div>
+                    {username && (
+                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', marginTop: 2 }}>
+                            @{username}
+                        </div>
+                    )}
+                </div>
+                <button
+                    type="button"
+                    className="btn-main secondary"
+                    style={{ marginTop: 0, padding: '8px 16px', fontSize: 12 }}
+                    disabled={pending}
+                    onClick={handleUnlinkClick}
+                >
+                    {pending ? <span className="spin" /> : 'Отключить'}
+                </button>
+            </div>
+
+            {/* Модалка вынесена за пределы формы через портал */}
+            {confirming && !hasPassword && createPortal(
+                <UnlinkTelegramForm
+                    pending={pending}
+                    onCancel={() => setConfirming(false)}
+                    onSubmit={handleFormSubmit}
+                />,
+                document.body
+            )}
+        </>
+    );
+}
+
 interface TelegramUnlinkedProps {
     botId: string;
     pending: boolean;
@@ -796,7 +796,7 @@ function TelegramUnlinked({ botId, pending, onAuth }: TelegramUnlinkedProps) {
     if (!botId) {
         return (
             <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)', padding: '8px 0' }}>
-                Вход через Telegram не настроен на сервере.
+                Вход через Telegram временно недоступен.
             </p>
         );
     }
