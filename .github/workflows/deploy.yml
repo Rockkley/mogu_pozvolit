@@ -37,7 +37,7 @@ jobs:
           envs: HTTP_ADDR,DB_PATH,SESSION_TTL,TELEGRAM_BOT_TOKEN,TELEGRAM_BOT_USERNAME,SMTP_HOST,SMTP_PORT,SMTP_USER,SMTP_PASSWORD
 
           script: |
-            cd /apps/mogu-pozvolit
+            cd /apps/mogu_pozvolit
 
             cat > .env <<EOF
             HTTP_ADDR=${{ secrets.HTTP_ADDR }}
