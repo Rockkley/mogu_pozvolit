@@ -10,7 +10,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -274,17 +276,20 @@ private fun AuthScreen(
             ) { Text(if (state.busy) "Отправляем…" else "Отправить письмо", fontWeight = FontWeight.Bold) }
             TextButton(onClick = { forgot = false }) { Text("Вернуться ко входу", color = Orange) }
         } else {
-            androidx.compose.material3.SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                androidx.compose.material3.SegmentedButton(
-                    selected = tab == "login",
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Button(
                     onClick = { tab = "login" },
-                    shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                ) { Text("Вход") }
-                androidx.compose.material3.SegmentedButton(
-                    selected = tab == "register",
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = if (tab == "login") Orange else Color(0xFFF2EEE9)),
+                ) { Text("Вход", color = if (tab == "login") Color.White else Ink) }
+                Button(
                     onClick = { tab = "register" },
-                    shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                ) { Text("Регистрация") }
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = if (tab == "register") Orange else Color(0xFFF2EEE9)),
+                ) { Text("Регистрация", color = if (tab == "register") Color.White else Ink) }
             }
             Spacer(Modifier.height(18.dp))
             if (tab == "register") {
@@ -321,7 +326,7 @@ private fun AuthScreen(
                     when {
                         state.busy -> "Подождите…"
                         tab == "register" -> "Создать аккаунт"
-                        else -> "Войти",
+                        else -> "Войти"
                     },
                     fontWeight = FontWeight.Bold,
                 )

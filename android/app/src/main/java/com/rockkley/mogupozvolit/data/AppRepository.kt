@@ -103,7 +103,7 @@ class AppRepository(private val api: ApiService) {
                 "Введите только домен, без пути и параметров"
             }
             val localHost = parsed.host == "localhost" || parsed.host == "127.0.0.1" || parsed.host == "10.0.2.2"
-            require(parsed.isHttps || (BuildConfig.DEBUG && localHost && parsed.isHttp)) {
+            require(parsed.isHttps || (BuildConfig.DEBUG && localHost && parsed.scheme == "http")) {
                 "Для подключения используйте HTTPS"
             }
             return parsed.newBuilder().encodedPath("/").query(null).fragment(null).build().toString().trimEnd('/')
