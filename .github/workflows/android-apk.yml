@@ -52,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           test -s .github/android-offline-overlay.zip.b64
-          base64 --decode .github/android-offline-overlay.zip.b64 > /tmp/android-overlay.zip
+          tr -d '[:space:]' < .github/android-offline-overlay.zip.b64 | base64 --decode > /tmp/android-overlay.zip
           unzip -t /tmp/android-overlay.zip
           unzip -oq /tmp/android-overlay.zip -d .
           rm .github/android-offline-overlay.zip.b64
