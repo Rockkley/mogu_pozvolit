@@ -1,0 +1,112 @@
+name: Android APK
+
+on:
+  push:
+    branches:
+      - android/offline-apk
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install required Android SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Apply offline Android project overlay
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s .github/android-offline-overlay.zip.b64
+          base64 --decode .github/android-offline-overlay.zip.b64 > /tmp/android-overlay.zip
+          unzip -t /tmp/android-overlay.zip
+          unzip -oq /tmp/android-overlay.zip -d .
+          rm .github/android-offline-overlay.zip.b64
+
+          cat >> .gitignore <<'EOF'
+
+          # Android / Capacitor build output
+          web/node_modules/
+          web/dist-android/
+          web/android/.gradle/
+          web/android/local.properties
+          EOF
+
+      - name: Install web dependencies
+        working-directory: web
+        run: npm install --no-audit --no-fund
+
+      - name: Adapt server-oriented settings for local Android mode
+        working-directory: web
+        run: node scripts/patch-android-settings.mjs
+
+      - name: Build offline web application
+        working-directory: web
+        run: npm run build:android
+
+      - name: Generate Android project and sync web assets
+        working-directory: web
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Commit generated Android project and source overlay
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes to commit."
+          else
+            git commit -m "Add offline Android app and Capacitor platform"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Assemble debug APK
+        working-directory: web/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mogu-pozvolit-debug-apk
+          path: web/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
