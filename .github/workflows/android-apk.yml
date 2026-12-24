@@ -51,11 +51,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s .github/android-offline-overlay.zip.b64
-          tr -d '[:space:]' < .github/android-offline-overlay.zip.b64 | base64 --decode > /tmp/android-overlay.zip
+          test -d .github/android-overlay-parts
+          cat .github/android-overlay-parts/part-*.b64 | tr -d '[:space:]' > /tmp/android-overlay.b64
+          test "$(wc -c < /tmp/android-overlay.b64)" -eq 36196
+          base64 --decode /tmp/android-overlay.b64 > /tmp/android-overlay.zip
           unzip -t /tmp/android-overlay.zip
           unzip -oq /tmp/android-overlay.zip -d .
-          rm .github/android-offline-overlay.zip.b64
+          rm -rf .github/android-overlay-parts .github/android-offline-overlay.zip.b64
 
           cat >> .gitignore <<'EOF'
 
