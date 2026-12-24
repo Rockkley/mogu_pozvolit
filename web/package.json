@@ -5,7 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
+    "dev:android": "vite --host 0.0.0.0 --mode android",
     "build": "tsc -b && vite build",
+    "rates:update": "node scripts/update-rates.mjs",
+    "build:android": "node scripts/update-rates.mjs && tsc -b && vite build --mode android",
+    "android:sync": "npm run build:android && cap sync android",
     "preview": "vite preview --host 0.0.0.0",
     "lint": "eslint .",
     "audit:frontend": "npm audit --omit=dev",
@@ -16,6 +20,9 @@
     "react-dom": "latest"
   },
   "devDependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
     "@eslint/js": "latest",
     "@types/node": "latest",
     "@types/react": "latest",

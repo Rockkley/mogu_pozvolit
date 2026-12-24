@@ -1,0 +1,16 @@
+{
+  "appId": "app.mogupozvolit",
+  "appName": "Могу Позволить",
+  "webDir": "dist-android",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "adjustMarginsForEdgeToEdge": "auto"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

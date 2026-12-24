@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Могу Позволить</string>
+    <string name="title_activity_main">Могу Позволить</string>
+    <string name="package_name">app.mogupozvolit</string>
+    <string name="custom_url_scheme">app.mogupozvolit</string>
+</resources>

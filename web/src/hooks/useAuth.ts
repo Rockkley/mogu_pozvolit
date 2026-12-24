@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
 import { authApi } from '../api/services';
+import { LOCAL_TOKEN, LOCAL_USER_ID } from '../offline/constants';
+import { IS_OFFLINE } from '../offline/mode';
 import type { AuthSession } from '../types/api';
 import { storage } from '../utils/storage';
 
@@ -13,8 +15,23 @@ export interface UseAuthReturn {
     updateNickname: (nickname: string) => void;
 }
 
+/**
+ * On-device build: there are no accounts, the one local profile is always "signed in".
+ * Created once on the very first launch and persisted like a regular session, so
+ * the nickname edited in Settings survives restarts.
+ */
+function localSession(): AuthSession | null {
+    if (!IS_OFFLINE) return null;
+
+    const session: AuthSession = { token: LOCAL_TOKEN, userId: LOCAL_USER_ID, nickname: '' };
+    storage.saveSession(session);
+    return session;
+}
+
 export function useAuth(): UseAuthReturn {
-    const [session, setSession] = useState<AuthSession | null>(() => storage.readSession());
+    const [session, setSession] = useState<AuthSession | null>(
+        () => storage.readSession() ?? localSession(),
+    );
 
     // Keep apiClient token in sync whenever session changes.
     useEffect(() => {

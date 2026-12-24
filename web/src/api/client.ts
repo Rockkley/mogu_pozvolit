@@ -1,3 +1,4 @@
+import { IS_OFFLINE } from '../offline/mode';
 import type { ApiErrorBody } from '../types/api';
 
 export class ApiError extends Error {
@@ -39,6 +40,8 @@ export class ApiClient {
     }
 
     private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+        if (IS_OFFLINE) return requestLocal<T>(method, path, body);
+
         const headers = new Headers({ Accept: 'application/json' });
         if (body !== undefined) headers.set('Content-Type', 'application/json');
         if (this.token) headers.set('Authorization', `Bearer ${this.token}`);
@@ -68,6 +71,32 @@ export class ApiClient {
         }
         return data as T;
     }
+}
+
+/**
+ * On-device build: the same request, answered by the in-process implementation of the API
+ * instead of the network. Status codes and {error} bodies are mapped exactly like the HTTP
+ * branch of ApiClient.request, so callers cannot tell the difference.
+ *
+ * Deliberately a module-level function (not a class method): it is only reachable through
+ * `if (IS_OFFLINE)`, so the bundler drops it — and the whole on-device backend behind the
+ * dynamic import — from the regular server build.
+ */
+async function requestLocal<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const { handleLocalRequest } = await import('../offline/transport');
+
+    // Round-trip through JSON to get the same semantics as a real request body.
+    const payload: unknown = body === undefined ? undefined : JSON.parse(JSON.stringify(body));
+    const result = await handleLocalRequest(method, path, payload);
+
+    if (result.status === 204) return undefined as T;
+    if (result.status >= 400) {
+        const message = isErrorBody(result.data)
+            ? result.data.error ?? `Ошибка ${result.status}`
+            : `Ошибка ${result.status}`;
+        throw new ApiError(message, result.status);
+    }
+    return result.data as T;
 }
 
 const safeJson = async <T>(response: Response): Promise<T | null> => {

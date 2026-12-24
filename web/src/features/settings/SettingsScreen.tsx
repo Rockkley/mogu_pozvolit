@@ -4,6 +4,7 @@ import type React from 'react';
 import { passwordApi, telegramApi, userApi, type UnlinkTelegramCredentials, type UpdateUserPayload } from '../../api/services';
 import { TelegramLoginButton, type TelegramLoginData } from '../../components/TelegramLoginButton';
 import { TopBar } from '../../components/TopBar';
+import { IS_OFFLINE } from '../../offline/mode';
 import { useTelegramConfig } from '../../hooks/useTelegramConfig';
 import type { AuthSession, UserProfile } from '../../types/api';
 import { formatPriceInput, parsePriceInput } from '../../utils/price';
@@ -344,6 +345,7 @@ export function SettingsScreen({
                 >
                     Финансы
                 </button>
+                {!IS_OFFLINE && (
                 <button
                     role="tab"
                     type="button"
@@ -353,6 +355,7 @@ export function SettingsScreen({
                 >
                     Безопасность
                 </button>
+                )}
             </div>
 
             {/* ══════════════════════════════════════════════════════════════
@@ -377,7 +380,7 @@ export function SettingsScreen({
                                     maxLength={NICKNAME_MAX_LENGTH}
                                 />
                             </label>
-                            Email: {emailValue}
+                            {!IS_OFFLINE && <>Email: {emailValue}</>}
                         </div>
 
                         {/* ── Приложение ──────────────────────────────────── */}
@@ -413,6 +416,8 @@ export function SettingsScreen({
                             {pending ? <span className="spin" /> : 'Сохранить'}
                         </button>
 
+                        {!IS_OFFLINE && (
+                            <>
                         {/* ── Telegram section ─────────────────────────────── */}
                         <p className="settings-section-label" style={{ marginTop: 8 }}>Telegram</p>
                         {profile?.has_telegram ? (
@@ -428,6 +433,8 @@ export function SettingsScreen({
                                 pending={telegramPending}
                                 onAuth={handleLinkTelegram}
                             />
+                        )}
+                            </>
                         )}
                     </form>
                 )
@@ -609,11 +616,15 @@ export function SettingsScreen({
                 </form>
             )}
 
+            {!IS_OFFLINE && (
+                <>
             {/* ── Logout — always visible ──────────────────────────────────── */}
             <button className="nav-row logout-row" type="button" onClick={onLogout}>
                 <span className="nav-row-label">Выйти из аккаунта</span>
                 <span className="dot dot-red" />
             </button>
+                </>
+            )}
         </main>
     );
 }
